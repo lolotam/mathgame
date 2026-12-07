@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0284c7" />
+  <title>Mathgame — مبارزة ١ ضد ١</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">⚔️</span>
+          <div>
+            <h1 data-i18n="duelTitle">Mathgame — مبارزة ١ ضد ١</h1>
+            <p class="subtitle" data-i18n="duelSub">تحدي مباشر على نفس الأسئلة لحظياً</p>
+          </div>
+        </div>
+
+        <div class="header-actions-row">
+          <a href="dashboard.html" id="back-link" class="back-home-link" data-i18n="backDash">→ لوحتي</a>
+          <button type="button" id="sound-toggle-btn" class="chip-btn">🔊</button>
+          <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn" title="ملء الشاشة">⛶</button>
+          <div class="lang-switcher" id="lang-switcher">
+            <button type="button" class="lang-btn active" data-lang="ar">عربي</button>
+            <button type="button" class="lang-btn" data-lang="en">English</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- شاشة إنشاء أو دخول غرفة -->
+    <main id="duel-lobby" class="card screen active">
+      <div class="setting-group">
+        <h2 data-i18n="playerLabel">اسم المتسابق</h2>
+        <input type="text" id="duel-name" class="text-input" maxlength="24" placeholder="اكتب اسمك..." />
+      </div>
+
+      <div class="duel-split">
+        <section class="duel-panel">
+          <h3 data-i18n="createRoomTitle">إنشاء غرفة جديدة</h3>
+          <div class="pill-group" id="duel-type-group" style="margin-bottom: 12px;">
+            <button type="button" class="pill-btn active" data-type="multiplication" data-i18n="typeMul">جدول الضرب (×)</button>
+            <button type="button" class="pill-btn" data-type="addition" data-i18n="typeAdd">الجمع والطرح (+−)</button>
+          </div>
+          <button type="button" id="create-room-btn" class="primary-btn" data-i18n="createBtn">إنشاء رمز الغرفة</button>
+        </section>
+
+        <section class="duel-panel">
+          <h3 data-i18n="joinRoomTitle">دخول برمز الغرفة</h3>
+          <input
+            type="text"
+            id="join-code-input"
+            class="text-input num-font"
+            dir="ltr"
+            inputmode="numeric"
+            maxlength="4"
+            placeholder="1234"
+            style="text-align: center; font-size: 1.4rem; margin-bottom: 12px;"
+          />
+          <button type="button" id="join-room-btn" class="primary-btn secondary-accent" data-i18n="joinBtn">دخول الغرفة</button>
+        </section>
+      </div>
+      <p id="duel-error" class="hint-text error hidden" style="margin-top: 10px;"></p>
+    </main>
+
+    <!-- شاشة انتظار الخصم -->
+    <main id="duel-wait" class="card screen" style="text-align: center;">
+      <h2 data-i18n="waitTitle">في انتظار انضمام المنافس...</h2>
+      <p class="subtitle" data-i18n="waitSub">شارك رمز الغرفة التالي مع زميلك ليدخل من موبايله:</p>
+      <div id="room-code-display" class="room-code-box num-font">0000</div>
+      <p class="hint-text" data-i18n="waitHint">ستبدأ المباراة تلقائياً فور دخول المنافس!</p>
+    </main>
+
+    <!-- شاشة السباق المباشر -->
+    <main id="duel-play" class="card screen">
+      <div class="duel-scoreboard num-font">
+        <div class="duel-player-card me">
+          <span id="me-name-lbl" class="duel-p-name">أنت</span>
+          <span id="me-score-lbl" class="duel-p-score">٠</span>
+          <span id="me-prog-lbl" class="duel-p-prog">٠ / ١٠</span>
+        </div>
+        <div class="duel-vs">VS</div>
+        <div class="duel-player-card opp">
+          <span id="opp-name-lbl" class="duel-p-name">المنافس</span>
+          <span id="opp-score-lbl" class="duel-p-score">٠</span>
+          <span id="opp-prog-lbl" class="duel-p-prog">٠ / ١٠</span>
+        </div>
+      </div>
+
+      <div id="question-stage" class="question-stage">
+        <div id="question-box" class="question-box num-font"></div>
+        <div class="answer-wrap">
+          <input type="text" id="answer-input" class="answer-input num-font" dir="ltr" inputmode="numeric" autocomplete="off" placeholder="؟" />
+          <div id="feedback-badge" class="feedback-badge"></div>
+        </div>
+      </div>
+
+      <div class="keypad num-font" id="keypad">
+        <button type="button" class="key-btn" data-key="1">١</button>
+        <button type="button" class="key-btn" data-key="2">٢</button>
+        <button type="button" class="key-btn" data-key="3">٣</button>
+        <button type="button" class="key-btn" data-key="4">٤</button>
+        <button type="button" class="key-btn" data-key="5">٥</button>
+        <button type="button" class="key-btn" data-key="6">٦</button>
+        <button type="button" class="key-btn" data-key="7">٧</button>
+        <button type="button" class="key-btn" data-key="8">٨</button>
+        <button type="button" class="key-btn" data-key="9">٩</button>
+        <button type="button" class="key-btn key-clear" data-key="clear" data-i18n="keyClear">مسح</button>
+        <button type="button" class="key-btn" data-key="0">٠</button>
+        <button type="button" class="key-btn key-back" data-key="back">⌫</button>
+      </div>
+    </main>
+
+    <!-- شاشة النتيجة النهائية للمبارزة -->
+    <main id="duel-result" class="card screen" style="text-align: center;">
+      <div class="score-ring" style="border-color: #fbbf24;">
+        <span style="font-size: 3rem;">🏆</span>
+      </div>
+      <h2 id="duel-winner-title" style="margin-bottom: 8px;">—</h2>
+      <p id="duel-final-scores" class="subtitle num-font" style="margin-bottom: 18px;">—</p>
+      <a href="duel.html" class="primary-btn" style="text-decoration: none; display: block;" data-i18n="playAgain">مبارزة جديدة</a>
+    </main>
+  </div>
+
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { sound, formatDigits, getCachedUser, getAuthToken, api, registerPWA } = window.QuizPlatform;
+      const THEME_KEY = "mul_quiz_theme_v1";
+      const LANG_KEY = "mul_quiz_lang_v1";
+
+      const I18N = {
+        ar: {
+          duelTitle: "Mathgame — مبارزة ١ ضد ١",
+          duelSub: "تحدي مباشر على نفس الأسئلة لحظياً",
+          backDash: "→ لوحتي",
+          playerLabel: "اسم المتسابق",
+          createRoomTitle: "إنشاء غرفة جديدة",
+          typeMul: "جدول الضرب (×)",
+          typeAdd: "الجمع والطرح (+−)",
+          createBtn: "إنشاء رمز الغرفة",
+          joinRoomTitle: "دخول برمز الغرفة",
+          joinBtn: "دخول الغرفة",
+          waitTitle: "في انتظار انضمام المنافس...",
+          waitSub: "شارك رمز الغرفة التالي مع زميلك ليدخل من موبايله:",
+          waitHint: "ستبدأ المباراة تلقائياً فور دخول المنافس!",
+          keyClear: "مسح",
+          playAgain: "مبارزة جديدة",
+        },
+        en: {
+          duelTitle: "Mathgame — Live 1v1 Duel",
+          duelSub: "Real-time race on the exact same questions",
+          backDash: "← My Dashboard",
+          playerLabel: "Contestant Name",
+          createRoomTitle: "Create New Room",
+          typeMul: "Multiplication (×)",
+          typeAdd: "Add & Sub (+−)",
+          createBtn: "Create Room Code",
+          joinRoomTitle: "Join by Room Code",
+          joinBtn: "Join Room",
+          waitTitle: "Waiting for opponent...",
+          waitSub: "Share this 4-digit room code with your friend:",
+          waitHint: "The race starts automatically as soon as they join!",
+          keyClear: "Clear",
+          playAgain: "New Duel",
+        },
+      };
+
+      let currentLang = localStorage.getItem(LANG_KEY) || "ar";
+      let quizType = "multiplication";
+      let roomCode = "";
+      let myPlayerId = "";
+      let roomData = null;
+      let pollTimer = null;
+      let rawInput = "";
+      let locked = false;
+
+      const lobbyScreen = document.getElementById("duel-lobby");
+      const waitScreen = document.getElementById("duel-wait");
+      const playScreen = document.getElementById("duel-play");
+      const resultScreen = document.getElementById("duel-result");
+      const nameInput = document.getElementById("duel-name");
+      const answerInput = document.getElementById("answer-input");
+      const questionBox = document.getElementById("question-box");
+      const feedbackBadge = document.getElementById("feedback-badge");
+
+      function showScreen(sc) {
+        [lobbyScreen, waitScreen, playScreen, resultScreen].forEach((s) => s.classList.remove("active"));
+        sc.classList.add("active");
+      }
+
+      function applyLanguage(lang) {
+        currentLang = lang === "en" ? "en" : "ar";
+        const dict = I18N[currentLang];
+        document.documentElement.lang = currentLang;
+        document.documentElement.dir = currentLang === "ar" ? "rtl" : "ltr";
+        localStorage.setItem(LANG_KEY, currentLang);
+        questionBox.dir = currentLang === "ar" ? "rtl" : "ltr";
+        answerInput.placeholder = currentLang === "ar" ? "؟" : "?";
+
+        document.querySelectorAll("#lang-switcher .lang-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.lang === currentLang);
+        });
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          if (dict[el.dataset.i18n]) el.textContent = dict[el.dataset.i18n];
+        });
+        document.querySelectorAll("#keypad .key-btn[data-key]").forEach((btn) => {
+          if (/^\d$/.test(btn.dataset.key)) btn.textContent = formatDigits(btn.dataset.key, currentLang);
+        });
+      }
+
+      function normalizeDigits(str) {
+        return String(str)
+          .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+          .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+          .replace(/\D/g, "");
+      }
+
+      function renderCurrentQuestion() {
+        const me = roomData.players.find((p) => p.id === myPlayerId);
+        if (!me || me.index >= roomData.questions.length) {
+          questionBox.innerHTML = `<span style="font-size:1.2rem;">${
+            currentLang === "ar" ? "أنهيت أسئلتك! في انتظار المنافس..." : "Finished! Waiting for opponent..."
+          }</span>`;
+          answerInput.disabled = true;
+          return;
+        }
+        const q = roomData.questions[me.index];
+        questionBox.innerHTML = `
+          <span class="factor">${formatDigits(q.left, currentLang)}</span>
+          <span class="operator">${q.op}</span>
+          <span class="factor">${formatDigits(q.right, currentLang)}</span>
+          <span class="equals">=</span>
+        `;
+        rawInput = "";
+        answerInput.value = "";
+        answerInput.disabled = false;
+        locked = false;
+        answerInput.focus();
+      }
+
+      function updateScoreboard() {
+        const me = roomData.players.find((p) => p.id === myPlayerId);
+        const opp = roomData.players.find((p) => p.id !== myPlayerId);
+        const total = roomData.questions.length;
+        if (me) {
+          document.getElementById("me-name-lbl").textContent = me.name;
+          document.getElementById("me-score-lbl").textContent = formatDigits(me.score, currentLang);
+          document.getElementById("me-prog-lbl").textContent = `${formatDigits(me.index, currentLang)} / ${formatDigits(total, currentLang)}`;
+        }
+        if (opp) {
+          document.getElementById("opp-name-lbl").textContent = opp.name;
+          document.getElementById("opp-score-lbl").textContent = formatDigits(opp.score, currentLang);
+          document.getElementById("opp-prog-lbl").textContent = `${formatDigits(opp.index, currentLang)} / ${formatDigits(total, currentLang)}`;
+        }
+      }
+
+      async function pollRoom() {
+        try {
+          const { room } = await api(`/api/duel/${roomCode}`);
+          const prevStatus = roomData ? roomData.status : "waiting";
+          roomData = room;
+          if (room.status === "playing" && prevStatus === "waiting") {
+            sound.playPowerUp();
+            showScreen(playScreen);
+            updateScoreboard();
+            renderCurrentQuestion();
+          } else if (room.status === "playing") {
+            updateScoreboard();
+          } else if (room.status === "finished") {
+            clearInterval(pollTimer);
+            showDuelResult();
+          }
+        } catch {}
+      }
+
+      function showDuelResult() {
+        const [p1, p2] = roomData.players;
+        const isAr = currentLang === "ar";
+        let title = "";
+        if (p1.score === p2.score) {
+          title = isAr ? "تعادل مثير! 🤝" : "It's a Tie! 🤝";
+        } else {
+          const winner = p1.score > p2.score ? p1 : p2;
+          title = isAr ? `الفائز: ${winner.name}! 🏆` : `Winner: ${winner.name}! 🏆`;
+        }
+        sound.playRankUp();
+        document.getElementById("duel-winner-title").textContent = title;
+        document.getElementById("duel-final-scores").textContent =
+          `${p1.name}: ${formatDigits(p1.score, currentLang)}  —  ${p2.name}: ${formatDigits(p2.score, currentLang)}`;
+        showScreen(resultScreen);
+      }
+
+      async function submitAnswer(digits) {
+        const me = roomData.players.find((p) => p.id === myPlayerId);
+        if (!me || me.index >= roomData.questions.length || locked) return;
+        const q = roomData.questions[me.index];
+        const expectedLen = String(q.answer).length;
+        rawInput = digits.slice(0, expectedLen);
+        answerInput.value = formatDigits(rawInput, currentLang);
+
+        if (rawInput.length < expectedLen) return;
+        locked = true;
+
+        const isCorrect = Number(rawInput) === q.answer;
+        if (isCorrect) {
+          sound.playCorrect();
+          feedbackBadge.textContent = currentLang === "ar" ? "صحيح ✓" : "Correct ✓";
+          feedbackBadge.className = "feedback-badge correct";
+        } else {
+          sound.playWrong();
+          feedbackBadge.textContent = currentLang === "ar" ? `خطأ (${formatDigits(q.answer, "ar")})` : `Wrong (${q.answer})`;
+          feedbackBadge.className = "feedback-badge wrong";
+        }
+
+        const { room } = await api(`/api/duel/${roomCode}/answer`, {
+          method: "POST",
+          body: JSON.stringify({ playerId: myPlayerId, qIndex: me.index, answer: Number(rawInput) }),
+        });
+        roomData = room;
+        updateScoreboard();
+
+        if (room.status === "finished") {
+          clearInterval(pollTimer);
+          setTimeout(showDuelResult, 300);
+        } else {
+          setTimeout(() => {
+            feedbackBadge.textContent = "";
+            renderCurrentQuestion();
+          }, 220);
+        }
+      }
+
+      document.querySelectorAll("#duel-type-group .pill-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          document.querySelectorAll("#duel-type-group .pill-btn").forEach((x) => x.classList.remove("active"));
+          b.classList.add("active");
+          quizType = b.dataset.type;
+        });
+      });
+
+      document.getElementById("create-room-btn").addEventListener("click", async () => {
+        const name = nameInput.value.trim() || "Player 1";
+        const res = await api("/api/duel/create", {
+          method: "POST",
+          body: JSON.stringify({ name, quizType }),
+        });
+        roomCode = res.code;
+        myPlayerId = res.playerId;
+        roomData = res.room;
+        document.getElementById("room-code-display").textContent = roomCode;
+        showScreen(waitScreen);
+        pollTimer = setInterval(pollRoom, 900);
+      });
+
+      document.getElementById("join-room-btn").addEventListener("click", async () => {
+        const errEl = document.getElementById("duel-error");
+        errEl.classList.add("hidden");
+        const code = normalizeDigits(document.getElementById("join-code-input").value);
+        const name = nameInput.value.trim() || "Player 2";
+        try {
+          const res = await api("/api/duel/join", {
+            method: "POST",
+            body: JSON.stringify({ code, name }),
+          });
+          roomCode = res.code;
+          myPlayerId = res.playerId;
+          roomData = res.room;
+          sound.playPowerUp();
+          showScreen(playScreen);
+          updateScoreboard();
+          renderCurrentQuestion();
+          pollTimer = setInterval(pollRoom, 900);
+        } catch {
+          errEl.textContent = currentLang === "ar" ? "رمز الغرفة غير صحيح أو ممتلئ." : "Room not found or full.";
+          errEl.classList.remove("hidden");
+        }
+      });
+
+      answerInput.addEventListener("input", (e) => {
+        submitAnswer(normalizeDigits(e.target.value));
+      });
+
+      document.getElementById("keypad").addEventListener("click", (e) => {
+        const btn = e.target.closest(".key-btn");
+        if (!btn || locked) return;
+        const k = btn.dataset.key;
+        if (k === "clear") submitAnswer("");
+        else if (k === "back") submitAnswer(rawInput.slice(0, -1));
+        else submitAnswer(rawInput + k);
+        answerInput.focus();
+      });
+
+      document.getElementById("sound-toggle-btn").addEventListener("click", () => {
+        sound.toggleMute();
+        document.getElementById("sound-toggle-btn").textContent = sound.isMuted() ? "🔇" : "🔊";
+      });
+
+      document.getElementById("lang-switcher").addEventListener("click", (e) => {
+        const btn = e.target.closest(".lang-btn");
+        if (btn) applyLanguage(btn.dataset.lang);
+      });
+
+      registerPWA();
+      window.QuizPlatform.bindFullscreenButton();
+      document.documentElement.dataset.theme = localStorage.getItem(THEME_KEY) || "midnight";
+      document.getElementById("sound-toggle-btn").textContent = sound.isMuted() ? "🔇" : "🔊";
+      const cached = getCachedUser();
+      if (getAuthToken() && cached) {
+        nameInput.value = cached.displayName;
+      } else {
+        document.getElementById("back-link").href = "index.html";
+      }
+      applyLanguage(currentLang);
+    })();
+  </script>
+</body>
+</html>

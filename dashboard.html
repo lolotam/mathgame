@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0284c7" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Mathgame — لوحة الطالب</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg" />
+  <link rel="apple-touch-icon" href="/icons/app-icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand">
+          <span class="brand-icon" id="header-avatar-icon" aria-hidden="true">🧭</span>
+          <div>
+            <h1 data-i18n="dashTitle">Mathgame — لوحة البطل</h1>
+            <p class="subtitle" data-i18n="dashSubtitle">إنجازاتك، ألقابك، وجوائزك في مكان واحد</p>
+          </div>
+        </div>
+
+        <div class="header-actions-row">
+          <a href="index.html" class="back-home-link" data-i18n="backHonor">🏅 لوحة الشرف</a>
+
+          <button type="button" id="sound-toggle-btn" class="chip-btn" title="الصوت">🔊</button>
+          <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn" title="ملء الشاشة">⛶</button>
+
+          <div class="lang-switcher" id="lang-switcher" role="group" aria-label="Language">
+            <button type="button" class="lang-btn active" data-lang="ar">عربي</button>
+            <button type="button" class="lang-btn" data-lang="en">English</button>
+          </div>
+
+          <div class="theme-switcher" id="theme-switcher" role="group" aria-label="Theme">
+            <button type="button" class="theme-dot active" data-theme="midnight">
+              <span class="dot-swatch" style="background: linear-gradient(135deg, #38bdf8, #4f46e5)"></span>
+              <span class="dot-label" data-i18n="themeMidnight">سماوي</span>
+            </button>
+            <button type="button" class="theme-dot" data-theme="daylight">
+              <span class="dot-swatch" style="background: linear-gradient(135deg, #f8fafc, #2563eb)"></span>
+              <span class="dot-label" data-i18n="themeDaylight">نهاري</span>
+            </button>
+            <button type="button" class="theme-dot" data-theme="emerald">
+              <span class="dot-swatch" style="background: linear-gradient(135deg, #10b981, #065f46)"></span>
+              <span class="dot-label" data-i18n="themeEmerald">زمردي</span>
+            </button>
+            <button type="button" class="theme-dot" data-theme="sunset">
+              <span class="dot-swatch" style="background: linear-gradient(135deg, #fb7185, #f59e0b)"></span>
+              <span class="dot-label" data-i18n="themeSunset">غروب</span>
+            </button>
+            <button type="button" class="theme-dot" data-theme="violet">
+              <span class="dot-swatch" style="background: linear-gradient(135deg, #a855f7, #06b6d4)"></span>
+              <span class="dot-label" data-i18n="themeViolet">نيون</span>
+            </button>
+          </div>
+
+          <button type="button" id="logout-btn" class="chip-btn danger-ghost" data-i18n="logoutBtn">خروج</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- بطاقة الملف الشخصي والتقدم والسلسلة اليومية -->
+    <section class="card profile-hero-card">
+      <div class="profile-top">
+        <div class="profile-identity">
+          <div id="profile-avatar" class="profile-avatar-lg">🧭</div>
+          <div>
+            <h2 id="profile-name" class="profile-name">—</h2>
+            <p id="profile-username" class="profile-handle">@—</p>
+            <span id="profile-rank-badge" class="rank-pill large">—</span>
+          </div>
+        </div>
+
+        <div class="profile-currencies num-font">
+          <div class="currency-box pts">
+            <span class="cur-val" id="profile-points">٠</span>
+            <span class="cur-lbl" data-i18n="pointsLabel">نقطة</span>
+          </div>
+          <div class="currency-box gems">
+            <span class="cur-val">💎 <b id="profile-gems">٠</b></span>
+            <span class="cur-lbl" data-i18n="gemsLabel">جوهرة</span>
+          </div>
+          <div class="currency-box streak">
+            <span class="cur-val">🔥 <b id="profile-streak">٠</b></span>
+            <span class="cur-lbl" data-i18n="streakLabel">يوم متواصل</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="rank-progress-wrap">
+        <div class="rank-progress-head num-font">
+          <span id="rank-progress-text">—</span>
+          <span id="rank-progress-pct">٠٪</span>
+        </div>
+        <div class="progress-track tall">
+          <div id="rank-progress-fill" class="progress-fill"></div>
+        </div>
+      </div>
+
+      <!-- التحدي اليومي -->
+      <div class="daily-quest-box">
+        <div class="rank-progress-head num-font">
+          <span id="daily-quest-title">🎯 التحدي اليومي: حل ٢٠ سؤالاً (+٥٠ نقطة و +٥ 💎)</span>
+          <span id="daily-quest-count">٠ / ٢٠</span>
+        </div>
+        <div class="progress-track">
+          <div id="daily-quest-fill" class="progress-fill"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- خريطة رحلة البطل في القرية (3D Village Map) -->
+    <section class="card village-card">
+      <div class="group-header">
+        <div>
+          <h2 data-i18n="villageTitle">🗺️ رحلتك في قرية الأبطال</h2>
+          <p class="subtitle" data-i18n="villageSub">شخصيتك تتحرك تلقائياً عبر القرية كلما زادت نقاطك!</p>
+        </div>
+      </div>
+      <div id="dash-village-map"></div>
+    </section>
+
+    <!-- اختبارات الذكاء المتاحة + المبارزة -->
+    <section class="card">
+      <div class="home-intro">
+        <h2 data-i18n="chooseTest">اختر الاختبار واجمع النقاط والجواهر</h2>
+        <p class="subtitle" data-i18n="chooseTestSub">كل إجابة صحيحة تزيد نقاطك وتفتح لك ألقاباً وجوائز جديدة</p>
+      </div>
+
+      <div class="tests-grid">
+        <a href="multiplication.html" class="test-card available">
+          <div class="test-card-top">
+            <span class="test-icon">×÷</span>
+            <span class="test-badge ready" data-i18n="badgeReady">متاح الآن</span>
+          </div>
+          <h3 data-i18n="mulTitle">جدول الضرب والقسمة</h3>
+          <p data-i18n="mulDesc">اختبار سرعة في الجداول من ١ إلى ١٢ مع القسمة ومؤقت الساعة الدائرية.</p>
+          <div class="test-card-footer">
+            <span class="test-meta" data-i18n="earnPts">+٥ إلى +١٨ نقطة/سؤال</span>
+            <span class="test-go" data-i18n="goArrow">ابدأ ←</span>
+          </div>
+        </a>
+
+        <a href="addition.html" class="test-card available">
+          <div class="test-card-top">
+            <span class="test-icon">+−</span>
+            <span class="test-badge ready" data-i18n="badgeReady">متاح الآن</span>
+          </div>
+          <h3 data-i18n="addTitle">الجمع والطرح السريع</h3>
+          <p data-i18n="addDesc">مسائل بدرجات صعوبة متعددة، تدرج تلقائي، وأكمل العدد الناقص.</p>
+          <div class="test-card-footer">
+            <span class="test-meta" data-i18n="earnPtsAdd">+٥ إلى +٢٦ نقطة/سؤال</span>
+            <span class="test-go" data-i18n="goArrow">ابدأ ←</span>
+          </div>
+        </a>
+
+        <a href="duel.html" class="test-card available duel-card-accent">
+          <div class="test-card-top">
+            <span class="test-icon">⚔️</span>
+            <span class="test-badge ready" data-i18n="badgeLive">مباشر ١ ضد ١</span>
+          </div>
+          <h3 data-i18n="duelTitle">مبارزة الأبطال (غرفة منافسة)</h3>
+          <p data-i18n="duelDesc">افتح غرفة برمز من ٤ أرقام وتحدى زميلك أو معلمك على نفس الأسئلة لحظياً!</p>
+          <div class="test-card-footer">
+            <span class="test-meta" data-i18n="duelMeta">تحدي مباشر من جهازين</span>
+            <span class="test-go" data-i18n="goArrow">ادخل ←</span>
+          </div>
+        </a>
+      </div>
+    </section>
+
+    <!-- متجر الجواهر -->
+    <section class="card">
+      <div class="group-header">
+        <div>
+          <h2 data-i18n="shopTitle">💎 متجر الجواهر</h2>
+          <p class="subtitle" data-i18n="shopSub">استخدم جواهرك لشراء مساعدات داخل الاختبار أو أفاتارز نادرة!</p>
+        </div>
+        <span class="rank-pill num-font">💎 <b id="shop-gems-badge">٠</b></span>
+      </div>
+      <div id="shop-grid" class="shop-grid"></div>
+      <p id="shop-msg" class="hint-text hidden"></p>
+    </section>
+
+    <!-- الأفاتارز المتاحة -->
+    <section class="card">
+      <div class="group-header">
+        <div>
+          <h2 data-i18n="avatarsTitle">🎭 مجموعة الأفاتارز</h2>
+          <p class="subtitle" data-i18n="avatarsSub">اضغط على أي أفاتار مفتوح لاختياره كصورتك</p>
+        </div>
+      </div>
+      <div id="avatars-grid" class="avatars-grid"></div>
+    </section>
+
+    <!-- الجوائز والأوسمة -->
+    <section class="card">
+      <div class="group-header">
+        <div>
+          <h2 data-i18n="badgesTitle">🏆 الجوائز والأوسمة</h2>
+          <p class="subtitle" data-i18n="badgesSub">أوسمة تكسبها بإنجازاتك داخل الاختبارات</p>
+        </div>
+      </div>
+      <div id="badges-grid" class="badges-grid"></div>
+    </section>
+
+    <!-- لوحة ولي الأمر / المعلم -->
+    <section class="card">
+      <div class="group-header">
+        <div>
+          <h2 data-i18n="insightsTitle">📊 لوحة ولي الأمر / المعلم</h2>
+          <p class="subtitle" data-i18n="insightsSub">تحليل تطور السرعة والدقة وأكثر المسائل التي تحتاج تدريباً</p>
+        </div>
+      </div>
+      <div id="insights-content" class="insights-wrap"></div>
+    </section>
+
+    <!-- سجل محاولات الطالب -->
+    <section class="card">
+      <div class="group-header">
+        <div>
+          <h2 data-i18n="historyTitle">📜 سجل محاولاتي والمسائل</h2>
+          <p class="subtitle" data-i18n="historySub">اضغط "عرض المسائل" لمراجعة كل مسألة وإجابتك عليها</p>
+        </div>
+      </div>
+      <div id="my-attempts-list" class="history-list"></div>
+    </section>
+  </div>
+
+  <!-- نافذة عرض المسائل والحلول لمحاولة سابقة -->
+  <div id="details-modal" class="dialog-overlay hidden" role="dialog" aria-modal="true">
+    <div class="dialog-card">
+      <button type="button" id="details-close-x" class="dialog-close-x" aria-label="Close">✕</button>
+      <div class="dialog-header">
+        <span class="dialog-kicker" data-i18n="attemptDetailsKicker">تفاصيل المحاولة</span>
+        <h2 id="details-modal-title" class="dialog-player-name">—</h2>
+      </div>
+      <div id="details-modal-list" class="review-list"></div>
+    </div>
+  </div>
+
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { RANKS, BADGES, SHOP_ITEMS, sound, formatDigits, getAuthToken, setSession, clearSession, api, registerPWA, renderVillageMap } = window.QuizPlatform;
+      const THEME_KEY = "mul_quiz_theme_v1";
+      const LANG_KEY = "mul_quiz_lang_v1";
+
+      const I18N = {
+        ar: {
+          pageTitle: "Mathgame — لوحة الطالب",
+          dashTitle: "Mathgame — لوحة البطل",
+          dashSubtitle: "إنجازاتك، ألقابك، وجوائزك في مكان واحد",
+          backHonor: "🏅 لوحة الشرف",
+          themeMidnight: "سماوي",
+          themeDaylight: "نهاري",
+          themeEmerald: "زمردي",
+          themeSunset: "غروب",
+          themeViolet: "نيون",
+          logoutBtn: "خروج",
+          pointsLabel: "نقطة",
+          gemsLabel: "جوهرة",
+          streakLabel: "يوم متواصل",
+          villageTitle: "🗺️ رحلتك في قرية الأبطال",
+          villageSub: "شخصيتك تتحرك تلقائياً عبر القرية كلما زادت نقاطك!",
+          chooseTest: "اختر الاختبار واجمع النقاط والجواهر",
+          chooseTestSub: "كل إجابة صحيحة تزيد نقاطك وتفتح لك ألقاباً وجوائز جديدة",
+          badgeReady: "متاح الآن",
+          badgeLive: "مباشر ١ ضد ١",
+          mulTitle: "جدول الضرب والقسمة",
+          mulDesc: "اختبار سرعة في الجداول من ١ إلى ١٢ مع القسمة ومؤقت الساعة الدائرية.",
+          addTitle: "الجمع والطرح السريع",
+          addDesc: "مسائل بدرجات صعوبة متعددة، تدرج تلقائي، وأكمل العدد الناقص.",
+          duelTitle: "مبارزة الأبطال (غرفة منافسة)",
+          duelDesc: "افتح غرفة برمز من ٤ أرقام وتحدى زميلك أو معلمك على نفس الأسئلة لحظياً!",
+          earnPts: "+٥ إلى +١٨ نقطة/سؤال",
+          earnPtsAdd: "+٥ إلى +٢٦ نقطة/سؤال",
+          duelMeta: "تحدي مباشر من جهازين",
+          goArrow: "ابدأ ←",
+          shopTitle: "💎 متجر الجواهر",
+          shopSub: "استخدم جواهرك لشراء مساعدات داخل الاختبار أو أفاتارز نادرة!",
+          avatarsTitle: "🎭 مجموعة الأفاتارز",
+          avatarsSub: "اضغط على أي أفاتار مفتوح لاختياره كصورتك",
+          badgesTitle: "🏆 الجوائز والأوسمة",
+          badgesSub: "أوسمة تكسبها بإنجازاتك داخل الاختبارات",
+          insightsTitle: "📊 لوحة ولي الأمر / المعلم",
+          insightsSub: "تحليل تطور السرعة والدقة وأكثر المسائل التي تحتاج تدريباً",
+          historyTitle: "📜 سجل محاولاتي والمسائل",
+          historySub: "اضغط \"عرض المسائل\" لمراجعة كل مسألة وإجابتك عليها",
+          attemptDetailsKicker: "تفاصيل المحاولة",
+        },
+        en: {
+          pageTitle: "Mathgame — Student Dashboard",
+          dashTitle: "Mathgame — Dashboard",
+          dashSubtitle: "Your progress, titles, avatars, and trophies",
+          backHonor: "🏅 Honor Board",
+          themeMidnight: "Ocean",
+          themeDaylight: "Daylight",
+          themeEmerald: "Emerald",
+          themeSunset: "Sunset",
+          themeViolet: "Neon",
+          logoutBtn: "Logout",
+          pointsLabel: "Points",
+          gemsLabel: "Gems",
+          streakLabel: "Day Streak",
+          villageTitle: "🗺️ Your Hero Village Journey",
+          villageSub: "Your 3D avatar moves forward along the village path as you earn points!",
+          chooseTest: "Choose a Test & Earn Points",
+          chooseTestSub: "Every correct answer boosts your rank and unlocks new rewards",
+          badgeReady: "Available",
+          badgeLive: "Live 1v1",
+          mulTitle: "Multiplication & Division",
+          mulDesc: "Speed challenge for tables 1–12 with division and circular clock timer.",
+          addTitle: "Fast Addition & Subtraction",
+          addDesc: "Multiple difficulty levels, smart auto-leveling, and missing numbers.",
+          duelTitle: "Live 1v1 Duel (Classroom Mode)",
+          duelDesc: "Create a 4-digit room code and race a friend on the exact same questions live!",
+          earnPts: "+5 to +18 pts/q",
+          earnPtsAdd: "+5 to +26 pts/q",
+          duelMeta: "Real-time 2-player race",
+          goArrow: "Start →",
+          shopTitle: "💎 Gems Shop",
+          shopSub: "Spend gems on in-quiz Power-Ups or rare Avatars!",
+          avatarsTitle: "🎭 Avatars Collection",
+          avatarsSub: "Tap any unlocked avatar to equip it",
+          badgesTitle: "🏆 Trophies & Badges",
+          badgesSub: "Badges earned through your quiz achievements",
+          insightsTitle: "📊 Parent / Teacher Insights",
+          insightsSub: "Speed & accuracy trends plus most missed problems across all sessions",
+          historyTitle: "📜 My Attempts & Problems",
+          historySub: "Tap \"View Problems\" to review every question and answer",
+          attemptDetailsKicker: "Attempt Details",
+        },
+      };
+
+      let currentLang = localStorage.getItem(LANG_KEY) || "ar";
+      let dashboardData = null;
+      let insightsData = null;
+
+      function updateSoundBtn() {
+        const btn = document.getElementById("sound-toggle-btn");
+        btn.textContent = sound.isMuted() ? "🔇" : "🔊";
+      }
+
+      function applyTheme(name) {
+        document.documentElement.dataset.theme = name;
+        localStorage.setItem(THEME_KEY, name);
+        document.querySelectorAll("#theme-switcher .theme-dot").forEach((b) => {
+          b.classList.toggle("active", b.dataset.theme === name);
+        });
+      }
+
+      function applyLanguage(lang) {
+        currentLang = lang === "en" ? "en" : "ar";
+        const dict = I18N[currentLang];
+        document.documentElement.lang = currentLang;
+        document.documentElement.dir = currentLang === "ar" ? "rtl" : "ltr";
+        document.title = dict.pageTitle;
+        localStorage.setItem(LANG_KEY, currentLang);
+
+        document.querySelectorAll("#lang-switcher .lang-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.lang === currentLang);
+        });
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          const k = el.dataset.i18n;
+          if (dict[k]) el.textContent = dict[k];
+        });
+
+        if (dashboardData) renderDashboard();
+        if (insightsData) renderInsights();
+      }
+
+      function renderInsights() {
+        const el = document.getElementById("insights-content");
+        const isAr = currentLang === "ar";
+        if (!insightsData || insightsData.totalSessions === 0) {
+          el.innerHTML = `<p class="hint-text">${
+            isAr ? "أكمل اختباراً واحداً على الأقل لعرض التحليلات." : "Complete at least 1 quiz to view insights."
+          }</p>`;
+          return;
+        }
+
+        const trendHtml = insightsData.recentTrend
+          .map((t) => `
+            <div class="trend-bar-col" title="${formatDigits(t.percent, currentLang)}% (${t.avgSec}s)">
+              <div class="trend-bar-fill" style="height: ${Math.max(12, t.percent)}%"></div>
+              <span class="trend-bar-lbl num-font">${formatDigits(t.avgSec, currentLang)}${isAr ? "ث" : "s"}</span>
+            </div>
+          `)
+          .join("");
+
+        const missedHtml = insightsData.topMissed.length
+          ? insightsData.topMissed
+              .map((m) => `
+                <span class="missed-chip num-font" dir="ltr">
+                  ${formatDigits(m.expr, currentLang)} (${formatDigits(m.count, currentLang)}×)
+                </span>
+              `)
+              .join("")
+          : `<span class="hint-text">${isAr ? "ممتاز! لا توجد مسائل متكررة الخطأ." : "Great! No recurring missed problems."}</span>`;
+
+        el.innerHTML = `
+          <div class="insights-stats num-font">
+            <div class="summary-card neutral">
+              <span class="summary-num">${formatDigits(insightsData.totalSessions, currentLang)}</span>
+              <span class="summary-label">${isAr ? "إجمالي الجلسات" : "Total Sessions"}</span>
+            </div>
+            <div class="summary-card neutral">
+              <span class="summary-num">${formatDigits(insightsData.totalQuestions, currentLang)}</span>
+              <span class="summary-label">${isAr ? "مسألة محلولة" : "Problems Solved"}</span>
+            </div>
+            <div class="summary-card correct">
+              <span class="summary-num">${formatDigits(insightsData.overallAccuracy, currentLang)}${isAr ? "٪" : "%"}</span>
+              <span class="summary-label">${isAr ? "الدقة العامة" : "Overall Accuracy"}</span>
+            </div>
+          </div>
+
+          <div class="insights-subblock">
+            <h4>${isAr ? "📈 تطور الأداء والسرعة (آخر الجلسات)" : "📈 Recent Accuracy & Speed Trend"}</h4>
+            <div class="trend-chart">${trendHtml}</div>
+          </div>
+
+          <div class="insights-subblock">
+            <h4>${isAr ? "🎯 أكثر المسائل التي يخطئ فيها الطالب" : "🎯 Most Missed Problems"}</h4>
+            <div class="missed-chips">${missedHtml}</div>
+          </div>
+        `;
+      }
+
+      function renderDashboard() {
+        const isAr = currentLang === "ar";
+        const { user, attempts, badges } = dashboardData;
+        const inv = user.inventory || {};
+
+        document.getElementById("header-avatar-icon").textContent = user.selectedAvatar;
+        document.getElementById("profile-avatar").textContent = user.selectedAvatar;
+        document.getElementById("profile-name").textContent = user.displayName;
+        document.getElementById("profile-username").textContent = `@${user.username}`;
+        const rankPill = document.getElementById("profile-rank-badge");
+        rankPill.textContent = `${user.rank.avatar} ${isAr ? user.rank.ar : user.rank.en}`;
+        rankPill.style.borderColor = user.rank.color || "var(--primary)";
+
+        document.getElementById("profile-points").textContent = formatDigits(user.points, currentLang);
+        document.getElementById("profile-gems").textContent = formatDigits(user.gems, currentLang);
+        document.getElementById("shop-gems-badge").textContent = formatDigits(user.gems, currentLang);
+        document.getElementById("profile-streak").textContent = formatDigits(user.streakDays || 0, currentLang);
+
+        // Daily Quest
+        const dq = user.dailyQuest || { progress: 0, target: 20, claimed: false };
+        const dqPct = Math.min(100, Math.round((dq.progress / dq.target) * 100));
+        document.getElementById("daily-quest-title").textContent = dq.claimed
+          ? isAr
+            ? "✅ تم إنجاز التحدي اليومي! (+٥٠ نقطة و +٥ 💎)"
+            : "✅ Daily Quest Completed! (+50 pts & +5 💎)"
+          : isAr
+            ? "🎯 التحدي اليومي: حل ٢٠ سؤالاً اليوم (+٥٠ نقطة و +٥ 💎)"
+            : "🎯 Daily Quest: Solve 20 questions today (+50 pts & +5 💎)";
+        document.getElementById("daily-quest-count").textContent =
+          `${formatDigits(Math.min(dq.progress, dq.target), currentLang)} / ${formatDigits(dq.target, currentLang)}`;
+        document.getElementById("daily-quest-fill").style.width = `${dqPct}%`;
+
+        // Progress to next rank
+        const progTextEl = document.getElementById("rank-progress-text");
+        const progPctEl = document.getElementById("rank-progress-pct");
+        const progFillEl = document.getElementById("rank-progress-fill");
+
+        if (!user.nextRank) {
+          progTextEl.textContent = isAr ? "👑 وصلت إلى أعلى لقب في المنصة!" : "👑 You reached the highest rank!";
+          progPctEl.textContent = formatDigits(100, currentLang) + (isAr ? "٪" : "%");
+          progFillEl.style.width = "100%";
+        } else {
+          const span = user.nextRank.minPoints - user.rank.minPoints;
+          const gained = user.points - user.rank.minPoints;
+          const pct = Math.min(100, Math.max(0, Math.round((gained / span) * 100)));
+          const remaining = user.nextRank.minPoints - user.points;
+          const nextTitle = isAr ? user.nextRank.ar : user.nextRank.en;
+
+          progTextEl.textContent = isAr
+            ? `متبقي ${formatDigits(remaining, "ar")} نقطة للوصول إلى: ${user.nextRank.avatar} ${nextTitle}`
+            : `${remaining} pts left to unlock: ${user.nextRank.avatar} ${nextTitle}`;
+          progPctEl.textContent = formatDigits(pct, currentLang) + (isAr ? "٪" : "%");
+          progFillEl.style.width = `${pct}%`;
+        }
+
+        // Render 3D Village Adventure Map with user's avatar & points
+        renderVillageMap("dash-village-map", user, currentLang);
+
+        // Gems Shop Grid
+        document.getElementById("shop-grid").innerHTML = SHOP_ITEMS.map((item) => {
+          const ownedQty = inv[item.id] || 0;
+          const isOwnedAvatar = item.type === "avatar" && ownedQty > 0;
+          const canAfford = user.gems >= item.cost;
+          return `
+            <div class="shop-item">
+              <div class="shop-item-top">
+                <span class="shop-icon">${item.icon}</span>
+                ${ownedQty > 0 ? `<span class="shop-owned num-font">${isAr ? "تملك:" : "Owned:"} ${formatDigits(ownedQty, currentLang)}</span>` : ""}
+              </div>
+              <strong>${isAr ? item.ar : item.en}</strong>
+              <p>${isAr ? item.descAr : item.descEn}</p>
+              <button
+                type="button"
+                class="chip-btn shop-buy-btn num-font"
+                data-item-id="${item.id}"
+                ${isOwnedAvatar || !canAfford ? "disabled" : ""}
+              >
+                ${
+                  isOwnedAvatar
+                    ? isAr ? "مملوك ✓" : "Owned ✓"
+                    : `💎 ${formatDigits(item.cost, currentLang)} — ${isAr ? "شراء" : "Buy"}`
+                }
+              </button>
+            </div>
+          `;
+        }).join("");
+
+        // Avatars Grid (Ranks + Purchased Rare Avatars)
+        const allAvatarEntries = [
+          ...RANKS.map((r) => ({ avatar: r.avatar, label: isAr ? r.ar : r.en, minPoints: r.minPoints, isShop: false })),
+          ...SHOP_ITEMS.filter((i) => i.type === "avatar").map((i) => ({
+            avatar: i.avatar,
+            label: isAr ? i.ar : i.en,
+            unlocked: (inv[i.id] || 0) > 0,
+            isShop: true,
+          })),
+        ];
+
+        document.getElementById("avatars-grid").innerHTML = allAvatarEntries.map((entry) => {
+          const unlocked = entry.isShop ? entry.unlocked : user.points >= entry.minPoints;
+          const selected = user.selectedAvatar === entry.avatar;
+          return `
+            <button
+              type="button"
+              class="avatar-tile ${unlocked ? "unlocked" : "locked"} ${selected ? "selected" : ""}"
+              data-avatar="${entry.avatar}"
+              ${unlocked ? "" : "disabled"}
+            >
+              <span class="avatar-emoji">${entry.avatar}</span>
+              <span class="avatar-title">${entry.label}</span>
+              <span class="avatar-req num-font">${
+                unlocked
+                  ? selected
+                    ? isAr ? "مختار ✓" : "Equipped ✓"
+                    : isAr ? "مفتوح" : "Unlocked"
+                  : entry.isShop
+                    ? isAr ? "من المتجر 💎" : "Shop 💎"
+                    : `${formatDigits(entry.minPoints, currentLang)} ${isAr ? "نقطة" : "pts"}`
+              }</span>
+            </button>
+          `;
+        }).join("");
+
+        // Badges Grid
+        const earnedSet = new Set(badges.map((b) => b.badgeId));
+        document.getElementById("badges-grid").innerHTML = BADGES.map((b) => {
+          const earned = earnedSet.has(b.id);
+          return `
+            <div class="badge-tile ${earned ? "earned" : "locked"}">
+              <span class="badge-emoji">${b.icon}</span>
+              <div class="badge-info">
+                <strong>${isAr ? b.ar : b.en}</strong>
+                <span>${isAr ? b.descAr : b.descEn}</span>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        // Attempts History
+        const listEl = document.getElementById("my-attempts-list");
+        if (!attempts.length) {
+          listEl.innerHTML = `<div class="history-item"><span class="history-sub">${
+            isAr ? "لم تخض أي اختبار بعد — اختر اختباراً أعلاه للبدء!" : "No attempts yet — pick a test above!"
+          }</span></div>`;
+        } else {
+          listEl.innerHTML = attempts.map((a) => {
+            const typeName =
+              a.quizType === "addition"
+                ? isAr ? "الجمع والطرح" : "Add & Sub"
+                : isAr ? "الضرب والقسمة" : "Multiply & Divide";
+            const dateStr = new Date(a.createdAt).toLocaleString(isAr ? "ar-EG" : "en-US", {
+              month: "short",
+              day: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            });
+            return `
+              <div class="history-item">
+                <div class="history-main">
+                  <span class="history-name">${typeName} ${a.modeLabel ? `(${a.modeLabel})` : ""}</span>
+                  <span class="history-sub num-font">
+                    +${formatDigits(a.pointsEarned, currentLang)} ${isAr ? "نقطة" : "pts"} • +${formatDigits(a.gemsEarned, currentLang)} 💎 • ${dateStr}
+                  </span>
+                </div>
+                <div class="history-score num-font">
+                  <span class="badge-status ${a.percent >= 50 ? "correct" : "wrong"}">
+                    ${formatDigits(a.correct, currentLang)}/${formatDigits(a.total, currentLang)} (${formatDigits(a.percent, currentLang)}${isAr ? "٪" : "%"})
+                  </span>
+                  <button type="button" class="chip-btn view-details-btn" data-attempt-id="${a.id}">
+                    ${isAr ? "عرض المسائل" : "Problems"}
+                  </button>
+                  <button type="button" class="history-delete-btn" data-delete-id="${a.id}" title="${isAr ? "حذف" : "Delete"}">✕</button>
+                </div>
+              </div>
+            `;
+          }).join("");
+        }
+      }
+
+      async function loadProfile() {
+        if (!getAuthToken()) {
+          window.location.href = "index.html";
+          return;
+        }
+        try {
+          const [meRes, insRes] = await Promise.all([api("/api/me"), api("/api/insights")]);
+          dashboardData = meRes;
+          insightsData = insRes;
+          setSession(getAuthToken(), dashboardData.user);
+          renderDashboard();
+          renderInsights();
+        } catch {
+          clearSession();
+          window.location.href = "index.html";
+        }
+      }
+
+      document.getElementById("shop-grid").addEventListener("click", async (e) => {
+        const btn = e.target.closest(".shop-buy-btn");
+        if (!btn) return;
+        const itemId = btn.dataset.itemId;
+        const msgEl = document.getElementById("shop-msg");
+        try {
+          const { user } = await api("/api/shop/buy", {
+            method: "POST",
+            body: JSON.stringify({ itemId }),
+          });
+          sound.playPowerUp();
+          dashboardData.user = user;
+          setSession(getAuthToken(), user);
+          renderDashboard();
+          msgEl.textContent = currentLang === "ar" ? "تم الشراء بنجاح! 🎉" : "Purchased! 🎉";
+          msgEl.classList.remove("hidden", "error");
+        } catch {
+          msgEl.textContent = currentLang === "ar" ? "لا تملك جواهر كافية." : "Not enough gems.";
+          msgEl.classList.remove("hidden");
+          msgEl.classList.add("error");
+        }
+      });
+
+      document.getElementById("avatars-grid").addEventListener("click", async (e) => {
+        const btn = e.target.closest(".avatar-tile.unlocked");
+        if (!btn) return;
+        const avatar = btn.dataset.avatar;
+        try {
+          const { user } = await api("/api/me/avatar", {
+            method: "POST",
+            body: JSON.stringify({ avatar }),
+          });
+          dashboardData.user = user;
+          setSession(getAuthToken(), user);
+          renderDashboard();
+        } catch {}
+      });
+
+      const detailsModal = document.getElementById("details-modal");
+      document.getElementById("my-attempts-list").addEventListener("click", async (e) => {
+        const viewBtn = e.target.closest(".view-details-btn");
+        if (viewBtn && dashboardData) {
+          const id = Number(viewBtn.dataset.attemptId);
+          const attempt = dashboardData.attempts.find((a) => a.id === id);
+          if (!attempt) return;
+          const isAr = currentLang === "ar";
+          document.getElementById("details-modal-title").textContent =
+            `${formatDigits(attempt.correct, currentLang)} / ${formatDigits(attempt.total, currentLang)} (${formatDigits(attempt.percent, currentLang)}${isAr ? "٪" : "%"})`;
+
+          const listEl = document.getElementById("details-modal-list");
+          if (!attempt.details || !attempt.details.length) {
+            listEl.innerHTML = `<div class="review-item"><span>${isAr ? "لا توجد تفاصيل محفوظة." : "No details saved."}</span></div>`;
+          } else {
+            listEl.innerHTML = attempt.details.map((d) => {
+              const eqText = formatDigits(d.eq || "", currentLang);
+              const statusTxt =
+                d.status === "correct"
+                  ? isAr ? "صحيح" : "Correct"
+                  : d.status === "wrong"
+                    ? isAr ? `خطأ (إجابتك: ${formatDigits(d.userAnswer, "ar")})` : `Wrong (Yours: ${d.userAnswer})`
+                    : isAr ? "انتهى الوقت" : "Timed Out";
+              return `
+                <div class="review-item">
+                  <span class="review-eq" dir="${isAr ? "rtl" : "ltr"}">${eqText}</span>
+                  <span class="badge-status ${d.status}">${statusTxt}</span>
+                </div>
+              `;
+            }).join("");
+          }
+          detailsModal.classList.remove("hidden");
+          return;
+        }
+
+        const delBtn = e.target.closest(".history-delete-btn");
+        if (delBtn) {
+          const id = Number(delBtn.dataset.deleteId);
+          try {
+            await api(`/api/attempts/${id}`, { method: "DELETE" });
+            await loadProfile();
+          } catch {}
+        }
+      });
+
+      document.getElementById("details-close-x").addEventListener("click", () => {
+        detailsModal.classList.add("hidden");
+      });
+      detailsModal.addEventListener("click", (e) => {
+        if (e.target === detailsModal) detailsModal.classList.add("hidden");
+      });
+
+      document.getElementById("logout-btn").addEventListener("click", async () => {
+        await api("/api/logout", { method: "POST" }).catch(() => {});
+        clearSession();
+        window.location.href = "index.html";
+      });
+
+      document.getElementById("sound-toggle-btn").addEventListener("click", () => {
+        sound.toggleMute();
+        updateSoundBtn();
+      });
+
+      document.getElementById("theme-switcher").addEventListener("click", (e) => {
+        const btn = e.target.closest(".theme-dot");
+        if (btn) applyTheme(btn.dataset.theme);
+      });
+
+      document.getElementById("lang-switcher").addEventListener("click", (e) => {
+        const btn = e.target.closest(".lang-btn");
+        if (btn) applyLanguage(btn.dataset.lang);
+      });
+
+      registerPWA();
+      window.QuizPlatform.bindFullscreenButton();
+      updateSoundBtn();
+      applyTheme(localStorage.getItem(THEME_KEY) || "midnight");
+      applyLanguage(currentLang);
+      loadProfile();
+    })();
+  </script>
+</body>
+</html>

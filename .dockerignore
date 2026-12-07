@@ -1,0 +1,15 @@
+node_modules
+dist
+data
+www
+android
+.git
+.github
+.agents
+*.exe
+*.log
+*.db
+*.db-wal
+*.db-shm
+.DS_Store
+Thumbs.db

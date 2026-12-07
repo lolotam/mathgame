@@ -1,0 +1,20 @@
+{
+  "name": "Mathgame — تحديات الحساب السريع",
+  "short_name": "Mathgame",
+  "description": "منصة تعليمية تفاعلية لاختبارات جدول الضرب والقسمة والجمع والطرح السريع مع لوحة الشرف والألقاب.",
+  "start_url": "/index.html",
+  "display": "fullscreen",
+  "background_color": "#0f172a",
+  "theme_color": "#0284c7",
+  "orientation": "portrait-primary",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "/icons/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

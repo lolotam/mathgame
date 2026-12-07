@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0284c7" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>اختبار الجمع والطرح السريع</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Cairo:wght@500;600;700;800;900&family=Changa:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@600;700&family=Readex+Pro:wght@600;700&family=Tajawal:wght@700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">+−</span>
+          <div>
+            <h1 data-i18n="appTitle">الجمع والطرح السريع</h1>
+            <p class="subtitle" data-i18n="appSubtitle">تدريب ذهني بدرجات صعوبة متعددة بدون الضغط على Enter</p>
+          </div>
+        </div>
+
+        <div class="header-actions-row">
+          <a href="dashboard.html" id="back-dash-link" class="back-home-link" data-i18n="backHome">→ لوحتي</a>
+          <button type="button" id="sound-toggle-btn" class="chip-btn" title="الصوت">🔊</button>
+          <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn" title="ملء الشاشة">⛶</button>
+
+          <div class="lang-switcher" id="lang-switcher" role="group" aria-label="Language">
+            <button type="button" class="lang-btn active" data-lang="ar">عربي</button>
+            <button type="button" class="lang-btn" data-lang="en">English</button>
+          </div>
+
+          <div class="theme-switcher" id="theme-switcher" role="group" aria-label="اختر ستايل الألوان">
+            <button type="button" class="theme-dot active" data-theme="midnight">
+              <span class="dot-swatch" style="background: linear-gradient(135deg, #38bdf8, #4f46e5)"></span>
+              <span class="dot-label" data-i18n="themeMidnight">سماوي</span>
+            </button>
+            <button type="button" class="theme-dot" data-theme="daylight">
+              <span class="dot-swatch" style="background: linear-gradient(135deg, #f8fafc, #2563eb)"></span>
+              <span class="dot-label" data-i18n="themeDaylight">نهاري</span>
+            </button>
+            <button type="button" class="theme-dot" data-theme="emerald">
+              <span class="dot-swatch" style="background: linear-gradient(135deg, #10b981, #065f46)"></span>
+              <span class="dot-label" data-i18n="themeEmerald">زمردي</span>
+            </button>
+            <button type="button" class="theme-dot" data-theme="sunset">
+              <span class="dot-swatch" style="background: linear-gradient(135deg, #fb7185, #f59e0b)"></span>
+              <span class="dot-label" data-i18n="themeSunset">غروب</span>
+            </button>
+            <button type="button" class="theme-dot" data-theme="violet">
+              <span class="dot-swatch" style="background: linear-gradient(135deg, #a855f7, #06b6d4)"></span>
+              <span class="dot-label" data-i18n="themeViolet">نيون</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- شاشة الإعدادات -->
+    <main id="setup-screen" class="card screen active">
+      <section class="setting-group">
+        <h2 data-i18n="stepName">١. اسم المتسابق</h2>
+        <input
+          type="text"
+          id="player-name-input"
+          class="text-input"
+          placeholder="اكتب اسم المتسابق هنا..."
+          data-i18n-placeholder="namePlaceholder"
+          maxlength="40"
+          autocomplete="name"
+        />
+        <p id="name-hint" class="hint-text">سيتم حفظ نتيجة كل جلسة باسم المتسابق.</p>
+      </section>
+
+      <section class="setting-group">
+        <h2 data-i18n="stepDiffMethod">٢. طريقة الصعوبة (اختر أي طريقة)</h2>
+        <div class="pill-group" id="diff-method-group">
+          <button type="button" class="pill-btn active" data-method="four" data-i18n="methodFour">٤ مستويات متدرجة</button>
+          <button type="button" class="pill-btn" data-method="three" data-i18n="methodThree">٣ مستويات بسيطة</button>
+          <button type="button" class="pill-btn" data-method="auto" data-i18n="methodAuto">تدرج تلقائي ذكي</button>
+        </div>
+        <p id="method-hint" class="hint-text"></p>
+      </section>
+
+      <section class="setting-group" id="level-select-section">
+        <h2 data-i18n="stepLevel">٣. اختر المستوى</h2>
+        <div class="pill-group num-font" id="level-group"></div>
+      </section>
+
+      <div class="settings-two-col">
+        <section class="setting-group">
+          <h2 data-i18n="stepOp">نوع العملية</h2>
+          <div class="pill-group" id="operation-group">
+            <button type="button" class="pill-btn active" data-op="mix" data-i18n="opMix">ميكس (+ و -)</button>
+            <button type="button" class="pill-btn" data-op="add" data-i18n="opAdd">الجمع فقط (+)</button>
+            <button type="button" class="pill-btn" data-op="sub" data-i18n="opSub">الطرح فقط (-)</button>
+          </div>
+        </section>
+
+        <section class="setting-group">
+          <h2 data-i18n="stepQuestionStyle">أسلوب السؤال</h2>
+          <div class="pill-group" id="qstyle-group">
+            <button type="button" class="pill-btn active" data-qstyle="standard" data-i18n="qStandard">عادي (١٥ + ٨ = ؟)</button>
+            <button type="button" class="pill-btn" data-qstyle="missing" data-i18n="qMissing">أكمل الناقص (١٥ + ؟ = ٢٣)</button>
+            <button type="button" class="pill-btn" data-qstyle="mix" data-i18n="qMix">ميكس</button>
+          </div>
+        </section>
+      </div>
+
+      <section class="setting-group">
+        <h2 data-i18n="stepDuration">مدة السؤال الواحد</h2>
+        <div class="pill-group duration-group num-font" id="duration-group">
+          <button type="button" class="pill-btn" data-seconds="1" data-i18n="sec1">١ ثانية</button>
+          <button type="button" class="pill-btn" data-seconds="2" data-i18n="sec2">٢ ثانية</button>
+          <button type="button" class="pill-btn active" data-seconds="3" data-i18n="sec3">٣ ثواني</button>
+          <button type="button" class="pill-btn" data-seconds="5" data-i18n="sec5">٥ ثواني</button>
+          <button type="button" class="pill-btn" data-seconds="8" data-i18n="sec8">٨ ثواني</button>
+          <button type="button" class="pill-btn" data-seconds="10" data-i18n="sec10">١٠ ثواني</button>
+        </div>
+      </section>
+
+      <section class="setting-group">
+        <h2 data-i18n="stepCount">عدد الأسئلة</h2>
+        <div class="pill-group num-font" id="count-group">
+          <button type="button" class="pill-btn active" data-count="15" data-i18n="count15">١٥ سؤال</button>
+          <button type="button" class="pill-btn" data-count="20" data-i18n="count20">٢٠ سؤال</button>
+          <button type="button" class="pill-btn" data-count="30" data-i18n="count30">٣٠ سؤال</button>
+          <button type="button" class="pill-btn" data-count="40" data-i18n="count40">٤٠ سؤال</button>
+        </div>
+      </section>
+
+      <section class="setting-group">
+        <div class="group-header">
+          <h2 data-i18n="stepFont">خط الأرقام</h2>
+          <span class="font-preview-badge num-font" id="font-preview">٠ ١ ٢ ٣ ٤ ٥ ٦ ٧ ٨ ٩</span>
+        </div>
+        <div class="pill-group" id="font-group">
+          <button type="button" class="pill-btn active" data-font="IBM Plex Sans Arabic">IBM Plex</button>
+          <button type="button" class="pill-btn" data-font="Tajawal">Tajawal</button>
+          <button type="button" class="pill-btn" data-font="Changa">Changa</button>
+          <button type="button" class="pill-btn" data-font="Readex Pro">Readex Pro</button>
+          <button type="button" class="pill-btn" data-font="Amiri">Amiri</button>
+        </div>
+      </section>
+
+      <section class="setting-group">
+        <h2 data-i18n="stepClock">ستايل الساعة (المؤقت)</h2>
+        <div class="pill-group clock-style-group" id="clock-style-group">
+          <button type="button" class="pill-btn active" data-clock-style="classic">
+            <span class="clock-swatch swatch-classic"></span>
+            <span data-i18n="clockClassic">دائرية كلاسيك</span>
+          </button>
+          <button type="button" class="pill-btn" data-clock-style="neon">
+            <span class="clock-swatch swatch-neon"></span>
+            <span data-i18n="clockNeon">نيون مضيء</span>
+          </button>
+          <button type="button" class="pill-btn" data-clock-style="gold">
+            <span class="clock-swatch swatch-gold"></span>
+            <span data-i18n="clockGold">ذهبي فاخر</span>
+          </button>
+          <button type="button" class="pill-btn" data-clock-style="squircle">
+            <span class="clock-swatch swatch-squircle"></span>
+            <span data-i18n="clockSquircle">ساعة ذكية مربعة</span>
+          </button>
+        </div>
+      </section>
+
+      <div class="info-banner">
+        <span class="info-dot" aria-hidden="true">⚡</span>
+        <span data-i18n="autoAcceptInfo">الإجابة تُقبل تلقائياً بمجرد كتابة نفس عدد أرقام الناتج بدون الحاجة للضغط على Enter.</span>
+      </div>
+
+      <button type="button" id="start-btn" class="primary-btn" data-i18n="startBtn">
+        ابدأ الاختبار الآن
+      </button>
+
+      <section id="setup-history-section" class="history-section hidden">
+        <div class="group-header">
+          <h3 data-i18n="savedSessionsTitle">سجل الجلسات المحفوظة</h3>
+          <button type="button" id="setup-clear-history-btn" class="chip-btn danger-ghost" data-i18n="clearHistory">مسح السجل</button>
+        </div>
+        <div id="setup-history-list" class="history-list"></div>
+      </section>
+    </main>
+
+    <!-- شاشة الاختبار -->
+    <main id="quiz-screen" class="card screen">
+      <div class="quiz-contestant-banner">
+        <span class="contestant-label" data-i18n="contestantLabel">المتسابق</span>
+        <span id="quiz-player-badge" class="contestant-name">—</span>
+      </div>
+
+      <div class="quiz-topbar">
+        <div class="progress-meta">
+          <span id="question-counter" class="counter-badge num-font">السؤال ١ من ١٥</span>
+          <span id="live-level-badge" class="player-badge num-font"></span>
+          <div class="mini-stats">
+            <span class="stat-pill correct">✓ <b id="live-correct">٠</b></span>
+            <span class="stat-pill wrong">✕ <b id="live-wrong">٠</b></span>
+            <span class="stat-pill timeout">⏱ <b id="live-timeout">٠</b></span>
+          </div>
+        </div>
+        <button type="button" id="quit-btn" class="ghost-btn" data-i18n="quitBtn">إنهاء</button>
+      </div>
+
+      <div class="progress-track" aria-hidden="true">
+        <div id="quiz-progress-bar" class="progress-fill"></div>
+      </div>
+
+      <div class="timer-section">
+        <div class="clock-timer" aria-label="الوقت المتبقي">
+          <svg class="clock-svg" viewBox="0 0 120 120">
+            <g class="clock-ticks" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="60" y1="8" x2="60" y2="14" />
+              <line x1="60" y1="8" x2="60" y2="14" transform="rotate(30 60 60)" />
+              <line x1="60" y1="8" x2="60" y2="14" transform="rotate(60 60 60)" />
+              <line x1="60" y1="8" x2="60" y2="14" transform="rotate(90 60 60)" />
+              <line x1="60" y1="8" x2="60" y2="14" transform="rotate(120 60 60)" />
+              <line x1="60" y1="8" x2="60" y2="14" transform="rotate(150 60 60)" />
+              <line x1="60" y1="8" x2="60" y2="14" transform="rotate(180 60 60)" />
+              <line x1="60" y1="8" x2="60" y2="14" transform="rotate(210 60 60)" />
+              <line x1="60" y1="8" x2="60" y2="14" transform="rotate(240 60 60)" />
+              <line x1="60" y1="8" x2="60" y2="14" transform="rotate(270 60 60)" />
+              <line x1="60" y1="8" x2="60" y2="14" transform="rotate(300 60 60)" />
+              <line x1="60" y1="8" x2="60" y2="14" transform="rotate(330 60 60)" />
+            </g>
+            <circle class="clock-track" cx="60" cy="60" r="46" />
+            <circle id="clock-progress" class="clock-progress" cx="60" cy="60" r="46" />
+            <g id="clock-hand" class="clock-hand">
+              <line x1="60" y1="60" x2="60" y2="20" stroke-width="3" stroke-linecap="round" />
+              <circle cx="60" cy="60" r="4.5" />
+            </g>
+          </svg>
+          <div class="clock-readout num-font">
+            <span id="timer-text" class="timer-value">٣.٠</span>
+            <span class="timer-unit" data-i18n="secUnit">ث</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="powerups-bar" class="powerups-bar hidden">
+        <button type="button" id="use-freeze-btn" class="chip-btn powerup-btn hidden">
+          ❄️ <span data-i18n="powerFreeze">تجميد (+٥ث)</span> (<b id="freeze-qty">٠</b>)
+        </button>
+        <button type="button" id="use-shield-btn" class="chip-btn powerup-btn hidden">
+          🛡️ <span data-i18n="powerShield">فرصة ثانية</span> (<b id="shield-qty">٠</b>)
+        </button>
+      </div>
+
+      <div id="question-stage" class="question-stage">
+        <div id="question-box" class="question-box num-font"></div>
+
+        <div class="answer-wrap">
+          <input
+            type="text"
+            id="answer-input"
+            class="answer-input num-font"
+            dir="ltr"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="؟"
+            aria-label="أدخل الإجابة"
+          />
+          <div id="feedback-badge" class="feedback-badge" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <div class="keypad num-font" id="keypad" aria-label="لوحة الأرقام">
+        <button type="button" class="key-btn" data-key="1">١</button>
+        <button type="button" class="key-btn" data-key="2">٢</button>
+        <button type="button" class="key-btn" data-key="3">٣</button>
+        <button type="button" class="key-btn" data-key="4">٤</button>
+        <button type="button" class="key-btn" data-key="5">٥</button>
+        <button type="button" class="key-btn" data-key="6">٦</button>
+        <button type="button" class="key-btn" data-key="7">٧</button>
+        <button type="button" class="key-btn" data-key="8">٨</button>
+        <button type="button" class="key-btn" data-key="9">٩</button>
+        <button type="button" class="key-btn key-clear" data-key="clear" data-i18n="keyClear">مسح</button>
+        <button type="button" class="key-btn" data-key="0">٠</button>
+        <button type="button" class="key-btn key-back" data-key="back">⌫</button>
+      </div>
+    </main>
+
+    <!-- شاشة النتائج -->
+    <main id="results-screen" class="card screen">
+      <div class="results-hero">
+        <div id="results-player-badge" class="player-badge results-player-badge">المتسابق: —</div>
+        <div class="score-ring num-font">
+          <span id="final-percent" class="score-percent">١٠٠٪</span>
+          <span id="final-fraction" class="score-fraction">١٥ / ١٥</span>
+        </div>
+        <h2 id="results-title">أحسنت! نتيجة رائعة</h2>
+        <p id="results-subtitle" class="subtitle"></p>
+      </div>
+
+      <div class="summary-cards">
+        <div class="summary-card correct">
+          <span class="summary-num" id="res-correct">٠</span>
+          <span class="summary-label" data-i18n="resCorrectLabel">إجابة صحيحة</span>
+        </div>
+        <div class="summary-card wrong">
+          <span class="summary-num" id="res-wrong">٠</span>
+          <span class="summary-label" data-i18n="resWrongLabel">إجابة خاطئة</span>
+        </div>
+        <div class="summary-card timeout">
+          <span class="summary-num" id="res-timeout">٠</span>
+          <span class="summary-label" data-i18n="resTimeoutLabel">انتهى الوقت</span>
+        </div>
+        <div class="summary-card neutral">
+          <span class="summary-num" id="res-avg-time">٠ ث</span>
+          <span class="summary-label" data-i18n="resAvgLabel">متوسط السرعة</span>
+        </div>
+      </div>
+
+      <div class="results-actions">
+        <button type="button" id="retry-mistakes-btn" class="primary-btn secondary-accent hidden" data-i18n="retryMistakes">
+          تدرب على الأخطاء فقط
+        </button>
+        <button type="button" id="retry-same-btn" class="primary-btn" data-i18n="retrySame">
+          إعادة نفس الاختبار
+        </button>
+        <button type="button" id="back-setup-btn" class="ghost-btn full-width" data-i18n="backSetup">
+          تغيير الإعدادات
+        </button>
+      </div>
+
+      <section class="review-section">
+        <div class="group-header">
+          <h3 data-i18n="reviewTitle">تفاصيل الإجابات</h3>
+          <div class="pill-group small-pills" id="review-filter">
+            <button type="button" class="pill-btn active" data-filter="all" data-i18n="filterAll">الكل</button>
+            <button type="button" class="pill-btn" data-filter="mistakes" data-i18n="filterMistakes">الأخطاء فقط</button>
+          </div>
+        </div>
+        <div id="review-list" class="review-list"></div>
+      </section>
+
+      <section class="history-section">
+        <div class="group-header">
+          <h3 data-i18n="allSessionsTitle">سجل جميع الجلسات</h3>
+          <button type="button" id="clear-history-btn" class="chip-btn danger-ghost" data-i18n="clearHistory">مسح السجل</button>
+        </div>
+        <div id="results-history-list" class="history-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- نافذة النتيجة والتحليل (Dialog) -->
+  <div id="result-dialog-overlay" class="dialog-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+    <div class="dialog-card">
+      <button type="button" id="dialog-close-x" class="dialog-close-x" aria-label="إغلاق">✕</button>
+
+      <div class="dialog-header">
+        <span class="dialog-kicker" data-i18n="dialogKicker">تقرير أداء المتسابق</span>
+        <h2 id="dialog-title" class="dialog-player-name">—</h2>
+        <div class="dialog-score-banner num-font">
+          <div class="dialog-score-main">
+            <span class="dialog-score-label" data-i18n="dialogFinalScore">النتيجة النهائية</span>
+            <span id="dialog-score-value" class="dialog-score-value">٠ / ٠</span>
+          </div>
+          <div class="dialog-pass-wrap">
+            <span id="dialog-percent" class="dialog-percent">٠٪</span>
+            <span id="dialog-pass-badge" class="dialog-pass-badge">نسبة النجاح</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="dialog-stats-grid num-font">
+        <div class="dialog-stat correct">
+          <span class="d-stat-num" id="dialog-correct">٠</span>
+          <span class="d-stat-label" data-i18n="resCorrectLabel">إجابات صحيحة</span>
+        </div>
+        <div class="dialog-stat wrong">
+          <span class="d-stat-num" id="dialog-wrong">٠</span>
+          <span class="d-stat-label" data-i18n="dialogWrongLabel">أسئلة خطأ</span>
+        </div>
+        <div class="dialog-stat timeout">
+          <span class="d-stat-num" id="dialog-timeout">٠</span>
+          <span class="d-stat-label" data-i18n="dialogTimeoutLabel">لم تُجب</span>
+        </div>
+      </div>
+
+      <div class="dialog-insight weakness">
+        <h3 data-i18n="weaknessesTitle">🎯 نقاط الضعف</h3>
+        <p id="dialog-weaknesses">—</p>
+      </div>
+
+      <div class="dialog-insight advice">
+        <h3 data-i18n="adviceTitle">💡 النصيحة</h3>
+        <p id="dialog-advice">—</p>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="button" id="dialog-retry-mistakes-btn" class="primary-btn secondary-accent hidden" data-i18n="retryMistakes">
+          تدرب على الأخطاء فقط
+        </button>
+        <div class="dialog-actions-row">
+          <button type="button" id="dialog-details-btn" class="primary-btn" data-i18n="dialogDetails">
+            عرض التفاصيل الكاملة
+          </button>
+          <button type="button" id="dialog-retry-btn" class="ghost-btn" data-i18n="dialogRetry">
+            إعادة الاختبار
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- شاشة العد التمهيدي قبل الاختبار (١ - ٢ - ٣) -->
+  <div id="countdown-overlay" class="countdown-overlay hidden" aria-live="assertive">
+    <div class="countdown-card">
+      <p id="countdown-player" class="countdown-label">استعد للاختبار...</p>
+      <div id="countdown-number" class="countdown-number num-font">١</div>
+      <p class="countdown-sub" data-i18n="countdownSub">سيبدأ الاختبار تلقائياً</p>
+    </div>
+  </div>
+
+  <script src="shared.js"></script>
+  <script src="addition.js"></script>
+</body>
+</html>

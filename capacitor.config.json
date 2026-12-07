@@ -1,0 +1,11 @@
+{
+  "appId": "com.walidmohamed.mathgame",
+  "appName": "Mathgame",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

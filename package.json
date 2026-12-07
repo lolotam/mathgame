@@ -1,0 +1,50 @@
+{
+  "name": "mathgame",
+  "version": "1.0.0",
+  "description": "Mathgame — Gamified Math & IQ Quiz Platform with SQLite, Docker, Electron & Android",
+  "type": "commonjs",
+  "main": "electron-main.js",
+  "scripts": {
+    "start": "node server.js",
+    "app": "electron .",
+    "build:exe": "electron-builder --win",
+    "cap:sync": "node build-www.js && npx cap sync android"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.8.1"
+  },
+  "build": {
+    "appId": "com.walidmohamed.mathgame",
+    "productName": "Mathgame",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "**/*",
+      "!data/**",
+      "!dist/**",
+      "!www/**",
+      "!android/**",
+      "!.agents/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "Mathgame-Desktop.exe"
+    }
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/core": "^9.1.1"
+  }
+}

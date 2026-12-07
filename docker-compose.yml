@@ -1,0 +1,18 @@
+services:
+  mathgame:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mathgame-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - QUIZ_DATA_DIR=/app/data
+    volumes:
+      - mathgame_data:/app/data
+
+volumes:
+  mathgame_data:
+    driver: local

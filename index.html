@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0284c7" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Mathgame — لوحة الشرف والتسجيل</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg" />
+  <link rel="apple-touch-icon" href="/icons/app-icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">🏆</span>
+          <div>
+            <h1 data-i18n="hubTitle">Mathgame</h1>
+            <p class="subtitle" data-i18n="hubSubtitle">لوحة الشرف، الألقاب، وتحديات الحساب السريع</p>
+          </div>
+        </div>
+
+        <div class="header-actions-row">
+          <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn" title="ملء الشاشة">⛶</button>
+          <div class="lang-switcher" id="lang-switcher" role="group" aria-label="Language">
+            <button type="button" class="lang-btn active" data-lang="ar">عربي</button>
+            <button type="button" class="lang-btn" data-lang="en">English</button>
+          </div>
+
+          <div class="theme-switcher" id="theme-switcher" role="group" aria-label="Theme">
+            <button type="button" class="theme-dot active" data-theme="midnight">
+              <span class="dot-swatch" style="background: linear-gradient(135deg, #38bdf8, #4f46e5)"></span>
+              <span class="dot-label" data-i18n="themeMidnight">سماوي</span>
+            </button>
+            <button type="button" class="theme-dot" data-theme="daylight">
+              <span class="dot-swatch" style="background: linear-gradient(135deg, #f8fafc, #2563eb)"></span>
+              <span class="dot-label" data-i18n="themeDaylight">نهاري</span>
+            </button>
+            <button type="button" class="theme-dot" data-theme="emerald">
+              <span class="dot-swatch" style="background: linear-gradient(135deg, #10b981, #065f46)"></span>
+              <span class="dot-label" data-i18n="themeEmerald">زمردي</span>
+            </button>
+            <button type="button" class="theme-dot" data-theme="sunset">
+              <span class="dot-swatch" style="background: linear-gradient(135deg, #fb7185, #f59e0b)"></span>
+              <span class="dot-label" data-i18n="themeSunset">غروب</span>
+            </button>
+            <button type="button" class="theme-dot" data-theme="violet">
+              <span class="dot-swatch" style="background: linear-gradient(135deg, #a855f7, #06b6d4)"></span>
+              <span class="dot-label" data-i18n="themeViolet">نيون</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- شريط الحساب المسجل حالياً -->
+    <section id="logged-in-banner" class="card logged-banner hidden">
+      <div class="logged-banner-info">
+        <span id="banner-avatar" class="avatar-circle">🧭</span>
+        <div>
+          <strong id="banner-name">—</strong>
+          <div class="logged-meta num-font">
+            <span id="banner-rank" class="rank-pill">—</span>
+            <span id="banner-points">٠ نقطة</span>
+            <span>💎 <b id="banner-gems">٠</b></span>
+          </div>
+        </div>
+      </div>
+      <div class="logged-banner-actions">
+        <a href="dashboard.html" class="primary-btn compact-btn" data-i18n="goMyDashboard">دخول لوحتي</a>
+        <button type="button" id="banner-logout-btn" class="ghost-btn" data-i18n="logoutBtn">خروج</button>
+      </div>
+    </section>
+
+    <!-- بطاقة تسجيل الدخول / إنشاء حساب -->
+    <section id="auth-card" class="card auth-card">
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" data-tab="login" data-i18n="tabLogin">تسجيل الدخول</button>
+        <button type="button" class="auth-tab" data-tab="register" data-i18n="tabRegister">إنشاء حساب جديد</button>
+      </div>
+
+      <form id="auth-form" class="auth-form" autocomplete="on">
+        <div class="form-field">
+          <label for="auth-username" data-i18n="usernameLabel">اسم المستخدم (حروف إنجليزية فقط)</label>
+          <input
+            type="text"
+            id="auth-username"
+            class="text-input"
+            dir="ltr"
+            placeholder="e.g. ahmed_2026"
+            required
+            autocomplete="username"
+          />
+        </div>
+
+        <div class="form-field hidden" id="display-name-field">
+          <label for="auth-displayname" data-i18n="displayNameLabel">اسم الطالب الظاهر في لوحة الشرف</label>
+          <input
+            type="text"
+            id="auth-displayname"
+            class="text-input"
+            placeholder="مثال: أحمد محمد"
+            data-i18n-placeholder="displayNamePlaceholder"
+            maxlength="32"
+          />
+        </div>
+
+        <div class="form-field">
+          <label for="auth-password" data-i18n="passwordLabel">كلمة المرور</label>
+          <input
+            type="password"
+            id="auth-password"
+            class="text-input"
+            dir="ltr"
+            placeholder="••••"
+            required
+            autocomplete="current-password"
+          />
+        </div>
+
+        <p id="auth-error" class="hint-text error hidden"></p>
+
+        <button type="submit" id="auth-submit-btn" class="primary-btn" data-i18n="loginSubmit">
+          دخول إلى لوحتي
+        </button>
+      </form>
+    </section>
+
+    <!-- لوحة الشرف -->
+    <section class="card leaderboard-card">
+      <div class="group-header">
+        <div>
+          <h2 data-i18n="leaderboardTitle">🏅 لوحة الشرف (أبطال المنصة)</h2>
+          <p class="subtitle" data-i18n="leaderboardSub">اضغط على أي اسم مسجل لتسهيل تسجيل الدخول</p>
+        </div>
+        <button type="button" id="refresh-lb-btn" class="chip-btn" data-i18n="refreshBtn">تحديث</button>
+      </div>
+      <div id="leaderboard-list" class="leaderboard-list">
+        <div class="history-item"><span class="history-sub">...</span></div>
+      </div>
+    </section>
+
+    <!-- التعريف بالألقاب الـ ١٠ (خريطة القرية الثلاثية الأبعاد) -->
+    <section class="card ranks-card village-card">
+      <div class="group-header">
+        <div>
+          <h2 data-i18n="ranksTitle">🎖️ قرية الأبطال — الألقاب الـ ١٠ والأفاتارز</h2>
+          <p class="subtitle" data-i18n="ranksSub">شخصيتك تتحرك عبر القرية من مستوى لآخر كلما جمعت نقاطاً أكثر!</p>
+        </div>
+      </div>
+      <div id="village-map-root"></div>
+    </section>
+  </div>
+
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { RANKS, formatDigits, getAuthToken, setSession, clearSession, api, registerPWA, renderVillageMap } = window.QuizPlatform;
+      let currentUser = null;
+      const THEME_KEY = "mul_quiz_theme_v1";
+      const LANG_KEY = "mul_quiz_lang_v1";
+
+      const I18N = {
+        ar: {
+          pageTitle: "Mathgame — لوحة الشرف والتسجيل",
+          hubTitle: "Mathgame",
+          hubSubtitle: "لوحة الشرف، الألقاب، وتحديات الحساب السريع",
+          themeMidnight: "سماوي",
+          themeDaylight: "نهاري",
+          themeEmerald: "زمردي",
+          themeSunset: "غروب",
+          themeViolet: "نيون",
+          goMyDashboard: "دخول لوحتي",
+          logoutBtn: "خروج",
+          tabLogin: "تسجيل الدخول",
+          tabRegister: "إنشاء حساب جديد",
+          usernameLabel: "اسم المستخدم (حروف إنجليزية وأرقام فقط)",
+          displayNameLabel: "اسم الطالب الظاهر في لوحة الشرف",
+          displayNamePlaceholder: "مثال: أحمد محمد",
+          passwordLabel: "كلمة المرور",
+          loginSubmit: "دخول إلى لوحتي",
+          registerSubmit: "إنشاء الحساب والبدء",
+          leaderboardTitle: "🏅 لوحة الشرف (أبطال المنصة)",
+          leaderboardSub: "اضغط على أي اسم مسجل لملء اسم المستخدم بسرعة",
+          refreshBtn: "تحديث",
+          ranksTitle: "🎖️ الألقاب الـ ١٠ والأفاتارز المتاحة",
+          ranksSub: "اجمع النقاط من الاختبارات لفتح ألقاب وأفاتارز جديدة!",
+        },
+        en: {
+          pageTitle: "Mathgame — Leaderboard & Login",
+          hubTitle: "Mathgame",
+          hubSubtitle: "Leaderboard, Ranks, and Fast Mental Math Challenges",
+          themeMidnight: "Ocean",
+          themeDaylight: "Daylight",
+          themeEmerald: "Emerald",
+          themeSunset: "Sunset",
+          themeViolet: "Neon",
+          goMyDashboard: "My Dashboard",
+          logoutBtn: "Logout",
+          tabLogin: "Login",
+          tabRegister: "Create Account",
+          usernameLabel: "Username (English letters & numbers only)",
+          displayNameLabel: "Display Name on Leaderboard",
+          displayNamePlaceholder: "e.g. Ahmed Mohamed",
+          passwordLabel: "Password",
+          loginSubmit: "Enter My Dashboard",
+          registerSubmit: "Create Account & Start",
+          leaderboardTitle: "🏅 Honor Board (Top Champions)",
+          leaderboardSub: "Tap any student to prefill their username",
+          refreshBtn: "Refresh",
+          ranksTitle: "🎖️ All 10 Ranks & Unlockable Avatars",
+          ranksSub: "Earn points in quizzes to unlock new titles and avatars!",
+        },
+      };
+
+      let currentLang = localStorage.getItem(LANG_KEY) || "ar";
+      let authMode = "login";
+
+      const authCard = document.getElementById("auth-card");
+      const loggedBanner = document.getElementById("logged-in-banner");
+      const authForm = document.getElementById("auth-form");
+      const usernameInput = document.getElementById("auth-username");
+      const displayNameField = document.getElementById("display-name-field");
+      const displayNameInput = document.getElementById("auth-displayname");
+      const passwordInput = document.getElementById("auth-password");
+      const authError = document.getElementById("auth-error");
+      const authSubmitBtn = document.getElementById("auth-submit-btn");
+
+      function applyTheme(name) {
+        document.documentElement.dataset.theme = name;
+        localStorage.setItem(THEME_KEY, name);
+        document.querySelectorAll("#theme-switcher .theme-dot").forEach((b) => {
+          b.classList.toggle("active", b.dataset.theme === name);
+        });
+      }
+
+      function applyLanguage(lang) {
+        currentLang = lang === "en" ? "en" : "ar";
+        const dict = I18N[currentLang];
+        document.documentElement.lang = currentLang;
+        document.documentElement.dir = currentLang === "ar" ? "rtl" : "ltr";
+        document.title = dict.pageTitle;
+        localStorage.setItem(LANG_KEY, currentLang);
+
+        document.querySelectorAll("#lang-switcher .lang-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.lang === currentLang);
+        });
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          const k = el.dataset.i18n;
+          if (dict[k]) el.textContent = dict[k];
+        });
+        document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+          const k = el.dataset.i18nPlaceholder;
+          if (dict[k]) el.placeholder = dict[k];
+        });
+
+        authSubmitBtn.textContent = authMode === "login" ? dict.loginSubmit : dict.registerSubmit;
+        renderRanks();
+        loadLeaderboard();
+        checkLoggedIn();
+      }
+
+      function renderRanks() {
+        renderVillageMap("village-map-root", currentUser, currentLang);
+      }
+
+      async function loadLeaderboard() {
+        const listEl = document.getElementById("leaderboard-list");
+        const isAr = currentLang === "ar";
+        try {
+          const { leaderboard } = await api("/api/leaderboard");
+          if (!leaderboard.length) {
+            listEl.innerHTML = `<div class="history-item"><span class="history-sub">${
+              isAr ? "لا يوجد طلاب مسجلون بعد — كن أول بطل!" : "No students yet — be the first champion!"
+            }</span></div>`;
+            return;
+          }
+
+          listEl.innerHTML = leaderboard.map((item) => {
+            const medal = item.position === 1 ? "🥇" : item.position === 2 ? "🥈" : item.position === 3 ? "🥉" : `#${formatDigits(item.position, currentLang)}`;
+            const rankName = isAr ? item.rank.ar : item.rank.en;
+            return `
+              <button type="button" class="lb-row" data-username="${item.username}">
+                <div class="lb-left">
+                  <span class="lb-pos num-font">${medal}</span>
+                  <span class="lb-avatar">${item.selectedAvatar}</span>
+                  <div class="lb-names">
+                    <span class="lb-display">${item.displayName}</span>
+                    <span class="lb-meta">@${item.username} • <span style="color:${item.rank.color || 'var(--primary)'}">${rankName}</span></span>
+                  </div>
+                </div>
+                <div class="lb-right num-font">
+                  <span class="lb-pts">${formatDigits(item.points, currentLang)} ${isAr ? "نقطة" : "pts"}</span>
+                  <span class="lb-gems">💎 ${formatDigits(item.gems, currentLang)}</span>
+                </div>
+              </button>
+            `;
+          }).join("");
+        } catch {
+          listEl.innerHTML = `<div class="history-item"><span class="history-sub">${
+            isAr ? "شغّل السيرفر (node server.js) لعرض لوحة الشرف." : "Start server (node server.js) to load leaderboard."
+          }</span></div>`;
+        }
+      }
+
+      async function checkLoggedIn() {
+        const token = getAuthToken();
+        if (!token) {
+          currentUser = null;
+          loggedBanner.classList.add("hidden");
+          authCard.classList.remove("hidden");
+          renderRanks();
+          return;
+        }
+        try {
+          const { user } = await api("/api/me");
+          currentUser = user;
+          setSession(token, user);
+          loggedBanner.classList.remove("hidden");
+          authCard.classList.add("hidden");
+          document.getElementById("banner-avatar").textContent = user.selectedAvatar;
+          document.getElementById("banner-name").textContent = `${user.displayName} (@${user.username})`;
+          document.getElementById("banner-rank").textContent =
+            currentLang === "ar" ? user.rank.ar : user.rank.en;
+          document.getElementById("banner-points").textContent =
+            `${formatDigits(user.points, currentLang)} ${currentLang === "ar" ? "نقطة" : "pts"}`;
+          document.getElementById("banner-gems").textContent = formatDigits(user.gems, currentLang);
+          renderRanks();
+        } catch {
+          currentUser = null;
+          clearSession();
+          loggedBanner.classList.add("hidden");
+          authCard.classList.remove("hidden");
+          renderRanks();
+        }
+      }
+
+      document.querySelectorAll(".auth-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          authMode = tab.dataset.tab;
+          document.querySelectorAll(".auth-tab").forEach((t) => t.classList.remove("active"));
+          tab.classList.add("active");
+          displayNameField.classList.toggle("hidden", authMode === "login");
+          authError.classList.add("hidden");
+          const dict = I18N[currentLang];
+          authSubmitBtn.textContent = authMode === "login" ? dict.loginSubmit : dict.registerSubmit;
+        });
+      });
+
+      authForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        authError.classList.add("hidden");
+        const username = usernameInput.value.trim();
+        const password = passwordInput.value;
+        const displayName = displayNameInput.value.trim() || username;
+
+        if (!/^[a-zA-Z][a-zA-Z0-9_]{2,19}$/.test(username)) {
+          authError.textContent =
+            currentLang === "ar"
+              ? "اسم المستخدم يجب أن يكون حروفاً إنجليزية وأرقاماً فقط (٣–٢٠ حرفاً) ويبدأ بحرف إنجليزي."
+              : "Username must be 3-20 English letters/numbers starting with a letter.";
+          authError.classList.remove("hidden");
+          return;
+        }
+
+        try {
+          const endpoint = authMode === "login" ? "/api/login" : "/api/register";
+          const payload =
+            authMode === "login"
+              ? { username, password }
+              : { username, displayName, password };
+          const data = await api(endpoint, {
+            method: "POST",
+            body: JSON.stringify(payload),
+          });
+          setSession(data.token, data.user);
+          window.location.href = "dashboard.html";
+        } catch (err) {
+          const d = err.data || {};
+          const serverMsg = currentLang === "ar" ? d.messageAr : d.messageEn;
+          if (serverMsg) {
+            authError.textContent = serverMsg;
+          } else if (!err.status || err.status === 404 || err.status === 405) {
+            authError.textContent =
+              currentLang === "ar"
+                ? "تعذّر الاتصال بالسيرفر! شغّل السيرفر بالأمر (npm start) ثم افتح http://localhost:3000"
+                : "Cannot reach server! Run (npm start) and open http://localhost:3000";
+          } else {
+            authError.textContent =
+              currentLang === "ar" ? "حدث خطأ، تأكد من البيانات." : "Error, please check your input.";
+          }
+          authError.classList.remove("hidden");
+        }
+      });
+
+      document.getElementById("leaderboard-list").addEventListener("click", (e) => {
+        const row = e.target.closest(".lb-row");
+        if (!row) return;
+        usernameInput.value = row.dataset.username;
+        passwordInput.focus();
+      });
+
+      document.getElementById("banner-logout-btn").addEventListener("click", async () => {
+        await api("/api/logout", { method: "POST" }).catch(() => {});
+        clearSession();
+        checkLoggedIn();
+      });
+
+      document.getElementById("refresh-lb-btn").addEventListener("click", loadLeaderboard);
+
+      document.getElementById("theme-switcher").addEventListener("click", (e) => {
+        const btn = e.target.closest(".theme-dot");
+        if (btn) applyTheme(btn.dataset.theme);
+      });
+
+      document.getElementById("lang-switcher").addEventListener("click", (e) => {
+        const btn = e.target.closest(".lang-btn");
+        if (btn) applyLanguage(btn.dataset.lang);
+      });
+
+      registerPWA();
+      window.QuizPlatform.bindFullscreenButton();
+      applyTheme(localStorage.getItem(THEME_KEY) || "midnight");
+      applyLanguage(currentLang);
+    })();
+  </script>
+</body>
+</html>
