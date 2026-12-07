@@ -1,5 +1,5 @@
 const path = require("node:path");
-const { app, BrowserWindow, ipcMain } = require("electron");
+const { app, BrowserWindow, ipcMain, shell } = require("electron");
 
 // Store SQLite database inside persistent userData folder (or portable dir if running portable .exe)
 const portableDir = process.env.PORTABLE_EXECUTABLE_DIR;
@@ -91,6 +91,13 @@ ipcMain.handle("win:close", () => {
 });
 
 ipcMain.handle("win:getState", () => getWindowState());
+
+ipcMain.handle("app:openExternal", (_event, url) => {
+  const safe = String(url || "");
+  if (safe.startsWith("https://") || safe.startsWith("http://")) {
+    return shell.openExternal(safe);
+  }
+});
 
 app.whenReady().then(createWindow);
 

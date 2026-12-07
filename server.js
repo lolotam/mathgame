@@ -8,6 +8,25 @@ const PORT = Number(process.env.PORT || 3000);
 const ROOT_DIR = __dirname;
 const DATA_DIR = process.env.QUIZ_DATA_DIR || path.join(ROOT_DIR, "data");
 const DB_PATH = path.join(DATA_DIR, "quiz.db");
+const GITHUB_APK_URL = "https://github.com/lolotam/mathgame/releases/latest/download/Mathgame-Android.apk";
+const GITHUB_EXE_URL = "https://github.com/lolotam/mathgame/releases/latest/download/Mathgame-Desktop.exe";
+
+function getAppVersion() {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, "package.json"), "utf8"));
+    return String(pkg.version || "1.0.0");
+  } catch {
+    return "1.0.0";
+  }
+}
+
+function findLocalDownload(filename) {
+  const candidates = [
+    path.join(ROOT_DIR, "downloads", filename),
+    path.join(ROOT_DIR, "dist", filename),
+  ];
+  return candidates.find((p) => fs.existsSync(p)) || null;
+}
 
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -310,7 +329,37 @@ const server = http.createServer(async (req, res) => {
   try {
     // GET /api/health (Docker healthcheck)
     if (req.method === "GET" && pathname === "/api/health") {
-      return sendJson(res, 200, { ok: true, status: "healthy", app: "Mathgame" });
+      return sendJson(res, 200, { ok: true, status: "healthy", app: "Mathgame", version: getAppVersion() });
+    }
+
+    // GET /api/app-version (Android APK & Desktop EXE update check)
+    if (req.method === "GET" && pathname === "/api/app-version") {
+      const localApk = findLocalDownload("Mathgame-Android.apk");
+      const localExe = findLocalDownload("Mathgame-Desktop.exe");
+      return sendJson(res, 200, {
+        version: getAppVersion(),
+        apkUrl: localApk ? "/downloads/Mathgame-Android.apk" : GITHUB_APK_URL,
+        exeUrl: localExe ? "/downloads/Mathgame-Desktop.exe" : GITHUB_EXE_URL,
+        localHosted: Boolean(localApk),
+      });
+    }
+
+    // GET /downloads/Mathgame-Android.apk & /downloads/Mathgame-Desktop.exe
+    if (req.method === "GET" && (pathname === "/downloads/Mathgame-Android.apk" || pathname === "/downloads/Mathgame-Desktop.exe")) {
+      const filename = path.basename(pathname);
+      const isApk = filename.endsWith(".apk");
+      const localFile = findLocalDownload(filename);
+      if (!localFile) {
+        res.writeHead(302, { Location: isApk ? GITHUB_APK_URL : GITHUB_EXE_URL });
+        res.end();
+        return;
+      }
+      res.writeHead(200, {
+        "Content-Type": isApk ? "application/vnd.android.package-archive" : "application/octet-stream",
+        "Content-Disposition": `attachment; filename="${filename}"`,
+      });
+      fs.createReadStream(localFile).pipe(res);
+      return;
     }
 
     // POST /api/register

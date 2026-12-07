@@ -129,6 +129,7 @@ window.QuizPlatform = (() => {
     localStorage.removeItem(AUTH_USER_KEY);
   }
 
+  const APP_VERSION = "1.0.1";
   const PRODUCTION_API_URL = "https://mathgame.walidmohamed.com";
   const SERVER_URL_KEY = "quiz_server_url_v1";
   const OFFLINE_DB_KEY = "quiz_offline_db_v1";
@@ -829,7 +830,20 @@ window.QuizPlatform = (() => {
     });
   }
 
+  function compareVersions(a, b) {
+    const pa = String(a || "0").split(".").map((n) => parseInt(n, 10) || 0);
+    const pb = String(b || "0").split(".").map((n) => parseInt(n, 10) || 0);
+    const len = Math.max(pa.length, pb.length);
+    for (let i = 0; i < len; i++) {
+      const diff = (pa[i] || 0) - (pb[i] || 0);
+      if (diff !== 0) return diff > 0 ? 1 : -1;
+    }
+    return 0;
+  }
+
   return {
+    APP_VERSION,
+    PRODUCTION_API_URL,
     RANKS,
     BADGES,
     SHOP_ITEMS,
@@ -839,6 +853,9 @@ window.QuizPlatform = (() => {
     getCachedUser,
     setSession,
     clearSession,
+    getApiBase,
+    isCapacitorApp,
+    compareVersions,
     api,
     registerPWA,
     isFullscreen,

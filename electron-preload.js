@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld("ElectronApp", {
   toggleMaximize: () => ipcRenderer.invoke("win:toggleMaximize"),
   toggleFullscreen: () => ipcRenderer.invoke("win:toggleFullscreen"),
   close: () => ipcRenderer.invoke("win:close"),
+  openExternal: (url) => ipcRenderer.invoke("app:openExternal", url),
   getWindowState: () => ipcRenderer.invoke("win:getState"),
   onWindowStateChange: (callback) => {
     const handler = (_event, state) => callback(state);

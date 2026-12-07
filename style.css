@@ -2941,3 +2941,38 @@ body.has-etb {
   opacity: 1;
   padding-top: 4px;
 }
+
+/* زر تحديث تطبيق الأندرويد (دائرة حمراء وامضة بسهم للأعلى) */
+.update-circle-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #ef4444;
+  color: #ffffff;
+  border: 2px solid #fecaca;
+  text-decoration: none;
+  font-size: 1.05rem;
+  font-weight: 900;
+  line-height: 1;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  animation: updateFlashRed 1s ease-in-out infinite;
+  transition: transform 0.15s ease;
+}
+
+.update-circle-btn:hover {
+  transform: scale(1.1);
+}
+
+@keyframes updateFlashRed {
+  0%, 100% {
+    background: #ef4444;
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.85), 0 0 12px rgba(239, 68, 68, 0.75);
+  }
+  50% {
+    background: #b91c1c;
+    box-shadow: 0 0 0 8px rgba(239, 68, 68, 0), 0 0 20px rgba(239, 68, 68, 0.35);
+  }
+}

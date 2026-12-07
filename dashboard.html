@@ -35,6 +35,16 @@
         <div class="header-actions-row">
           <a href="index.html" class="back-home-link" data-i18n="backHonor">🏅 لوحة الشرف</a>
 
+          <a
+            id="android-update-btn"
+            class="update-circle-btn hidden"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="تحديث جديد متاح — اضغط للتحميل"
+            aria-label="Download new Android update"
+          >↑</a>
+
           <button type="button" id="sound-toggle-btn" class="chip-btn" title="الصوت">🔊</button>
           <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn" title="ملء الشاشة">⛶</button>
 
@@ -254,7 +264,7 @@
   <script src="shared.js"></script>
   <script>
     (() => {
-      const { RANKS, BADGES, SHOP_ITEMS, sound, formatDigits, getAuthToken, setSession, clearSession, api, registerPWA, renderVillageMap } = window.QuizPlatform;
+      const { APP_VERSION, PRODUCTION_API_URL, RANKS, BADGES, SHOP_ITEMS, sound, formatDigits, getAuthToken, setSession, clearSession, getApiBase, isCapacitorApp, compareVersions, api, registerPWA, renderVillageMap } = window.QuizPlatform;
       const THEME_KEY = "mul_quiz_theme_v1";
       const LANG_KEY = "mul_quiz_lang_v1";
 
@@ -747,12 +757,44 @@
         if (btn) applyLanguage(btn.dataset.lang);
       });
 
+      async function checkAppUpdate() {
+        const updateBtn = document.getElementById("android-update-btn");
+        const isAndroid = isCapacitorApp();
+        const isDesktop = Boolean(window.ElectronApp && window.ElectronApp.isElectron);
+        if (!updateBtn || (!isAndroid && !isDesktop)) return;
+
+        try {
+          const checkBase = isDesktop ? PRODUCTION_API_URL : getApiBase();
+          const res = await fetch(`${checkBase}/api/app-version`);
+          if (!res.ok) return;
+          const info = await res.json();
+          if (info && info.version && compareVersions(info.version, APP_VERSION) > 0) {
+            const rawUrl = String(isDesktop ? info.exeUrl || "" : info.apkUrl || "");
+            if (!rawUrl) return;
+            const fullUrl = rawUrl.startsWith("http") ? rawUrl : `${checkBase}${rawUrl}`;
+            updateBtn.href = fullUrl;
+            updateBtn.title =
+              currentLang === "ar"
+                ? `تحديث جديد متاح (${info.version}) — اضغط للتحميل`
+                : `New update available (${info.version}) — Click to download`;
+            if (isDesktop) {
+              updateBtn.addEventListener("click", (e) => {
+                e.preventDefault();
+                window.ElectronApp.openExternal(fullUrl);
+              });
+            }
+            updateBtn.classList.remove("hidden");
+          }
+        } catch {}
+      }
+
       registerPWA();
       window.QuizPlatform.bindFullscreenButton();
       updateSoundBtn();
       applyTheme(localStorage.getItem(THEME_KEY) || "midnight");
       applyLanguage(currentLang);
       loadProfile();
+      checkAppUpdate();
     })();
   </script>
 </body>

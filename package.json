@@ -1,6 +1,6 @@
 {
   "name": "mathgame",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Mathgame — Gamified Math & IQ Quiz Platform with SQLite, Docker, Electron & Android",
   "type": "commonjs",
   "main": "electron-main.js",
