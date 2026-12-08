@@ -27,7 +27,7 @@
     <main class="card home-main">
       <div class="home-intro"><h2 data-i18n="pickGame">اختر لعبة حل المشكلات</h2><p class="subtitle" data-i18n="pickSub">كل لعبة تضم ٣ مستويات متدرجة وتحفظ النقاط والجواهر</p></div>
       <div class="tests-grid">
-        <a href="sudoku.html" class="test-card game-card-3d available">
+        <a href="sudoku.html" class="test-card game-card-3d available" data-card-anim="matrix">
           <div class="game-card-art">
             <img src="icons/games/sudoku.jpg" alt="Sudoku" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -38,7 +38,7 @@
             <div class="test-card-footer"><span class="test-meta" data-i18n="suMeta">استنتاج ومنطق رياضي</span><span class="test-go" data-i18n="goArrow">العب ←</span></div>
           </div>
         </a>
-        <a href="pinball.html" class="test-card game-card-3d available">
+        <a href="pinball.html" class="test-card game-card-3d available" data-card-anim="balance">
           <div class="game-card-art">
             <img src="icons/games/pinball.jpg" alt="Pinball" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -49,7 +49,7 @@
             <div class="test-card-footer"><span class="test-meta" data-i18n="pbMeta">تفكير مكاني وهندسي</span><span class="test-go" data-i18n="goArrow">العب ←</span></div>
           </div>
         </a>
-        <a href="trail.html" class="test-card game-card-3d available">
+        <a href="trail.html" class="test-card game-card-3d available" data-card-anim="treasure">
           <div class="game-card-art">
             <img src="icons/games/trail.jpg" alt="Mental Trail" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -60,6 +60,39 @@
             <div class="test-card-footer"><span class="test-meta" data-i18n="trMeta">تخيل مكاني متسلسل</span><span class="test-go" data-i18n="goArrow">العب ←</span></div>
           </div>
         </a>
+        <a href="waterpour.html" class="test-card game-card-3d available" data-card-anim="rain">
+          <div class="game-card-art">
+            <img src="icons/games/waterpour.jpg" alt="Water Jugs" loading="lazy" />
+            <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
+          </div>
+          <div class="game-card-content">
+            <h3 data-i18n="wpTitle">الساقي الذكي (Water Jugs)</h3>
+            <p data-i18n="wpDesc">اسكب الماء بين الأباريق الزجاجية المختلفة للوصول إلى اللترات المطلوبة بالضبط!</p>
+            <div class="test-card-footer"><span class="test-meta" data-i18n="wpMeta">تخطيط منطقي متسلسل</span><span class="test-go" data-i18n="goArrow">العب ←</span></div>
+          </div>
+        </a>
+        <a href="scales.html" class="test-card game-card-3d available" data-card-anim="balance">
+          <div class="game-card-art">
+            <img src="icons/games/scales.jpg" alt="Balance Scales" loading="lazy" />
+            <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
+          </div>
+          <div class="game-card-content">
+            <h3 data-i18n="scTitle">ميزان المنطق (Balance Scales)</h3>
+            <p data-i18n="scDesc">استنتج أوزان المجسمات من الميزانين الأولين لموازنة الكفّة الثالثة!</p>
+            <div class="test-card-footer"><span class="test-meta" data-i18n="scMeta">استنتاج جبري بصري</span><span class="test-go" data-i18n="goArrow">العب ←</span></div>
+          </div>
+        </a>
+        <a href="patternmatrix.html" class="test-card game-card-3d available" data-card-anim="matrix">
+          <div class="game-card-art">
+            <img src="icons/games/patternmatrix.jpg" alt="IQ Pattern Matrix" loading="lazy" />
+            <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
+          </div>
+          <div class="game-card-content">
+            <h3 data-i18n="pmTitle">مصفوفة الذكاء (IQ Matrix)</h3>
+            <p data-i18n="pmDesc">اكتشف نمط الصفوف والأعمدة في شبكة ٣×٣ واختر القطعة المكملة للمصفوفة!</p>
+            <div class="test-card-footer"><span class="test-meta" data-i18n="pmMeta">اختبار مصفوفات الذكاء</span><span class="test-go" data-i18n="goArrow">العب ←</span></div>
+          </div>
+        </a>
       </div>
     </main>
   </div>
@@ -68,8 +101,8 @@
     (() => {
       const { sound, getAuthToken, registerPWA, bindFullscreenButton } = window.QuizPlatform;
       const I18N = {
-        ar: { pageTitle:"Mathgame — حل المشكلات", probHubTitle:"Mathgame — حل المشكلات", probHubSub:"٣ ألعاب للمنطق والتفكير المكاني وتوقع المسارات بمستويات متدرجة", backDash:"→ لوحتي", pickGame:"اختر لعبة حل المشكلات", pickSub:"كل لعبة تضم ٣ مستويات متدرجة وتحفظ النقاط والجواهر", badgeNew:"جديد ✨", goArrow:"العب ←", suTitle:"شبكة المنطق (Symbol Sudoku)", suDesc:"أكمل المربعات الناقصة بحيث لا يتكرر أي رمز في الصف أو العمود!", suMeta:"استنتاج ومنطق رياضي", pbTitle:"مسار المرايا (Pinball)", pbDesc:"توقع أين ستخرج الكرة بعد ارتدادها بزاوية ٩٠° على المرايا المائلة!", pbMeta:"تفكير مكاني وهندسي", trTitle:"ملاحقة الخطوات (Mental Trail)", trDesc:"تتبع أسهم الحركة في ذهنك واكتشف المربع الأخير الذي سيصل إليه البطل!", trMeta:"تخيل مكاني متسلسل" },
-        en: { pageTitle:"Mathgame — Problem Solving", probHubTitle:"Mathgame — Problem Solving", probHubSub:"3 logic, spatial reasoning & path prediction games", backDash:"← My Dashboard", pickGame:"Pick a Problem Solving game", pickSub:"3 progressive levels awarding points & gems", badgeNew:"New ✨", goArrow:"Play →", suTitle:"Logic Grid (Sudoku)", suDesc:"Fill empty cells so no symbol repeats in any row or column!", suMeta:"Deductive Logic", pbTitle:"Mirror Pinball", pbDesc:"Predict the ball exit tile after 90° bounces off angled mirrors!", pbMeta:"Spatial Geometry", trTitle:"Mental Trail", trDesc:"Walk the arrow instructions mentally and tap the exact final tile!", trMeta:"Sequential Planning" }
+        ar: { pageTitle:"Mathgame — حل المشكلات", probHubTitle:"Mathgame — حل المشكلات", probHubSub:"٦ ألعاب للمنطق والتفكير المكاني وألغاز الذكاء بمستويات متدرجة", backDash:"→ لوحتي", pickGame:"اختر لعبة حل المشكلات", pickSub:"كل لعبة تضم ٣ مستويات متدرجة وتحفظ النقاط والجواهر", badgeNew:"جديد ✨", goArrow:"العب ←", suTitle:"شبكة المنطق (Symbol Sudoku)", suDesc:"أكمل المربعات الناقصة بحيث لا يتكرر أي رمز في الصف أو العمود!", suMeta:"استنتاج ومنطق رياضي", pbTitle:"مسار المرايا (Pinball)", pbDesc:"توقع أين ستخرج الكرة بعد ارتدادها بزاوية ٩٠° على المرايا المائلة!", pbMeta:"تفكير مكاني وهندسي", trTitle:"ملاحقة الخطوات (Mental Trail)", trDesc:"تتبع أسهم الحركة في ذهنك واكتشف المربع الأخير الذي سيصل إليه البطل!", trMeta:"تخيل مكاني متسلسل", wpTitle:"الساقي الذكي (Water Jugs)", wpDesc:"اسكب الماء بين الأباريق الزجاجية المختلفة للوصول إلى اللترات المطلوبة بالضبط!", wpMeta:"تخطيط منطقي متسلسل", scTitle:"ميزان المنطق (Balance Scales)", scDesc:"استنتج أوزان المجسمات من الميزانين الأولين لموازنة الكفّة الثالثة!", scMeta:"استنتاج جبري بصري", pmTitle:"مصفوفة الذكاء (IQ Matrix)", pmDesc:"اكتشف نمط الصفوف والأعمدة في شبكة ٣×٣ واختر القطعة المكملة للمصفوفة!", pmMeta:"اختبار مصفوفات الذكاء" },
+        en: { pageTitle:"Mathgame — Problem Solving", probHubTitle:"Mathgame — Problem Solving", probHubSub:"6 logic, spatial reasoning & IQ puzzle games", backDash:"← My Dashboard", pickGame:"Pick a Problem Solving game", pickSub:"3 progressive levels awarding points & gems", badgeNew:"New ✨", goArrow:"Play →", suTitle:"Logic Grid (Sudoku)", suDesc:"Fill empty cells so no symbol repeats in any row or column!", suMeta:"Deductive Logic", pbTitle:"Mirror Pinball", pbDesc:"Predict the ball exit tile after 90° bounces off angled mirrors!", pbMeta:"Spatial Geometry", trTitle:"Mental Trail", trDesc:"Walk the arrow instructions mentally and tap the exact final tile!", trMeta:"Sequential Planning", wpTitle:"Water Jugs", wpDesc:"Pour water between measuring pitchers to reach the exact target liters!", wpMeta:"Multi-Step Planning", scTitle:"Balance Scales", scDesc:"Deduce shape weights from balanced scales to solve the third scale!", scMeta:"Visual Algebra", pmTitle:"IQ Pattern Matrix", pmDesc:"Spot the row & column progression in the 3x3 matrix to complete it!", pmMeta:"Raven's IQ Logic" }
       };
       let lang=localStorage.getItem("mul_quiz_lang_v1")==="en"?"en":"ar";
       function applyLang(nl){lang=nl==="en"?"en":"ar";localStorage.setItem("mul_quiz_lang_v1",lang);document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";document.title=I18N[lang].pageTitle;document.querySelectorAll("[data-i18n]").forEach((e)=>{if(I18N[lang][e.dataset.i18n])e.textContent=I18N[lang][e.dataset.i18n];});document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.classList.toggle("active",b.dataset.lang===lang));if(!getAuthToken()){const bk=document.getElementById("back-dash-link");bk.href="index.html";bk.textContent=lang==="ar"?"→ الرئيسية":"← Home";}}

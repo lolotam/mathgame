@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mathgame — ميزان المنطق (Balance Scales)</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" href="/icons/app-icon.png" />
+  <link rel="shortcut icon" href="/icons/favicon.ico" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .scales-arena { display:flex; flex-direction:column; gap:12px; margin-bottom:14px; }
+    .scale-card { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:10px; padding:14px; border-radius:18px; background:var(--surface-stage); border:2px solid var(--border); box-shadow:inset 0 2px 6px rgba(255,255,255,0.14),0 6px 0 rgba(15,23,42,0.5); }
+    .scale-pan { min-height:54px; padding:8px 10px; border-radius:14px; background:var(--surface-2); border-bottom:4px solid #f59e0b; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px; font-size:1.55rem; }
+    .scale-mid { font-size:1.6rem; font-weight:900; color:#fbbf24; }
+    .sc-opts { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; max-width:420px; margin:0 auto; }
+    .sc-opt { min-height:58px; padding:8px; border-radius:16px; border:2px solid var(--primary); background:var(--surface-2); font-size:1.45rem; cursor:pointer; box-shadow:0 5px 0 rgba(15,23,42,0.55); }
+    .sc-opt:active { transform:translateY(4px); }
+  </style>
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true"><span class="orb orb-1"></span><span class="orb orb-2"></span></div>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand"><span class="brand-icon">⚖️</span><div><h1 data-i18n="gameTitle">ميزان المنطق</h1><p class="subtitle" data-i18n="gameSub">استنتج وزن الأشكال من الميزانين الأولين لموازنة الكفّة الثالثة!</p></div></div>
+        <div class="header-actions-row">
+          <a href="problem_solving.html" class="back-home-link" data-i18n="backHub">→ حل المشكلات</a>
+          <button type="button" id="help-tut-btn" class="chip-btn">❓</button>
+          <button type="button" id="sound-toggle-btn" class="chip-btn">🔊</button>
+          <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn">⛶</button>
+          <div class="lang-switcher" id="lang-switcher"><button type="button" class="lang-btn active" data-lang="ar">عربي</button><button type="button" class="lang-btn" data-lang="en">English</button></div>
+        </div>
+      </div>
+    </header>
+    <main id="setup-view" class="card">
+      <div class="control-block">
+        <span class="control-label" data-i18n="diffLabel">المستوى</span>
+        <div class="seg-group" id="diff-group">
+          <button type="button" class="seg-btn active" data-diff="easy" data-i18n="diffEasy">سهل (تعويض مباشر)</button>
+          <button type="button" class="seg-btn" data-diff="medium" data-i18n="diffMed">متوسط (معادلتان مركبتان)</button>
+          <button type="button" class="seg-btn" data-diff="hard" data-i18n="diffHard">متقدم (أوزان مضاعفة)</button>
+        </div>
+      </div>
+      <div style="margin-top:16px"><button type="button" id="start-btn" class="primary-btn" data-i18n="startBtn">ابدأ موازنة الكفّات ⚖️</button></div>
+    </main>
+    <main id="play-view" class="card hidden">
+      <div class="quiz-topbar">
+        <div class="hud-stats">
+          <span class="stat-pill"><span data-i18n="roundLabel">لغز:</span> <strong id="hud-round">1 / 7</strong></span>
+          <span class="stat-pill"><span data-i18n="okLabel">صحيح:</span> <strong id="hud-ok">0</strong></span>
+          <span class="combo-pill" id="hud-combo">🔥 ×0</span>
+        </div>
+        <button type="button" id="quit-btn" class="ghost-btn compact-btn" data-i18n="quitBtn">إنهاء</button>
+      </div>
+      <div id="scales-arena" class="scales-arena" dir="ltr"></div>
+      <div id="sc-opts" class="sc-opts" dir="ltr"></div>
+    </main>
+  </div>
+  <div id="countdown-overlay" class="countdown-overlay hidden"><div class="countdown-card"><div class="countdown-label" data-i18n="readyMsg">استعد...</div><div class="countdown-number" id="countdown-num">1</div></div></div>
+  <div id="result-dialog-overlay" class="dialog-overlay hidden"><div class="dialog-card"><h2 style="text-align:center" data-i18n="doneTitle">نتيجة ميزان المنطق</h2><div id="res-stars"></div><div class="results-summary-grid" id="res-summary" style="margin-bottom:14px"></div><div id="res-reward" class="reward-banner hidden"></div><div class="result-actions" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button type="button" id="retry-btn" class="primary-btn compact-btn" data-i18n="retryBtn">العب مجدداً</button><a href="problem_solving.html" class="ghost-btn compact-btn" data-i18n="backHub">→ حل المشكلات</a></div></div></div>
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { sound, formatDigits, api, getAuthToken, registerPWA, bindFullscreenButton, getStarCount, renderStarsHtml, launchConfetti, showTutorial } = window.QuizPlatform;
+      const TOTAL = 7;
+      const I18N = {
+        ar: { pageTitle:"Mathgame — ميزان المنطق", gameTitle:"ميزان المنطق", gameSub:"استنتج وزن الأشكال من الميزانين الأولين لموازنة الكفّة الثالثة!", backHub:"→ حل المشكلات", diffLabel:"المستوى", diffEasy:"سهل (تعويض مباشر)", diffMed:"متوسط (معادلتان مركبتان)", diffHard:"متقدم (أوزان مضاعفة)", startBtn:"ابدأ موازنة الكفّات ⚖️", roundLabel:"لغز:", okLabel:"صحيح:", quitBtn:"إنهاء", readyMsg:"استعد...", doneTitle:"نتيجة ميزان المنطق", retryBtn:"العب مجدداً", statOk:"موازين صحيحة", statWrong:"أخطاء", statCombo:"أعلى كومبو", statAcc:"الدقة", rewardFmt:"+{pts} نقطة • +{gems} 💎" },
+        en: { pageTitle:"Mathgame — Balance Scales", gameTitle:"Balance Scales", gameSub:"Deduce gem weights from the top scales to balance the third scale!", backHub:"← Problem Solving", diffLabel:"Level", diffEasy:"Easy (Direct Substitution)", diffMed:"Medium (Compound Equations)", diffHard:"Pro (Multiplied Weights)", startBtn:"Start Balancing ⚖️", roundLabel:"Puzzle:", okLabel:"Solved:", quitBtn:"Finish", readyMsg:"Get Ready...", doneTitle:"Balance Scales Results", retryBtn:"Play Again", statOk:"Balanced", statWrong:"Mistakes", statCombo:"Max Combo", statAcc:"Accuracy", rewardFmt:"+{pts} pts • +{gems} 💎" }
+      };
+      const TUT = [
+        { icon:"⚖️", titleAr:"الميزانان الأولان متعادلان", titleEn:"Two Clue Scales", descAr:"استخدم الميزان الأول والثاني لمعرفة كم كرة زرقاء يعادل كل شكل.", descEn:"Use the first two balanced scales to deduce each gem's value." },
+        { icon:"❓", titleAr:"وازن الميزان الثالث", titleEn:"Balance Scale 3", descAr:"اختر عدد الكرات الزرقاء اللازم لتعادل الكفّة الثالثة.", descEn:"Pick the exact number of blue orbs needed to balance Scale 3." },
+        { icon:"🧠", titleAr:"تفكير جبري بصري", titleEn:"Visual Algebra", descAr:"٧ ألغاز متتالية لتنشيط الاستنتاج المنطقي السريع!", descEn:"7 consecutive riddles building algebraic deduction!" }
+      ];
+      let lang=localStorage.getItem("mul_quiz_lang_v1")==="en"?"en":"ar";
+      let diff="easy", running=false, roundIdx=0, ok=0, wrong=0, combo=0, maxCombo=0, expectedCnt=0;
+      const t=(k)=>I18N[lang][k]||k;
+      function applyLang(nl){lang=nl==="en"?"en":"ar";localStorage.setItem("mul_quiz_lang_v1",lang);document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";document.title=t("pageTitle");document.querySelectorAll("[data-i18n]").forEach((e)=>e.textContent=t(e.dataset.i18n));document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.classList.toggle("active",b.dataset.lang===lang));updateHud();}
+      function updateHud(){document.getElementById("hud-round").textContent=formatDigits(`${Math.min(roundIdx+1,TOTAL)} / ${TOTAL}`,lang);document.getElementById("hud-ok").textContent=formatDigits(ok,lang);document.getElementById("hud-combo").textContent=`🔥 ×${formatDigits(combo,lang)}`;}
+
+      const rep=(sym,n)=>Array.from({length:n},()=>sym).join("");
+
+      function nextScale(){
+        if(roundIdx>=TOTAL){endGame();return;}
+        // Blue orb = 1 unit; Red cube = rW (2..3); Gold star = gW
+        const rW = diff==="easy" ? (2+Math.floor(Math.random()*2)) : (2+Math.floor(Math.random()*3));
+        const extraB = diff==="easy" ? 1 : (1+Math.floor(Math.random()*2));
+        const gW = rW + extraB;
+        const qR = diff==="hard" ? 2 : 1;
+        const qG = 1;
+        expectedCnt = qR*rW + qG*gW;
+
+        const arena=document.getElementById("scales-arena");
+        arena.innerHTML = `
+          <div class="scale-card"><div class="scale-pan">🟥</div><div class="scale-mid">⚖️</div><div class="scale-pan">${rep("🔵",rW)}</div></div>
+          <div class="scale-card"><div class="scale-pan">⭐</div><div class="scale-mid">⚖️</div><div class="scale-pan">🟥${rep("🔵",extraB)}</div></div>
+          <div class="scale-card" style="border-color:var(--primary)"><div class="scale-pan">${rep("⭐",qG)}${rep("🟥",qR)}</div><div class="scale-mid">⚖️</div><div class="scale-pan" style="color:#fbbf24;font-weight:900;">❓</div></div>
+        `;
+        const opts=new Set([expectedCnt]);
+        while(opts.size<4){
+          const cand=Math.max(2, expectedCnt + [-2,-1,1,2,3][Math.floor(Math.random()*5)]);
+          opts.add(cand);
+        }
+        const box=document.getElementById("sc-opts");
+        box.innerHTML=Array.from(opts).sort((a,b)=>a-b).map((n)=>`<button type="button" class="sc-opt" data-n="${n}">${rep("🔵",Math.min(n,7))}${n>7?` (${formatDigits(n,lang)})`:""}</button>`).join("");
+        box.querySelectorAll(".sc-opt").forEach((b)=>b.addEventListener("click",()=>pick(Number(b.dataset.n))));
+        updateHud();
+      }
+
+      function pick(n){
+        if(!running) return;
+        if(n===expectedCnt){ ok++; combo++; if(combo>maxCombo)maxCombo=combo; sound.playCombo(combo); }
+        else { wrong++; combo=0; sound.playWrong(); }
+        roundIdx++; updateHud(); nextScale();
+      }
+
+      async function endGame(){
+        running=false;
+        const total=Math.max(1,ok+wrong), percent=Math.round((ok/total)*100), stars=getStarCount(percent);
+        document.getElementById("play-view").classList.add("hidden");
+        document.getElementById("res-stars").innerHTML=renderStarsHtml(stars);
+        document.getElementById("res-summary").innerHTML=`<div class="stat-box"><span class="stat-label">${t("statOk")}</span><strong class="stat-value">${formatDigits(ok,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statWrong")}</span><strong class="stat-value">${formatDigits(wrong,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statCombo")}</span><strong class="stat-value">🔥 ${formatDigits(maxCombo,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statAcc")}</span><strong class="stat-value">${formatDigits(percent,lang)}%</strong></div>`;
+        document.getElementById("result-dialog-overlay").classList.remove("hidden");
+        sound.playStars(stars); if(percent>=80||stars===3) launchConfetti();
+        if(getAuthToken()&&ok>0){
+          try{
+            const r=await api("/api/attempts",{method:"POST",body:JSON.stringify({quizType:"scales",modeLabel:diff,total,correct:ok,wrong,timeout:0,percent,avgSec:"4.5",pointsEarned:ok*4+maxCombo,gemsEarned:Math.max(1,Math.floor(ok/3)+(stars===3?2:0)),details:[]})});
+            const rw=document.getElementById("res-reward"); rw.textContent=formatDigits(t("rewardFmt").replace("{pts}",r.pointsEarned).replace("{gems}",r.gemsEarned),lang); rw.classList.remove("hidden");
+          }catch{}
+        }
+      }
+      function startNow(){document.getElementById("setup-view").classList.add("hidden");document.getElementById("result-dialog-overlay").classList.add("hidden");document.getElementById("play-view").classList.remove("hidden");roundIdx=0;ok=0;wrong=0;combo=0;maxCombo=0;running=true;nextScale();}
+      function runCD(){const o=document.getElementById("countdown-overlay"),n=document.getElementById("countdown-num");o.classList.remove("hidden");let s=1;const f=()=>{n.textContent=formatDigits(s,lang);n.classList.remove("pop");void n.offsetWidth;n.classList.add("pop");sound.playCountdownStep(4-s);if(s>=3)setTimeout(()=>{o.classList.add("hidden");startNow();},650);else{s++;setTimeout(f,750);}};f();}
+      document.querySelectorAll("#diff-group .seg-btn").forEach((b)=>b.addEventListener("click",()=>{diff=b.dataset.diff;document.querySelectorAll("#diff-group .seg-btn").forEach((x)=>x.classList.toggle("active",x===b));}));
+      document.getElementById("start-btn").addEventListener("click",()=>showTutorial("scales",TUT,lang,runCD,false));
+      document.getElementById("help-tut-btn").addEventListener("click",()=>showTutorial("scales",TUT,lang,()=>{},true));
+      document.getElementById("quit-btn").addEventListener("click",endGame);
+      document.getElementById("retry-btn").addEventListener("click",()=>{document.getElementById("result-dialog-overlay").classList.add("hidden");runCD();});
+      document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.addEventListener("click",()=>applyLang(b.dataset.lang)));
+      const sb=document.getElementById("sound-toggle-btn"); sb.textContent=sound.isMuted()?"🔇":"🔊"; sb.addEventListener("click",()=>{sb.textContent=sound.toggleMute()?"🔇":"🔊";});
+      document.documentElement.setAttribute("data-theme", localStorage.getItem("mul_quiz_theme_v1") || "midnight");
+      applyLang(lang); bindFullscreenButton("fullscreen-toggle-btn"); registerPWA();
+    })();
+  </script>
+</body>
+</html>

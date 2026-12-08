@@ -4,42 +4,7 @@ const path = require("node:path");
 const ROOT = __dirname;
 const WWW_DIR = path.join(ROOT, "www");
 
-const FILES = [
-  "index.html",
-  "dashboard.html",
-  "math.html",
-  "multiplication.html",
-  "addition.html",
-  "raindrops.html",
-  "chalkboard.html",
-  "squares.html",
-  "estimation.html",
-  "speed.html",
-  "speedmatch.html",
-  "lowpop.html",
-  "crazyfeet.html",
-  "mustsort.html",
-  "speedpack.html",
-  "memory.html",
-  "memorymatrix.html",
-  "nback.html",
-  "pathreverse.html",
-  "missing.html",
-  "baggage.html",
-  "attention.html",
-  "unique.html",
-  "migration.html",
-  "flow.html",
-  "safepath.html",
-  "flexibility.html",
-  "colormatch.html",
-  "brainshift.html",
-  "ruletiles.html",
-  "problem_solving.html",
-  "sudoku.html",
-  "pinball.html",
-  "trail.html",
-  "duel.html",
+const STATIC_FILES = [
   "style.css",
   "shared.js",
   "app.js",
@@ -47,6 +12,10 @@ const FILES = [
   "manifest.json",
   "sw.js",
 ];
+const HTML_FILES = fs
+  .readdirSync(ROOT)
+  .filter((name) => name.endsWith(".html"));
+const FILES = [...HTML_FILES, ...STATIC_FILES];
 
 function copyDirRecursive(srcDir, dstDir) {
   if (!fs.existsSync(srcDir)) return;

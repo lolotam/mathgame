@@ -4435,6 +4435,146 @@ body.has-etb {
   }
 }
 
+/* ===== Per-Card Custom 3D Animations across All 37 Game Cards ===== */
+.tests-grid {
+  perspective: 1100px;
+}
+
+.game-card-3d {
+  transform-style: preserve-3d;
+  position: relative;
+}
+
+.game-card-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* 1. Matrix / Laser Grid Scan */
+.game-card-3d[data-card-anim="matrix"] .game-card-art::after {
+  background: linear-gradient(180deg, transparent 0%, rgba(56, 189, 248, 0.36) 50%, transparent 100%);
+  height: 45%;
+  animation: cardMatrixScan 3.2s ease-in-out infinite;
+}
+@keyframes cardMatrixScan {
+  0%, 100% { transform: translateY(-40%); opacity: 0.25; }
+  50% { transform: translateY(155%); opacity: 0.85; }
+}
+
+/* 2. Falling Crystal Rain / Liquid Pour */
+.game-card-3d[data-card-anim="rain"] .game-card-art::after {
+  background: repeating-linear-gradient(115deg, transparent 0 22px, rgba(186, 230, 253, 0.24) 22px 25px, transparent 25px 48px);
+  background-size: 200% 200%;
+  animation: cardRainFall 2.4s linear infinite;
+}
+@keyframes cardRainFall {
+  0% { background-position: 0% 0%; }
+  100% { background-position: -60% 120%; }
+}
+
+/* 3. Rising Floating 3D Spheres / Bubbles */
+.game-card-3d[data-card-anim="bubbles"] .game-card-art img {
+  animation: cardBubbleBob 3.6s ease-in-out infinite;
+}
+.game-card-3d[data-card-anim="bubbles"] .game-card-art::after {
+  background: radial-gradient(circle at 25% 75%, rgba(255,255,255,0.34) 0 8px, transparent 10px),
+              radial-gradient(circle at 72% 65%, rgba(56,189,248,0.36) 0 11px, transparent 13px);
+  animation: cardBubblesRise 3.2s ease-in-out infinite;
+}
+@keyframes cardBubbleBob {
+  0%, 100% { transform: scale(1.02) translateY(0); }
+  50% { transform: scale(1.07) translateY(-5px); }
+}
+@keyframes cardBubblesRise {
+  0%, 100% { transform: translateY(8px); opacity: 0.4; }
+  50% { transform: translateY(-14px); opacity: 0.9; }
+}
+
+/* 4. Balance Scale / Pinball Pendulum Tilt */
+.game-card-3d[data-card-anim="balance"] {
+  animation: cardBalanceRock 4.2s ease-in-out infinite;
+}
+@keyframes cardBalanceRock {
+  0%, 100% { transform: rotateZ(-0.9deg) translateY(0); }
+  50% { transform: rotateZ(0.9deg) translateY(-3px); }
+}
+
+/* 5. Radar Target Pulse Ring */
+.game-card-3d[data-card-anim="radar"] .game-card-art::after {
+  border-radius: 50%;
+  width: 74px;
+  height: 74px;
+  margin: auto;
+  border: 2.5px solid rgba(250, 204, 21, 0.72);
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.45);
+  animation: cardRadarPulse 2.3s ease-out infinite;
+}
+@keyframes cardRadarPulse {
+  0% { transform: scale(0.45); opacity: 0.95; }
+  100% { transform: scale(2.15); opacity: 0; }
+}
+
+/* 6. Kinetic Speed Dash Streaks */
+.game-card-3d[data-card-anim="speed"] .game-card-art::after {
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.34) 48%, rgba(56, 189, 248, 0.28) 54%, transparent 70%);
+  transform: translateX(-120%);
+  animation: cardSpeedSweep 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes cardSpeedSweep {
+  0% { transform: translateX(-125%); }
+  65%, 100% { transform: translateX(130%); }
+}
+
+/* 7. 3D Perspective Orbit / Flip Rock */
+.game-card-3d[data-card-anim="spin"] .game-card-art img {
+  animation: cardOrbitZoom 4.4s ease-in-out infinite;
+}
+@keyframes cardOrbitZoom {
+  0%, 100% { transform: scale(1.03) rotate(-1.2deg); }
+  50% { transform: scale(1.08) rotate(1.2deg); }
+}
+
+/* 8. Wave Flow & Sky Drift */
+.game-card-3d[data-card-anim="wave"] .game-card-art img {
+  animation: cardWaveDrift 4s ease-in-out infinite;
+}
+@keyframes cardWaveDrift {
+  0%, 100% { transform: scale(1.06) translateX(-4px); }
+  50% { transform: scale(1.06) translateX(4px); }
+}
+
+/* 9. Prismatic Flexibility Hue Shimmer */
+.game-card-3d[data-card-anim="prism"] {
+  animation: cardPrismGlow 3.8s linear infinite;
+}
+@keyframes cardPrismGlow {
+  0%, 100% { border-color: rgba(56, 189, 248, 0.65); }
+  33% { border-color: rgba(168, 85, 247, 0.75); }
+  66% { border-color: rgba(250, 204, 21, 0.75); }
+}
+
+/* 10. Golden Pyramid / Royal Treasure Sparkle */
+.game-card-3d[data-card-anim="pyramid"],
+.game-card-3d[data-card-anim="treasure"] {
+  animation: cardTreasureFloat 3.8s ease-in-out infinite;
+}
+.game-card-3d[data-card-anim="pyramid"] .game-card-art::after,
+.game-card-3d[data-card-anim="treasure"] .game-card-art::after {
+  background: radial-gradient(circle at 50% 35%, rgba(250, 204, 21, 0.34), transparent 62%);
+  animation: cardGoldenPulse 2.5s ease-in-out infinite alternate;
+}
+@keyframes cardTreasureFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes cardGoldenPulse {
+  from { opacity: 0.3; }
+  to { opacity: 0.85; }
+}
+
 @media print {
   .bg-decor,
   .app-header .header-actions-row,

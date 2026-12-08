@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mathgame — تدافع الكرات (Ball Scramble)</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" href="/icons/app-icon.png" />
+  <link rel="shortcut icon" href="/icons/favicon.ico" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .ball-arena { position:relative; width:100%; max-width:460px; height:320px; margin:10px auto; border-radius:22px; background:radial-gradient(circle at 50% 35%,rgba(14,165,233,0.16),rgba(15,23,42,0.92)); border:2px solid var(--border); overflow:hidden; box-shadow:inset 0 3px 12px rgba(255,255,255,0.12),0 10px 0 rgba(15,23,42,0.55); touch-action:manipulation; }
+    .ball-3d { position:absolute; width:46px; height:46px; margin-left:-23px; margin-top:-23px; border-radius:50%; border:2px solid rgba(255,255,255,0.45); background:radial-gradient(circle at 32% 26%,#e0f2fe 0%,#38bdf8 38%,#0284c7 76%,#0c4a6e 100%); box-shadow:inset -3px -5px 10px rgba(12,74,110,0.7),0 8px 16px rgba(0,0,0,0.45); cursor:pointer; transition:box-shadow 0.15s ease; }
+    .ball-3d.target-glow { background:radial-gradient(circle at 32% 26%,#fef9c3 0%,#facc15 40%,#d97706 78%,#78350f 100%); border-color:#fef08a; box-shadow:0 0 24px rgba(250,204,21,0.95),0 8px 16px rgba(0,0,0,0.45); }
+    .ball-3d.picked-ok { background:radial-gradient(circle at 32% 26%,#dcfce7 0%,#4ade80 42%,#15803d 82%); border-color:#bbf7d0; box-shadow:0 0 22px rgba(34,197,94,0.9); }
+    .ball-3d.picked-bad { background:radial-gradient(circle at 32% 26%,#fee2e2 0%,#f87171 42%,#b91c1c 82%); border-color:#fecaca; }
+  </style>
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true"><span class="orb orb-1"></span><span class="orb orb-2"></span></div>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand"><span class="brand-icon">🔮</span><div><h1 data-i18n="gameTitle">تدافع الكرات</h1><p class="subtitle" data-i18n="gameSub">راقب الكرات الذهبية أثناء تحركها واصطدامها ثم حدد أماكنها عند التوقف!</p></div></div>
+        <div class="header-actions-row">
+          <a href="attention.html" class="back-home-link" data-i18n="backHub">→ ألعاب الانتباه</a>
+          <button type="button" id="help-tut-btn" class="chip-btn">❓</button>
+          <button type="button" id="sound-toggle-btn" class="chip-btn">🔊</button>
+          <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn">⛶</button>
+          <div class="lang-switcher" id="lang-switcher"><button type="button" class="lang-btn active" data-lang="ar">عربي</button><button type="button" class="lang-btn" data-lang="en">English</button></div>
+        </div>
+      </div>
+    </header>
+    <main id="setup-view" class="card">
+      <div class="control-block">
+        <span class="control-label" data-i18n="diffLabel">مستوى التتبع</span>
+        <div class="seg-group" id="diff-group">
+          <button type="button" class="seg-btn active" data-diff="easy" data-i18n="diffEasy">سهل (كرتان من ٦)</button>
+          <button type="button" class="seg-btn" data-diff="medium" data-i18n="diffMed">متوسط (٣ كرات من ٨)</button>
+          <button type="button" class="seg-btn" data-diff="hard" data-i18n="diffHard">متقدم (٤ كرات من ١٠ أسرع)</button>
+        </div>
+      </div>
+      <div style="margin-top:16px"><button type="button" id="start-btn" class="primary-btn" data-i18n="startBtn">ابدأ تتبع الكرات 🔮</button></div>
+    </main>
+    <main id="play-view" class="card hidden">
+      <div class="quiz-topbar">
+        <div class="hud-stats">
+          <span class="stat-pill"><span data-i18n="roundLabel">جولة:</span> <strong id="hud-round">1 / 6</strong></span>
+          <span class="stat-pill"><span data-i18n="okLabel">إصابات:</span> <strong id="hud-ok">0</strong></span>
+          <span class="combo-pill" id="hud-combo">🔥 ×0</span>
+        </div>
+        <button type="button" id="quit-btn" class="ghost-btn compact-btn" data-i18n="quitBtn">إنهاء</button>
+      </div>
+      <p id="ball-status" style="text-align:center;font-weight:900;color:var(--primary);margin:4px 0;"></p>
+      <div id="ball-arena" class="ball-arena"></div>
+    </main>
+  </div>
+  <div id="countdown-overlay" class="countdown-overlay hidden"><div class="countdown-card"><div class="countdown-label" data-i18n="readyMsg">استعد...</div><div class="countdown-number" id="countdown-num">1</div></div></div>
+  <div id="result-dialog-overlay" class="dialog-overlay hidden"><div class="dialog-card"><h2 style="text-align:center" data-i18n="doneTitle">نتيجة تدافع الكرات</h2><div id="res-stars"></div><div class="results-summary-grid" id="res-summary" style="margin-bottom:14px"></div><div id="res-reward" class="reward-banner hidden"></div><div class="result-actions" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button type="button" id="retry-btn" class="primary-btn compact-btn" data-i18n="retryBtn">العب مجدداً</button><a href="attention.html" class="ghost-btn compact-btn" data-i18n="backHub">→ ألعاب الانتباه</a></div></div></div>
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { sound, formatDigits, api, getAuthToken, registerPWA, bindFullscreenButton, getStarCount, renderStarsHtml, launchConfetti, showTutorial } = window.QuizPlatform;
+      const TOTAL = 6;
+      const I18N = {
+        ar: { pageTitle:"Mathgame — تدافع الكرات", gameTitle:"تدافع الكرات", gameSub:"راقب الكرات الذهبية أثناء تحركها واصطدامها ثم حدد أماكنها عند التوقف!", backHub:"→ ألعاب الانتباه", diffLabel:"مستوى التتبع", diffEasy:"سهل (كرتان من ٦)", diffMed:"متوسط (٣ كرات من ٨)", diffHard:"متقدم (٤ كرات من ١٠ أسرع)", startBtn:"ابدأ تتبع الكرات 🔮", roundLabel:"جولة:", okLabel:"إصابات:", quitBtn:"إنهاء", readyMsg:"استعد...", doneTitle:"نتيجة تدافع الكرات", retryBtn:"العب مجدداً", watchMsg:"👀 احفظ مواقع الكرات الذهبية!", moveMsg:"🌀 تتبّع الكرات بعينيك أثناء حركتها...", pickMsg:"👆 اضغط على الكرات المستهدفة الآن!", statOk:"تتبع صحيح", statWrong:"أخطاء", statCombo:"أعلى كومبو", statAcc:"الدقة", rewardFmt:"+{pts} نقطة • +{gems} 💎" },
+        en: { pageTitle:"Mathgame — Ball Scramble", gameTitle:"Ball Scramble", gameSub:"Track the golden spheres while all balls bounce around, then tap them!", backHub:"← Attention Games", diffLabel:"Tracking Mode", diffEasy:"Easy (2 of 6 Balls)", diffMed:"Medium (3 of 8 Balls)", diffHard:"Pro (4 of 10 Faster)", startBtn:"Start Tracking 🔮", roundLabel:"Round:", okLabel:"Hits:", quitBtn:"Finish", readyMsg:"Get Ready...", doneTitle:"Ball Scramble Results", retryBtn:"Play Again", watchMsg:"👀 Watch the GOLDEN spheres!", moveMsg:"🌀 Keep your eyes on them as they move...", pickMsg:"👆 Tap the target spheres now!", statOk:"Tracked Hits", statWrong:"Misses", statCombo:"Max Combo", statAcc:"Accuracy", rewardFmt:"+{pts} pts • +{gems} 💎" }
+      };
+      const TUT = [
+        { icon:"🟡", titleAr:"راقب الكرات الذهبية", titleEn:"Spot Golden Balls", descAr:"تضيء الكرات المطلوبة باللون الذهبي في بداية الجولة.", descEn:"Target spheres glow bright gold at the start of each round." },
+        { icon:"🌀", titleAr:"وزّع انتباهك أثناء الحركة", titleEn:"Divided Tracking", descAr:"ستتحول لنفس اللون الأزرق وتتحرك في الساحة — لا تفقدها!", descEn:"They turn blue and bounce around—keep tracking them!" },
+        { icon:"👆", titleAr:"حدد الكرات عند التوقف", titleEn:"Tap When Stopped", descAr:"اضغط على الكرات التي كنت تراقبها فور توقفها.", descEn:"Tap every target sphere once movement stops." }
+      ];
+      let lang=localStorage.getItem("mul_quiz_lang_v1")==="en"?"en":"ar";
+      let diff="easy", running=false, roundIdx=0, ok=0, wrong=0, combo=0, maxCombo=0, balls=[], phase="idle", rafId=null, phaseTimer=null, picksLeft=0;
+      const t=(k)=>I18N[lang][k]||k;
+      function applyLang(nl){lang=nl==="en"?"en":"ar";localStorage.setItem("mul_quiz_lang_v1",lang);document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";document.title=t("pageTitle");document.querySelectorAll("[data-i18n]").forEach((e)=>e.textContent=t(e.dataset.i18n));document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.classList.toggle("active",b.dataset.lang===lang));updateHud();}
+      function updateHud(){document.getElementById("hud-round").textContent=formatDigits(`${Math.min(roundIdx+1,TOTAL)} / ${TOTAL}`,lang);document.getElementById("hud-ok").textContent=formatDigits(ok,lang);document.getElementById("hud-combo").textContent=`🔥 ×${formatDigits(combo,lang)}`;}
+
+      function startRound(){
+        cancelAnimationFrame(rafId); clearTimeout(phaseTimer);
+        if(roundIdx>=TOTAL){endGame();return;}
+        const arena=document.getElementById("ball-arena");
+        arena.innerHTML="";
+        const w=arena.clientWidth||340, h=arena.clientHeight||300;
+        const totalB=diff==="easy"?6:diff==="medium"?8:10;
+        const targetB=diff==="easy"?2:diff==="medium"?3:4;
+        const spd=diff==="easy"?2.1:diff==="medium"?2.7:3.3;
+        balls=[];
+        for(let i=0;i<totalB;i++){
+          const ang=Math.random()*Math.PI*2;
+          const el=document.createElement("button");
+          el.type="button";
+          el.className="ball-3d" + (i<targetB?" target-glow":"");
+          arena.appendChild(el);
+          const b={ id:i, x:45+Math.random()*(w-90), y:45+Math.random()*(h-90), vx:Math.cos(ang)*spd, vy:Math.sin(ang)*spd, target:i<targetB, picked:false, el };
+          el.style.transform=`translate(${b.x}px, ${b.y}px)`;
+          el.addEventListener("click",()=>pickBall(b));
+          balls.push(b);
+        }
+        phase="watch"; picksLeft=targetB;
+        document.getElementById("ball-status").textContent=t("watchMsg");
+        updateHud();
+
+        phaseTimer=setTimeout(()=>{
+          if(!running) return;
+          balls.forEach((b)=>b.el.classList.remove("target-glow"));
+          phase="move";
+          document.getElementById("ball-status").textContent=t("moveMsg");
+          const moveEnd=performance.now()+3700;
+          const step=()=>{
+            if(!running || phase!=="move") return;
+            const cw=arena.clientWidth||340, ch=arena.clientHeight||300;
+            for(const b of balls){
+              b.x+=b.vx; b.y+=b.vy;
+              if(b.x<26){b.x=26;b.vx=Math.abs(b.vx);}
+              if(b.x>cw-26){b.x=cw-26;b.vx=-Math.abs(b.vx);}
+              if(b.y<26){b.y=26;b.vy=Math.abs(b.vy);}
+              if(b.y>ch-26){b.y=ch-26;b.vy=-Math.abs(b.vy);}
+            }
+            for(let i=0;i<balls.length;i++){
+              for(let j=i+1;j<balls.length;j++){
+                const a=balls[i], c=balls[j];
+                const dx=c.x-a.x, dy=c.y-a.y, dist=Math.hypot(dx,dy);
+                if(dist>0 && dist<44){
+                  const nx=dx/dist, ny=dy/dist;
+                  const p=a.vx*nx+a.vy*ny - (c.vx*nx+c.vy*ny);
+                  a.vx-=p*nx; a.vy-=p*ny; c.vx+=p*nx; c.vy+=p*ny;
+                  const overlap=(44-dist)/2;
+                  a.x-=nx*overlap; a.y-=ny*overlap; c.x+=nx*overlap; c.y+=ny*overlap;
+                }
+              }
+            }
+            balls.forEach((b)=>{ b.el.style.transform=`translate(${b.x}px, ${b.y}px)`; });
+            if(performance.now()<moveEnd) rafId=requestAnimationFrame(step);
+            else { phase="pick"; document.getElementById("ball-status").textContent=t("pickMsg"); }
+          };
+          rafId=requestAnimationFrame(step);
+        }, 2000);
+      }
+
+      function pickBall(b){
+        if(!running || phase!=="pick" || b.picked) return;
+        b.picked=true;
+        if(b.target){
+          b.el.classList.add("picked-ok");
+          ok++; combo++; if(combo>maxCombo)maxCombo=combo; sound.playCombo(combo);
+          picksLeft--;
+        } else {
+          b.el.classList.add("picked-bad");
+          wrong++; combo=0; sound.playWrong();
+          picksLeft--;
+        }
+        updateHud();
+        if(picksLeft<=0 || balls.filter((x)=>x.target && !x.picked).length===0){
+          phase="done";
+          balls.forEach((x)=>{ if(x.target && !x.picked) x.el.classList.add("target-glow"); });
+          roundIdx++;
+          phaseTimer=setTimeout(()=>{ if(running) startRound(); }, 750);
+        }
+      }
+
+      async function endGame(){
+        running=false; cancelAnimationFrame(rafId); clearTimeout(phaseTimer);
+        const total=Math.max(1,ok+wrong), percent=Math.round((ok/total)*100), stars=getStarCount(percent);
+        document.getElementById("play-view").classList.add("hidden");
+        document.getElementById("res-stars").innerHTML=renderStarsHtml(stars);
+        document.getElementById("res-summary").innerHTML=`<div class="stat-box"><span class="stat-label">${t("statOk")}</span><strong class="stat-value">${formatDigits(ok,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statWrong")}</span><strong class="stat-value">${formatDigits(wrong,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statCombo")}</span><strong class="stat-value">🔥 ${formatDigits(maxCombo,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statAcc")}</span><strong class="stat-value">${formatDigits(percent,lang)}%</strong></div>`;
+        document.getElementById("result-dialog-overlay").classList.remove("hidden");
+        sound.playStars(stars); if(percent>=80||stars===3) launchConfetti();
+        if(getAuthToken()&&ok>0){
+          try{
+            const r=await api("/api/attempts",{method:"POST",body:JSON.stringify({quizType:"ballrush",modeLabel:diff,total,correct:ok,wrong,timeout:0,percent,avgSec:"2.2",pointsEarned:ok*3+maxCombo,gemsEarned:Math.max(1,Math.floor(ok/4)+(stars===3?2:0)),details:[]})});
+            const rw=document.getElementById("res-reward"); rw.textContent=formatDigits(t("rewardFmt").replace("{pts}",r.pointsEarned).replace("{gems}",r.gemsEarned),lang); rw.classList.remove("hidden");
+          }catch{}
+        }
+      }
+      function startNow(){document.getElementById("setup-view").classList.add("hidden");document.getElementById("result-dialog-overlay").classList.add("hidden");document.getElementById("play-view").classList.remove("hidden");roundIdx=0;ok=0;wrong=0;combo=0;maxCombo=0;running=true;startRound();}
+      function runCD(){const o=document.getElementById("countdown-overlay"),n=document.getElementById("countdown-num");o.classList.remove("hidden");let s=1;const f=()=>{n.textContent=formatDigits(s,lang);n.classList.remove("pop");void n.offsetWidth;n.classList.add("pop");sound.playCountdownStep(4-s);if(s>=3)setTimeout(()=>{o.classList.add("hidden");startNow();},650);else{s++;setTimeout(f,750);}};f();}
+      document.querySelectorAll("#diff-group .seg-btn").forEach((b)=>b.addEventListener("click",()=>{diff=b.dataset.diff;document.querySelectorAll("#diff-group .seg-btn").forEach((x)=>x.classList.toggle("active",x===b));}));
+      document.getElementById("start-btn").addEventListener("click",()=>showTutorial("ballrush",TUT,lang,runCD,false));
+      document.getElementById("help-tut-btn").addEventListener("click",()=>showTutorial("ballrush",TUT,lang,()=>{},true));
+      document.getElementById("quit-btn").addEventListener("click",endGame);
+      document.getElementById("retry-btn").addEventListener("click",()=>{document.getElementById("result-dialog-overlay").classList.add("hidden");runCD();});
+      document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.addEventListener("click",()=>applyLang(b.dataset.lang)));
+      const sb=document.getElementById("sound-toggle-btn"); sb.textContent=sound.isMuted()?"🔇":"🔊"; sb.addEventListener("click",()=>{sb.textContent=sound.toggleMute()?"🔇":"🔊";});
+      document.documentElement.setAttribute("data-theme", localStorage.getItem("mul_quiz_theme_v1") || "midnight");
+      applyLang(lang); bindFullscreenButton("fullscreen-toggle-btn"); registerPWA();
+    })();
+  </script>
+</body>
+</html>

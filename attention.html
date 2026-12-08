@@ -41,7 +41,7 @@
         <p class="subtitle" data-i18n="pickSub">كل لعبة تضم ٣ مستويات متدرجة وتحفظ النقاط والجواهر</p>
       </div>
       <div class="tests-grid">
-        <a href="unique.html" class="test-card game-card-3d available">
+        <a href="unique.html" class="test-card game-card-3d available" data-card-anim="radar">
           <div class="game-card-art">
             <img src="icons/games/unique.jpg" alt="Unique" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -52,7 +52,7 @@
             <div class="test-card-footer"><span class="test-meta" data-i18n="uMeta">تمييز بصري دقيق</span><span class="test-go" data-i18n="goArrow">العب ←</span></div>
           </div>
         </a>
-        <a href="migration.html" class="test-card game-card-3d available">
+        <a href="migration.html" class="test-card game-card-3d available" data-card-anim="wave">
           <div class="game-card-art">
             <img src="icons/games/migration.jpg" alt="Migration" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -63,7 +63,7 @@
             <div class="test-card-footer"><span class="test-meta" data-i18n="mMeta">تركيز انتقائي</span><span class="test-go" data-i18n="goArrow">العب ←</span></div>
           </div>
         </a>
-        <a href="flow.html" class="test-card game-card-3d available">
+        <a href="flow.html" class="test-card game-card-3d available" data-card-anim="wave">
           <div class="game-card-art">
             <img src="icons/games/flow.jpg" alt="Flow" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -74,7 +74,7 @@
             <div class="test-card-footer"><span class="test-meta" data-i18n="fMeta">انتباه مزدوج</span><span class="test-go" data-i18n="goArrow">العب ←</span></div>
           </div>
         </a>
-        <a href="safepath.html" class="test-card game-card-3d available">
+        <a href="safepath.html" class="test-card game-card-3d available" data-card-anim="radar">
           <div class="game-card-art">
             <img src="icons/games/safepath.jpg" alt="Safe Path" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -83,6 +83,28 @@
             <h3 data-i18n="sTitle">المسار الآمن (Safe Path)</h3>
             <p data-i18n="sDesc">تذكر مواقع الألغام بعد اختفائها وارسم طريقاً آمناً للوصول للعلم!</p>
             <div class="test-card-footer"><span class="test-meta" data-i18n="sMeta">ملاحظة وتخطيط</span><span class="test-go" data-i18n="goArrow">العب ←</span></div>
+          </div>
+        </a>
+        <a href="ballrush.html" class="test-card game-card-3d available" data-card-anim="bubbles">
+          <div class="game-card-art">
+            <img src="icons/games/ballrush.jpg" alt="Ball Scramble" loading="lazy" />
+            <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
+          </div>
+          <div class="game-card-content">
+            <h3 data-i18n="brTitle">تدافع الكرات (Ball Scramble)</h3>
+            <p data-i18n="brDesc">راقب الكرات الذهبية أثناء تحركها واصطدامها ثم حدد أماكنها عند التوقف!</p>
+            <div class="test-card-footer"><span class="test-meta" data-i18n="brMeta">توزيع الانتباه البصري</span><span class="test-go" data-i18n="goArrow">العب ←</span></div>
+          </div>
+        </a>
+        <a href="traintracks.html" class="test-card game-card-3d available" data-card-anim="speed">
+          <div class="game-card-art">
+            <img src="icons/games/traintracks.jpg" alt="Train Switch" loading="lazy" />
+            <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
+          </div>
+          <div class="game-card-content">
+            <h3 data-i18n="ttTitle">مسارات القطار (Train Switch)</h3>
+            <p data-i18n="ttDesc">اضغط مفاتيح السكة لتوجيه كل قطار ملون إلى المحطة المطابقة له في الوقت المناسب!</p>
+            <div class="test-card-footer"><span class="test-meta" data-i18n="ttMeta">انتباه مقسّم وتعدد مهام</span><span class="test-go" data-i18n="goArrow">العب ←</span></div>
           </div>
         </a>
       </div>
@@ -96,23 +118,27 @@
       const I18N = {
         ar: {
           pageTitle: "Mathgame — ألعاب الانتباه (Attention)", attHubTitle: "Mathgame — ألعاب الانتباه",
-          attHubSub: "٤ ألعاب لتعزيز التركيز البصري وتجاهل المشتتات بمستويات متدرجة", backDash: "→ لوحتي",
+          attHubSub: "٦ ألعاب لتعزيز التركيز البصري وتوزيع الانتباه بمستويات متدرجة", backDash: "→ لوحتي",
           pickGame: "اختر لعبة الانتباه التي تريد التدرب عليها", pickSub: "كل لعبة تضم ٣ مستويات متدرجة وتحفظ النقاط والجواهر",
           badgeNew: "جديد ✨", goArrow: "العب ←",
           uTitle: "الشكل الفريد (Unique)", uDesc: "اكتشف الشكل أو اللون المختلف وسط عشرات العناصر بأسرع وقت!", uMeta: "تمييز بصري دقيق",
           mTitle: "اتجاه السرب (Migration)", mDesc: "حدد اتجاه الطائرة بالمنتصف فقط دون أن تشتتك الطائرات المحيطة بها!", mMeta: "تركيز انتقائي",
           fTitle: "تدفق الأسماك (Flow)", fDesc: "الأخضر: اختر اتجاه النظر — الذهبي: اختر اتجاه الحركة!", fMeta: "انتباه مزدوج",
-          sTitle: "المسار الآمن (Safe Path)", sDesc: "تذكر مواقع الألغام بعد اختفائها وارسم طريقاً آمناً للوصول للعلم!", sMeta: "ملاحظة وتخطيط"
+          sTitle: "المسار الآمن (Safe Path)", sDesc: "تذكر مواقع الألغام بعد اختفائها وارسم طريقاً آمناً للوصول للعلم!", sMeta: "ملاحظة وتخطيط",
+          brTitle: "تدافع الكرات (Ball Scramble)", brDesc: "راقب الكرات الذهبية أثناء تحركها واصطدامها ثم حدد أماكنها عند التوقف!", brMeta: "توزيع الانتباه البصري",
+          ttTitle: "مسارات القطار (Train Switch)", ttDesc: "اضغط مفاتيح السكة لتوجيه كل قطار ملون إلى المحطة المطابقة له في الوقت المناسب!", ttMeta: "انتباه مقسّم وتعدد مهام"
         },
         en: {
           pageTitle: "Mathgame — Attention Games", attHubTitle: "Mathgame — Attention",
-          attHubSub: "4 visual focus & distraction-control games", backDash: "← My Dashboard",
+          attHubSub: "6 visual focus, tracking & divided-attention games", backDash: "← My Dashboard",
           pickGame: "Pick an Attention game to train", pickSub: "3 progressive levels awarding points & gems",
           badgeNew: "New ✨", goArrow: "Play →",
           uTitle: "Odd One Out (Unique)", uDesc: "Spot the single different icon or rotated arrow in seconds!", uMeta: "Detail Scanning",
           mTitle: "Flock Direction (Migration)", mDesc: "Tap the direction of the CENTER plane and ignore flankers!", mMeta: "Selective Attention",
           fTitle: "Fish Flow", fDesc: "Green: facing direction — Gold: movement direction!", fMeta: "Dual Focus",
-          sTitle: "Safe Path", sDesc: "Remember hidden hazards and trace a safe step-by-step path!", sMeta: "Awareness & Planning"
+          sTitle: "Safe Path", sDesc: "Remember hidden hazards and trace a safe step-by-step path!", sMeta: "Awareness & Planning",
+          brTitle: "Ball Scramble", brDesc: "Track the golden spheres as all balls bounce around, then tap them!", brMeta: "Multi-Object Tracking",
+          ttTitle: "Train Switch", ttDesc: "Toggle track switches to route each colored train to its matching station!", ttMeta: "Divided Attention"
         }
       };
       let lang = localStorage.getItem(LANG_KEY) === "en" ? "en" : "ar";

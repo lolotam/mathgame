@@ -59,7 +59,7 @@
       </div>
 
       <div class="tests-grid">
-        <a href="speedmatch.html" class="test-card game-card-3d available">
+        <a href="speedmatch.html" class="test-card game-card-3d available" data-card-anim="speed">
           <div class="game-card-art">
             <img src="icons/games/speedmatch.jpg" alt="Speed Match" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -74,7 +74,7 @@
           </div>
         </a>
 
-        <a href="lowpop.html" class="test-card game-card-3d available">
+        <a href="lowpop.html" class="test-card game-card-3d available" data-card-anim="bubbles">
           <div class="game-card-art">
             <img src="icons/games/lowpop.jpg" alt="Low Pop" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -89,7 +89,7 @@
           </div>
         </a>
 
-        <a href="crazyfeet.html" class="test-card game-card-3d available">
+        <a href="crazyfeet.html" class="test-card game-card-3d available" data-card-anim="wave">
           <div class="game-card-art">
             <img src="icons/games/crazyfeet.jpg" alt="Crazy Feet" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -104,7 +104,7 @@
           </div>
         </a>
 
-        <a href="mustsort.html" class="test-card game-card-3d available">
+        <a href="mustsort.html" class="test-card game-card-3d available" data-card-anim="prism">
           <div class="game-card-art">
             <img src="icons/games/mustsort.jpg" alt="Must Sort" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -119,7 +119,7 @@
           </div>
         </a>
 
-        <a href="speedpack.html" class="test-card game-card-3d available">
+        <a href="speedpack.html" class="test-card game-card-3d available" data-card-anim="treasure">
           <div class="game-card-art">
             <img src="icons/games/speedpack.jpg" alt="Speed Pack" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -129,6 +129,21 @@
             <p data-i18n="spDesc">ضع الهاتف في المكان الصحيح قبل إغلاق الحقيبة بحيث لا يلامس الأغراض المقابلة!</p>
             <div class="test-card-footer">
               <span class="test-meta" data-i18n="spMeta">تناظر مكاني وسرعة قرار</span>
+              <span class="test-go" data-i18n="goArrow">العب ←</span>
+            </div>
+          </div>
+        </a>
+
+        <a href="express.html" class="test-card game-card-3d available" data-card-anim="radar">
+          <div class="game-card-art">
+            <img src="icons/games/express.jpg" alt="Reflex Signal" loading="lazy" />
+            <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
+          </div>
+          <div class="game-card-content">
+            <h3 data-i18n="exTitle">الإشارة السريعة (Reflex Signal)</h3>
+            <p data-i18n="exDesc">اضغط فوراً عند الإشارة الخضراء وتوقف تماماً أمام الإشارات الحمراء الخادعة!</p>
+            <div class="test-card-footer">
+              <span class="test-meta" data-i18n="exMeta">سرعة استجابة + تحكم نبضي</span>
               <span class="test-go" data-i18n="goArrow">العب ←</span>
             </div>
           </div>
@@ -148,7 +163,7 @@
         ar: {
           pageTitle: "Mathgame — ألعاب السرعة (Speed)",
           speedHubTitle: "Mathgame — ألعاب السرعة",
-          speedHubSub: "٥ ألعاب لتسريع المعالجة البصرية وردة الفعل بمستويات متدرجة",
+          speedHubSub: "٦ ألعاب لتسريع المعالجة البصرية وردة الفعل بمستويات متدرجة",
           backDash: "→ لوحتي",
           pickSpeedGame: "اختر لعبة السرعة التي تريد التدرب عليها",
           pickSpeedSub: "كل لعبة تضم ٣ مستويات (سهل، متوسط، متقدم) وتحفظ النقاط والجواهر",
@@ -168,12 +183,15 @@
           msMeta: "تصنيف ذهني سريع",
           spTitle: "الحقيبة السريعة (Speed Pack)",
           spDesc: "ضع الهاتف في المكان الصحيح قبل إغلاق الحقيبة بحيث لا يلامس الأغراض المقابلة!",
-          spMeta: "تناظر مكاني وسرعة قرار"
+          spMeta: "تناظر مكاني وسرعة قرار",
+          exTitle: "الإشارة السريعة (Reflex Signal)",
+          exDesc: "اضغط فوراً عند الإشارة الخضراء وتوقف تماماً أمام الإشارات الحمراء الخادعة!",
+          exMeta: "سرعة استجابة + تحكم نبضي"
         },
         en: {
           pageTitle: "Mathgame — Speed Games",
           speedHubTitle: "Mathgame — Speed Training",
-          speedHubSub: "5 fast reaction & visual processing games with graded levels",
+          speedHubSub: "6 fast reaction & visual processing games with graded levels",
           backDash: "← My Dashboard",
           pickSpeedGame: "Pick a Speed game to train",
           pickSpeedSub: "Each game has 3 progressive levels and awards points & gems",
@@ -193,7 +211,10 @@
           msMeta: "Rapid Categorization",
           spTitle: "Speed Pack",
           spDesc: "Place the phone in a safe slot so nothing overlaps when the suitcase folds shut!",
-          spMeta: "Spatial Symmetry Speed"
+          spMeta: "Spatial Symmetry Speed",
+          exTitle: "Reflex Signal",
+          exDesc: "React instantly to Go signals while inhibiting taps on deceptive Stop traps!",
+          exMeta: "Go/No-Go Reflex Speed"
         }
       };
 

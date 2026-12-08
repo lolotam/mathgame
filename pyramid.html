@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mathgame — هرم الأعداد (Number Pyramid)</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" href="/icons/app-icon.png" />
+  <link rel="shortcut icon" href="/icons/favicon.ico" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .pyr-stage { display:flex; flex-direction:column; align-items:center; gap:10px; padding:22px 12px; border-radius:20px; background:var(--surface-stage); border:2px solid var(--border); perspective:900px; margin-bottom:14px; }
+    .pyr-row { display:flex; gap:10px; justify-content:center; transform:rotateX(6deg); }
+    .pyr-brick { width:76px; height:58px; border-radius:14px; border:2px solid var(--border); background:linear-gradient(180deg,var(--surface-2),var(--surface)); font-size:1.45rem; font-weight:900; display:grid; place-items:center; color:var(--text); box-shadow:inset 0 2px 5px rgba(255,255,255,0.22), 0 6px 0 rgba(15,23,42,0.55), 0 12px 20px rgba(0,0,0,0.25); transition:transform 0.14s ease, border-color 0.15s ease; }
+    .pyr-brick.fixed { background:linear-gradient(145deg,rgba(56,189,248,0.2),rgba(37,99,235,0.18)); border-color:rgba(56,189,248,0.5); }
+    .pyr-brick.blank { cursor:pointer; border-color:#f59e0b; background:rgba(245,158,11,0.14); color:#fbbf24; }
+    .pyr-brick.selected { border-color:var(--primary); transform:translateY(-3px) scale(1.04); box-shadow:0 0 0 3px var(--primary-glow), 0 8px 0 rgba(15,23,42,0.55); }
+    .pyr-brick.solved { border-color:var(--good); background:rgba(34,197,94,0.18); color:var(--good); }
+    .pyr-choices { display:grid; grid-template-columns:repeat(3,minmax(72px,96px)); justify-content:center; gap:10px; }
+    .pyr-choice-btn { height:54px; border-radius:14px; border:2px solid var(--primary); background:var(--surface-2); color:var(--text); font-size:1.35rem; font-weight:900; cursor:pointer; box-shadow:inset 0 2px 4px rgba(255,255,255,0.2), 0 5px 0 rgba(15,23,42,0.55); }
+    .pyr-choice-btn:active { transform:translateY(4px); box-shadow:0 1px 0 rgba(15,23,42,0.55); }
+    @media (max-width:480px){ .pyr-brick { width:62px; height:50px; font-size:1.2rem; } }
+  </style>
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true"><span class="orb orb-1"></span><span class="orb orb-2"></span></div>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand"><span class="brand-icon">🔺</span><div><h1 data-i18n="gameTitle">هرم الأعداد</h1><p class="subtitle" data-i18n="gameSub">كل حجر يساوي مجموع الحجرين أسفله مباشرة — أكمل الهرم!</p></div></div>
+        <div class="header-actions-row">
+          <a href="math.html" class="back-home-link" data-i18n="backHub">→ ألعاب الحساب</a>
+          <button type="button" id="help-tut-btn" class="chip-btn">❓</button>
+          <button type="button" id="sound-toggle-btn" class="chip-btn">🔊</button>
+          <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn">⛶</button>
+          <div class="lang-switcher" id="lang-switcher"><button type="button" class="lang-btn active" data-lang="ar">عربي</button><button type="button" class="lang-btn" data-lang="en">English</button></div>
+        </div>
+      </div>
+    </header>
+    <main id="setup-view" class="card">
+      <div class="control-block">
+        <span class="control-label" data-i18n="diffLabel">المستوى</span>
+        <div class="seg-group" id="diff-group">
+          <button type="button" class="seg-btn active" data-diff="easy" data-i18n="diffEasy">سهل (هرم ٣ طوابق)</button>
+          <button type="button" class="seg-btn" data-diff="medium" data-i18n="diffMed">متوسط (هرم ٤ طوابق)</button>
+          <button type="button" class="seg-btn" data-diff="hard" data-i18n="diffHard">متقدم (أرقام أكبر و٤ طوابق)</button>
+        </div>
+      </div>
+      <div style="margin-top:16px"><button type="button" id="start-btn" class="primary-btn" data-i18n="startBtn">ابدأ بناء الهرم 🔺</button></div>
+    </main>
+    <main id="play-view" class="card hidden">
+      <div class="quiz-topbar">
+        <div class="hud-stats">
+          <span class="stat-pill"><span data-i18n="roundLabel">هرم:</span> <strong id="hud-round">1 / 6</strong></span>
+          <span class="stat-pill"><span data-i18n="okLabel">صحيح:</span> <strong id="hud-ok">0</strong></span>
+          <span class="combo-pill" id="hud-combo">🔥 ×0</span>
+        </div>
+        <button type="button" id="quit-btn" class="ghost-btn compact-btn" data-i18n="quitBtn">إنهاء</button>
+      </div>
+      <div id="pyr-stage" class="pyr-stage" dir="ltr"></div>
+      <div id="pyr-choices" class="pyr-choices" dir="ltr"></div>
+    </main>
+  </div>
+  <div id="countdown-overlay" class="countdown-overlay hidden"><div class="countdown-card"><div class="countdown-label" data-i18n="readyMsg">استعد...</div><div class="countdown-number" id="countdown-num">1</div></div></div>
+  <div id="result-dialog-overlay" class="dialog-overlay hidden"><div class="dialog-card"><h2 style="text-align:center" data-i18n="doneTitle">نتيجة هرم الأعداد</h2><div id="res-stars"></div><div class="results-summary-grid" id="res-summary" style="margin-bottom:14px"></div><div id="res-reward" class="reward-banner hidden"></div><div class="result-actions" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button type="button" id="retry-btn" class="primary-btn compact-btn" data-i18n="retryBtn">العب مجدداً</button><a href="math.html" class="ghost-btn compact-btn" data-i18n="backHub">→ ألعاب الحساب</a></div></div></div>
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { sound, formatDigits, api, getAuthToken, registerPWA, bindFullscreenButton, getStarCount, renderStarsHtml, launchConfetti, showTutorial } = window.QuizPlatform;
+      const TOTAL = 6;
+      const I18N = {
+        ar: { pageTitle:"Mathgame — هرم الأعداد", gameTitle:"هرم الأعداد", gameSub:"كل حجر يساوي مجموع الحجرين أسفله مباشرة — أكمل الهرم!", backHub:"→ ألعاب الحساب", diffLabel:"المستوى", diffEasy:"سهل (هرم ٣ طوابق)", diffMed:"متوسط (هرم ٤ طوابق)", diffHard:"متقدم (أرقام أكبر و٤ طوابق)", startBtn:"ابدأ بناء الهرم 🔺", roundLabel:"هرم:", okLabel:"صحيح:", quitBtn:"إنهاء", readyMsg:"استعد...", doneTitle:"نتيجة هرم الأعداد", retryBtn:"العب مجدداً", statOk:"أحجار صحيحة", statWrong:"أخطاء", statCombo:"أعلى كومبو", statAcc:"الدقة", rewardFmt:"+{pts} نقطة • +{gems} 💎" },
+        en: { pageTitle:"Mathgame — Number Pyramid", gameTitle:"Number Pyramid", gameSub:"Each brick equals the sum of the two bricks directly below it!", backHub:"← Math Games", diffLabel:"Level", diffEasy:"Easy (3 Tiers)", diffMed:"Medium (4 Tiers)", diffHard:"Pro (Larger 4 Tiers)", startBtn:"Start Pyramid 🔺", roundLabel:"Pyramid:", okLabel:"Correct:", quitBtn:"Finish", readyMsg:"Get Ready...", doneTitle:"Number Pyramid Results", retryBtn:"Play Again", statOk:"Bricks Solved", statWrong:"Mistakes", statCombo:"Max Combo", statAcc:"Accuracy", rewardFmt:"+{pts} pts • +{gems} 💎" }
+      };
+      const TUT = [
+        { icon:"🔺", titleAr:"قاعدة الهرم", titleEn:"Pyramid Sum Rule", descAr:"كل حجر علوي يساوي مجموع الحجرين الملامسين له بالأسفل.", descEn:"Every upper brick equals the sum of the two bricks underneath it." },
+        { icon:"👆", titleAr:"اختر الخانة الفارغة", titleEn:"Select Missing Brick", descAr:"اضغط على الحجر الذهبي بعلامة ؟ ثم اختر الرقم الصحيح.", descEn:"Tap a golden ? brick, then pick its matching value below." },
+        { icon:"🔥", titleAr:"٦ أهرامات متتالية", titleEn:"Complete 6 Pyramids", descAr:"حل بدون أخطاء لرفع الكومبو وكسب ٣ نجوم!", descEn:"Keep your combo alive across 6 pyramids for 3 stars!" }
+      ];
+      let lang=localStorage.getItem("mul_quiz_lang_v1")==="en"?"en":"ar";
+      let diff="easy", running=false, roundIdx=0, ok=0, wrong=0, combo=0, maxCombo=0, rows=[], mask=[], selKey="", startTs=0;
+      const t=(k)=>I18N[lang][k]||k;
+      function applyLang(nl){lang=nl==="en"?"en":"ar";localStorage.setItem("mul_quiz_lang_v1",lang);document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";document.title=t("pageTitle");document.querySelectorAll("[data-i18n]").forEach((e)=>e.textContent=t(e.dataset.i18n));document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.classList.toggle("active",b.dataset.lang===lang));if(running)render();updateHud();}
+      function updateHud(){document.getElementById("hud-round").textContent=formatDigits(`${Math.min(roundIdx+1,TOTAL)} / ${TOTAL}`,lang);document.getElementById("hud-ok").textContent=formatDigits(ok,lang);document.getElementById("hud-combo").textContent=`🔥 ×${formatDigits(combo,lang)}`;}
+
+      function buildPyramid(){
+        if(roundIdx>=TOTAL){endGame();return;}
+        const tiers = diff==="easy"?3:4;
+        const maxBase = diff==="easy"?9:diff==="medium"?11:18;
+        const base = Array.from({length:tiers},()=>2+Math.floor(Math.random()*maxBase));
+        const built = [base];
+        while(built[built.length-1].length > 1){
+          const prev = built[built.length-1];
+          const nxt = [];
+          for(let i=0;i<prev.length-1;i++) nxt.push(prev[i]+prev[i+1]);
+          built.push(nxt);
+        }
+        rows = built.reverse(); // top (1) -> bottom (tiers)
+        const coords = [];
+        rows.forEach((r,ri)=>r.forEach((_,ci)=>coords.push(`${ri}:${ci}`)));
+        const blanksCount = diff==="easy"?2:diff==="medium"?4:5;
+        const hidden = new Set(coords.sort(()=>Math.random()-0.5).slice(0,blanksCount));
+        mask = rows.map((r,ri)=>r.map((_,ci)=>hidden.has(`${ri}:${ci}`)?0:1));
+        findNextBlank();
+        render(); updateHud();
+      }
+
+      function findNextBlank(){
+        selKey="";
+        for(let r=rows.length-1;r>=0;r--){
+          for(let c=0;c<rows[r].length;c++){
+            if(mask[r][c]===0){ selKey=`${r}:${c}`; return; }
+          }
+        }
+      }
+
+      function render(){
+        const stage=document.getElementById("pyr-stage");
+        stage.innerHTML = rows.map((r,ri)=>`<div class="pyr-row">${r.map((val,ci)=>{
+          const k=`${ri}:${ci}`;
+          const st=mask[ri][ci];
+          const cls = st===1?"fixed":st===2?"solved":("blank"+(k===selKey?" selected":""));
+          const txt = st===0 ? (lang==="ar"?"؟":"?") : formatDigits(val,lang);
+          return `<button type="button" class="pyr-brick num-font ${cls}" data-k="${k}">${txt}</button>`;
+        }).join("")}</div>`).join("");
+        stage.querySelectorAll(".pyr-brick.blank").forEach((b)=>b.addEventListener("click",()=>{selKey=b.dataset.k;render();}));
+
+        const chEl=document.getElementById("pyr-choices");
+        if(!selKey){ chEl.innerHTML=""; return; }
+        const [sr,sc]=selKey.split(":").map(Number);
+        const ans=rows[sr][sc];
+        const opts=new Set([ans]);
+        const deltas=[-4,-3,-2,-1,1,2,3,4,5,-5,6];
+        while(opts.size<6){
+          const cand=Math.max(1, ans + deltas[Math.floor(Math.random()*deltas.length)]);
+          opts.add(cand);
+        }
+        chEl.innerHTML=Array.from(opts).sort((a,b)=>a-b).map((v)=>`<button type="button" class="pyr-choice-btn num-font" data-v="${v}">${formatDigits(v,lang)}</button>`).join("");
+        chEl.querySelectorAll(".pyr-choice-btn").forEach((b)=>b.addEventListener("click",()=>pickVal(Number(b.dataset.v))));
+      }
+
+      function pickVal(v){
+        if(!running || !selKey) return;
+        const [sr,sc]=selKey.split(":").map(Number);
+        if(v===rows[sr][sc]){
+          mask[sr][sc]=2; ok++; combo++; if(combo>maxCombo)maxCombo=combo;
+          sound.playCombo(combo);
+          findNextBlank(); render(); updateHud();
+          if(!selKey){
+            roundIdx++; updateHud();
+            setTimeout(()=>{ if(running) buildPyramid(); }, 420);
+          }
+        } else {
+          wrong++; combo=0; sound.playWrong(); updateHud();
+        }
+      }
+
+      async function endGame(){
+        running=false;
+        const total=Math.max(1,ok+wrong), percent=Math.round((ok/total)*100), stars=getStarCount(percent);
+        const avgSec=((Date.now()-startTs)/1000/total).toFixed(1);
+        document.getElementById("play-view").classList.add("hidden");
+        document.getElementById("res-stars").innerHTML=renderStarsHtml(stars);
+        document.getElementById("res-summary").innerHTML=`<div class="stat-box"><span class="stat-label">${t("statOk")}</span><strong class="stat-value">${formatDigits(ok,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statWrong")}</span><strong class="stat-value">${formatDigits(wrong,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statCombo")}</span><strong class="stat-value">🔥 ${formatDigits(maxCombo,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statAcc")}</span><strong class="stat-value">${formatDigits(percent,lang)}%</strong></div>`;
+        document.getElementById("result-dialog-overlay").classList.remove("hidden");
+        sound.playStars(stars); if(percent>=80||stars===3) launchConfetti();
+        if(getAuthToken()&&ok>0){
+          try{
+            const r=await api("/api/attempts",{method:"POST",body:JSON.stringify({quizType:"pyramid",modeLabel:diff,total,correct:ok,wrong,timeout:0,percent,avgSec,pointsEarned:ok*3+maxCombo,gemsEarned:Math.max(1,Math.floor(ok/4)+(stars===3?2:0)),details:[]})});
+            const rw=document.getElementById("res-reward"); rw.textContent=formatDigits(t("rewardFmt").replace("{pts}",r.pointsEarned).replace("{gems}",r.gemsEarned),lang); rw.classList.remove("hidden");
+          }catch{}
+        }
+      }
+      function startNow(){document.getElementById("setup-view").classList.add("hidden");document.getElementById("result-dialog-overlay").classList.add("hidden");document.getElementById("play-view").classList.remove("hidden");roundIdx=0;ok=0;wrong=0;combo=0;maxCombo=0;startTs=Date.now();running=true;buildPyramid();}
+      function runCD(){const o=document.getElementById("countdown-overlay"),n=document.getElementById("countdown-num");o.classList.remove("hidden");let s=1;const f=()=>{n.textContent=formatDigits(s,lang);n.classList.remove("pop");void n.offsetWidth;n.classList.add("pop");sound.playCountdownStep(4-s);if(s>=3)setTimeout(()=>{o.classList.add("hidden");startNow();},650);else{s++;setTimeout(f,750);}};f();}
+      document.querySelectorAll("#diff-group .seg-btn").forEach((b)=>b.addEventListener("click",()=>{diff=b.dataset.diff;document.querySelectorAll("#diff-group .seg-btn").forEach((x)=>x.classList.toggle("active",x===b));}));
+      document.getElementById("start-btn").addEventListener("click",()=>showTutorial("pyramid",TUT,lang,runCD,false));
+      document.getElementById("help-tut-btn").addEventListener("click",()=>showTutorial("pyramid",TUT,lang,()=>{},true));
+      document.getElementById("quit-btn").addEventListener("click",endGame);
+      document.getElementById("retry-btn").addEventListener("click",()=>{document.getElementById("result-dialog-overlay").classList.add("hidden");runCD();});
+      document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.addEventListener("click",()=>applyLang(b.dataset.lang)));
+      const sb=document.getElementById("sound-toggle-btn"); sb.textContent=sound.isMuted()?"🔇":"🔊"; sb.addEventListener("click",()=>{sb.textContent=sound.toggleMute()?"🔇":"🔊";});
+      document.documentElement.setAttribute("data-theme", localStorage.getItem("mul_quiz_theme_v1") || "midnight");
+      applyLang(lang); bindFullscreenButton("fullscreen-toggle-btn"); registerPWA();
+    })();
+  </script>
+</body>
+</html>

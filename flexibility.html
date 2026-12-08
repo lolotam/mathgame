@@ -28,7 +28,7 @@
     <main class="card home-main">
       <div class="home-intro"><h2 data-i18n="pickGame">اختر لعبة المرونة</h2><p class="subtitle" data-i18n="pickSub">كل لعبة تضم ٣ مستويات متدرجة وتحفظ النقاط والجواهر</p></div>
       <div class="tests-grid">
-        <a href="colormatch.html" class="test-card game-card-3d available">
+        <a href="colormatch.html" class="test-card game-card-3d available" data-card-anim="prism">
           <div class="game-card-art">
             <img src="icons/games/colormatch.jpg" alt="Color Match" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -39,7 +39,7 @@
             <div class="test-card-footer"><span class="test-meta" data-i18n="cMeta">اختبار ستروب للمرونة</span><span class="test-go" data-i18n="goArrow">العب ←</span></div>
           </div>
         </a>
-        <a href="brainshift.html" class="test-card game-card-3d available">
+        <a href="brainshift.html" class="test-card game-card-3d available" data-card-anim="spin">
           <div class="game-card-art">
             <img src="icons/games/brainshift.jpg" alt="Brain Shift" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -50,7 +50,7 @@
             <div class="test-card-footer"><span class="test-meta" data-i18n="bMeta">تبديل المهام السريع</span><span class="test-go" data-i18n="goArrow">العب ←</span></div>
           </div>
         </a>
-        <a href="ruletiles.html" class="test-card game-card-3d available">
+        <a href="ruletiles.html" class="test-card game-card-3d available" data-card-anim="prism">
           <div class="game-card-art">
             <img src="icons/games/ruletiles.jpg" alt="Rule Tiles" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -61,6 +61,39 @@
             <div class="test-card-footer"><span class="test-meta" data-i18n="rMeta">ضبط الاستجابة والمرونة</span><span class="test-go" data-i18n="goArrow">العب ←</span></div>
           </div>
         </a>
+        <a href="disillusion.html" class="test-card game-card-3d available" data-card-anim="prism">
+          <div class="game-card-art">
+            <img src="icons/games/disillusion.jpg" alt="Illusion Tiles" loading="lazy" />
+            <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
+          </div>
+          <div class="game-card-content">
+            <h3 data-i18n="dTitle">فخ التطابق (Illusion Tiles)</h3>
+            <p data-i18n="dDesc">عمودي = طابق اللون فقط • أفقي = طابق الشكل فقط دون الوقوع في الفخ!</p>
+            <div class="test-card-footer"><span class="test-meta" data-i18n="dMeta">مرونة بصرية مزدوجة</span><span class="test-go" data-i18n="goArrow">العب ←</span></div>
+          </div>
+        </a>
+        <a href="wordflip.html" class="test-card game-card-3d available" data-card-anim="spin">
+          <div class="game-card-art">
+            <img src="icons/games/wordflip.jpg" alt="Reverse Command" loading="lazy" />
+            <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
+          </div>
+          <div class="game-card-content">
+            <h3 data-i18n="wTitle">عكس الاتجاه (Reverse Command)</h3>
+            <p data-i18n="wDesc">الأخضر = مع السهم • البنفسجي = عكس السهم • الذهبي = دوّر ٩٠° بسرعة!</p>
+            <div class="test-card-footer"><span class="test-meta" data-i18n="wMeta">رشاقة ذهنية وكبح تلقائي</span><span class="test-go" data-i18n="goArrow">العب ←</span></div>
+          </div>
+        </a>
+        <a href="shapesort.html" class="test-card game-card-3d available" data-card-anim="prism">
+          <div class="game-card-art">
+            <img src="icons/games/shapesort.jpg" alt="Dimension Shift" loading="lazy" />
+            <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
+          </div>
+          <div class="game-card-content">
+            <h3 data-i18n="shTitle">تبديل الأبعاد (Dimension Shift)</h3>
+            <p data-i18n="shDesc">صنّف البطاقات حسب اللون أو الشكل أو العدد وتكيّف فور تحوّل القاعدة!</p>
+            <div class="test-card-footer"><span class="test-meta" data-i18n="shMeta">اختبار ويسكونسن للمرونة</span><span class="test-go" data-i18n="goArrow">العب ←</span></div>
+          </div>
+        </a>
       </div>
     </main>
   </div>
@@ -69,8 +102,8 @@
     (() => {
       const { sound, getAuthToken, registerPWA, bindFullscreenButton } = window.QuizPlatform;
       const I18N = {
-        ar: { pageTitle:"Mathgame — ألعاب المرونة", flexHubTitle:"Mathgame — ألعاب المرونة", flexHubSub:"٣ ألعاب لتبديل المهام الذهنية وتطوير المرونة الإدراكية", backDash:"→ لوحتي", pickGame:"اختر لعبة المرونة", pickSub:"كل لعبة تضم ٣ مستويات متدرجة وتحفظ النقاط والجواهر", badgeNew:"جديد ✨", goArrow:"العب ←", cTitle:"تطابق اللون والمعنى (Color Match)", cDesc:"حدد هل معنى الكلمة بالأعلى يطابق لون الخط بالأسفل!", cMeta:"اختبار ستروب للمرونة", bTitle:"تحول القواعد (Brain Shift)", bDesc:"بدّل تركيزك بين الرقم الزوجي والوجه المبتسم وفق القاعدة النشطة!", bMeta:"تبديل المهام السريع", rTitle:"القاعدة الذكية (Action Rules)", rDesc:"نفّذ التعليمة أو توقف تماماً عند ظهور إشارة التجميد \"لا شيء\"!", rMeta:"ضبط الاستجابة والمرونة" },
-        en: { pageTitle:"Mathgame — Flexibility", flexHubTitle:"Mathgame — Flexibility", flexHubSub:"3 task-switching & cognitive agility games", backDash:"← My Dashboard", pickGame:"Pick a Flexibility game", pickSub:"3 graded levels awarding points & gems", badgeNew:"New ✨", goArrow:"Play →", cTitle:"Color Match (Stroop)", cDesc:"Does the TOP word meaning match the BOTTOM ink color?", cMeta:"Stroop Flexibility", bTitle:"Brain Shift", bDesc:"Switch instantly between Even-number and Happy-face rules!", bMeta:"Task Switching", rTitle:"Action Rules", rDesc:"Follow directional commands or freeze when HOLD appears!", rMeta:"Impulse Control" }
+        ar: { pageTitle:"Mathgame — ألعاب المرونة", flexHubTitle:"Mathgame — ألعاب المرونة", flexHubSub:"٦ ألعاب لتبديل المهام الذهنية وتطوير المرونة الإدراكية", backDash:"→ لوحتي", pickGame:"اختر لعبة المرونة", pickSub:"كل لعبة تضم ٣ مستويات متدرجة وتحفظ النقاط والجواهر", badgeNew:"جديد ✨", goArrow:"العب ←", cTitle:"تطابق اللون والمعنى (Color Match)", cDesc:"حدد هل معنى الكلمة بالأعلى يطابق لون الخط بالأسفل!", cMeta:"اختبار ستروب للمرونة", bTitle:"تحول القواعد (Brain Shift)", bDesc:"بدّل تركيزك بين الرقم الزوجي والوجه المبتسم وفق القاعدة النشطة!", bMeta:"تبديل المهام السريع", rTitle:"القاعدة الذكية (Action Rules)", rDesc:"نفّذ التعليمة أو توقف تماماً عند ظهور إشارة التجميد \"لا شيء\"!", rMeta:"ضبط الاستجابة والمرونة", dTitle:"فخ التطابق (Illusion Tiles)", dDesc:"عمودي = طابق اللون فقط • أفقي = طابق الشكل فقط دون الوقوع في الفخ!", dMeta:"مرونة بصرية مزدوجة", wTitle:"عكس الاتجاه (Reverse Command)", wDesc:"الأخضر = مع السهم • البنفسجي = عكس السهم • الذهبي = دوّر ٩٠° بسرعة!", wMeta:"رشاقة ذهنية وكبح تلقائي", shTitle:"تبديل الأبعاد (Dimension Shift)", shDesc:"صنّف البطاقات حسب اللون أو الشكل أو العدد وتكيّف فور تحوّل القاعدة!", shMeta:"اختبار ويسكونسن للمرونة" },
+        en: { pageTitle:"Mathgame — Flexibility", flexHubTitle:"Mathgame — Flexibility", flexHubSub:"6 task-switching & cognitive agility games", backDash:"← My Dashboard", pickGame:"Pick a Flexibility game", pickSub:"3 graded levels awarding points & gems", badgeNew:"New ✨", goArrow:"Play →", cTitle:"Color Match (Stroop)", cDesc:"Does the TOP word meaning match the BOTTOM ink color?", cMeta:"Stroop Flexibility", bTitle:"Brain Shift", bDesc:"Switch instantly between Even-number and Happy-face rules!", bMeta:"Task Switching", rTitle:"Action Rules", rDesc:"Follow directional commands or freeze when HOLD appears!", rMeta:"Impulse Control", dTitle:"Illusion Tiles", dDesc:"Vertical = Match COLOR only • Horizontal = Match SHAPE only!", dMeta:"Dual-Rule Switching", wTitle:"Reverse Command", wDesc:"Green = Same • Purple = Opposite • Gold = Rotate 90° Clockwise!", wMeta:"Cognitive Agility", shTitle:"Dimension Shift", shDesc:"Sort cards by Color, Shape, or Count and adapt when rules shift!", shMeta:"Wisconsin Card Sort" }
       };
       let lang = localStorage.getItem("mul_quiz_lang_v1") === "en" ? "en" : "ar";
       function applyLang(nl){lang=nl==="en"?"en":"ar";localStorage.setItem("mul_quiz_lang_v1",lang);document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";document.title=I18N[lang].pageTitle;document.querySelectorAll("[data-i18n]").forEach((e)=>{if(I18N[lang][e.dataset.i18n])e.textContent=I18N[lang][e.dataset.i18n];});document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.classList.toggle("active",b.dataset.lang===lang));if(!getAuthToken()){const bk=document.getElementById("back-dash-link");bk.href="index.html";bk.textContent=lang==="ar"?"→ الرئيسية":"← Home";}}

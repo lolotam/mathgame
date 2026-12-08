@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mathgame — تبديل الأبعاد (Dimension Shift)</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" href="/icons/app-icon.png" />
+  <link rel="shortcut icon" href="/icons/favicon.ico" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .wc-stage { display:flex; flex-direction:column; align-items:center; gap:14px; padding:22px 14px; border-radius:22px; background:var(--surface-stage); border:2px solid var(--border); margin-bottom:14px; }
+    .wc-card { min-width:150px; height:112px; padding:12px 18px; border-radius:20px; background:linear-gradient(180deg,var(--surface-2),var(--surface)); border:3px solid var(--primary); display:flex; align-items:center; justify-content:center; gap:8px; font-size:2.3rem; box-shadow:inset 0 3px 8px rgba(255,255,255,0.28),0 9px 0 rgba(15,23,42,0.55); }
+    .wc-bins { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; max-width:440px; margin:0 auto; }
+    .wc-bin { height:92px; border-radius:18px; border:2.5px solid var(--border); background:var(--surface-2); display:flex; align-items:center; justify-content:center; gap:5px; font-size:1.75rem; cursor:pointer; box-shadow:inset 0 2px 5px rgba(255,255,255,0.2),0 6px 0 rgba(15,23,42,0.55); }
+    .wc-bin:active { transform:translateY(4px); }
+  </style>
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true"><span class="orb orb-1"></span><span class="orb orb-2"></span></div>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand"><span class="brand-icon">🃏</span><div><h1 data-i18n="gameTitle">تبديل الأبعاد</h1><p class="subtitle" data-i18n="gameSub">صنّف البطاقة حسب القاعدة النشطة (اللون أو الشكل أو العدد) وتكيّف فور تغيّرها!</p></div></div>
+        <div class="header-actions-row">
+          <a href="flexibility.html" class="back-home-link" data-i18n="backHub">→ ألعاب المرونة</a>
+          <button type="button" id="help-tut-btn" class="chip-btn">❓</button>
+          <button type="button" id="sound-toggle-btn" class="chip-btn">🔊</button>
+          <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn">⛶</button>
+          <div class="lang-switcher" id="lang-switcher"><button type="button" class="lang-btn active" data-lang="ar">عربي</button><button type="button" class="lang-btn" data-lang="en">English</button></div>
+        </div>
+      </div>
+    </header>
+    <main id="setup-view" class="card">
+      <div class="control-block">
+        <span class="control-label" data-i18n="diffLabel">نظام القواعد</span>
+        <div class="seg-group" id="diff-group">
+          <button type="button" class="seg-btn active" data-diff="easy" data-i18n="diffEasy">سهل (تبديل بطيء مع إعلان)</button>
+          <button type="button" class="seg-btn" data-diff="medium" data-i18n="diffMed">متوسط (تبديل سريع كل ٣ بطاقات)</button>
+          <button type="button" class="seg-btn" data-diff="hard" data-i18n="diffHard">متقدم (اكتشف القاعدة المخفية!)</button>
+        </div>
+      </div>
+      <div style="margin-top:16px"><button type="button" id="start-btn" class="primary-btn" data-i18n="startBtn">ابدأ تصنيف الأبعاد 🃏</button></div>
+    </main>
+    <main id="play-view" class="card hidden">
+      <div class="quiz-topbar">
+        <div class="hud-stats">
+          <span class="stat-pill">⏱️ <strong id="hud-time">45</strong></span>
+          <span class="stat-pill"><span data-i18n="okLabel">صحيح:</span> <strong id="hud-ok">0</strong></span>
+          <span class="combo-pill" id="hud-combo">🔥 ×0</span>
+        </div>
+        <button type="button" id="quit-btn" class="ghost-btn compact-btn" data-i18n="quitBtn">إنهاء</button>
+      </div>
+      <div class="wc-stage">
+        <span id="wc-rule" class="rank-pill" style="font-weight:900;font-size:1rem;"></span>
+        <div id="wc-card" class="wc-card"></div>
+      </div>
+      <div id="wc-bins" class="wc-bins" dir="ltr"></div>
+    </main>
+  </div>
+  <div id="countdown-overlay" class="countdown-overlay hidden"><div class="countdown-card"><div class="countdown-label" data-i18n="readyMsg">استعد...</div><div class="countdown-number" id="countdown-num">1</div></div></div>
+  <div id="result-dialog-overlay" class="dialog-overlay hidden"><div class="dialog-card"><h2 style="text-align:center" data-i18n="doneTitle">نتيجة تبديل الأبعاد</h2><div id="res-stars"></div><div class="results-summary-grid" id="res-summary" style="margin-bottom:14px"></div><div id="res-reward" class="reward-banner hidden"></div><div class="result-actions" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button type="button" id="retry-btn" class="primary-btn compact-btn" data-i18n="retryBtn">العب مجدداً</button><a href="flexibility.html" class="ghost-btn compact-btn" data-i18n="backHub">→ ألعاب المرونة</a></div></div></div>
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { sound, formatDigits, api, getAuthToken, registerPWA, bindFullscreenButton, getStarCount, renderStarsHtml, launchConfetti, showTutorial } = window.QuizPlatform;
+      // 3 canonical bins: [1 Red ★], [2 Green ●], [3 Cyan ▲]
+      const BINS = [
+        { color:"#ef4444", shape:"★", count:1 },
+        { color:"#22c55e", shape:"●", count:2 },
+        { color:"#38bdf8", shape:"▲", count:3 }
+      ];
+      const RULES = ["color","shape","count"];
+      const I18N = {
+        ar: { pageTitle:"Mathgame — تبديل الأبعاد", gameTitle:"تبديل الأبعاد", gameSub:"صنّف البطاقة حسب القاعدة النشطة (اللون أو الشكل أو العدد) وتكيّف فور تغيّرها!", backHub:"→ ألعاب المرونة", diffLabel:"نظام القواعد", diffEasy:"سهل (تبديل بطيء مع إعلان)", diffMed:"متوسط (تبديل سريع كل ٣ بطاقات)", diffHard:"متقدم (اكتشف القاعدة المخفية!)", startBtn:"ابدأ تصنيف الأبعاد 🃏", okLabel:"صحيح:", quitBtn:"إنهاء", readyMsg:"استعد...", doneTitle:"نتيجة تبديل الأبعاد", retryBtn:"العب مجدداً", r_color:"🎨 القاعدة: طابق اللون", r_shape:"💠 القاعدة: طابق الشكل", r_count:"🔢 القاعدة: طابق العدد", r_hidden:"🕵️ قاعدة مخفية — استنتجها من التجربة!", statOk:"تصنيف صحيح", statWrong:"أخطاء", statCombo:"أعلى كومبو", statAcc:"الدقة", rewardFmt:"+{pts} نقطة • +{gems} 💎" },
+        en: { pageTitle:"Mathgame — Dimension Shift", gameTitle:"Dimension Shift", gameSub:"Sort the card by COLOR, SHAPE, or COUNT and adapt when the rule shifts!", backHub:"← Flexibility", diffLabel:"Rule Mode", diffEasy:"Easy (Announced Shifts)", diffMed:"Medium (Shift Every 3 Cards)", diffHard:"Pro (Discover Hidden Rule!)", startBtn:"Start Sorting 🃏", okLabel:"Correct:", quitBtn:"Finish", readyMsg:"Get Ready...", doneTitle:"Dimension Shift Results", retryBtn:"Play Again", r_color:"🎨 Rule: Match COLOR", r_shape:"💠 Rule: Match SHAPE", r_count:"🔢 Rule: Match COUNT", r_hidden:"🕵️ Hidden Rule — Deduce by feedback!", statOk:"Sorted", statWrong:"Mistakes", statCombo:"Max Combo", statAcc:"Accuracy", rewardFmt:"+{pts} pts • +{gems} 💎" }
+      };
+      const TUT = [
+        { icon:"🎨", titleAr:"٣ أبعاد للتصنيف", titleEn:"3 Dimensions", descAr:"كل بطاقة لها لون وشكل وعدد (١ أو ٢ أو ٣).", descEn:"Every card has a Color, a Shape, and a Count (1, 2, or 3)." },
+        { icon:"🔄", titleAr:"انتبه لتغيّر القاعدة", titleEn:"Adapt to Rule Shifts", descAr:"تتغير القاعدة فجأة بين اللون والشكل والعدد!", descEn:"The sorting rule shifts dynamically between Color, Shape, and Count!" },
+        { icon:"🕵️", titleAr:"طور ويسكونسن المتقدم", titleEn:"Pro Hidden Rule", descAr:"في المستوى المتقدم استنتج القاعدة الجديدة بذكائك.", descEn:"In Pro mode, deduce the active rule just like Wisconsin Card Sort!" }
+      ];
+      let lang=localStorage.getItem("mul_quiz_lang_v1")==="en"?"en":"ar";
+      let diff="easy", running=false, timeLeft=45, ok=0, wrong=0, combo=0, maxCombo=0, rule="color", streakInRule=0, card=null, timer=null;
+      const t=(k)=>I18N[lang][k]||k;
+      function applyLang(nl){lang=nl==="en"?"en":"ar";localStorage.setItem("mul_quiz_lang_v1",lang);document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";document.title=t("pageTitle");document.querySelectorAll("[data-i18n]").forEach((e)=>e.textContent=t(e.dataset.i18n));document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.classList.toggle("active",b.dataset.lang===lang));if(running)renderUI();updateHud();}
+      function updateHud(){document.getElementById("hud-time").textContent=formatDigits(timeLeft,lang);document.getElementById("hud-ok").textContent=formatDigits(ok,lang);document.getElementById("hud-combo").textContent=`🔥 ×${formatDigits(combo,lang)}`;}
+
+      function cardHtml(c){
+        return Array.from({length:c.count},()=>`<span style="color:${c.color}">${c.shape}</span>`).join("");
+      }
+
+      function nextCard(){
+        const shiftTarget = diff==="easy"?5:diff==="medium"?3:5;
+        if(streakInRule>=shiftTarget){
+          const others=RULES.filter((r)=>r!==rule);
+          rule=others[Math.floor(Math.random()*others.length)];
+          streakInRule=0;
+        }
+        // Pick distinct bin indices for color, shape, count so all 3 dimensions point to different bins!
+        const perm=[0,1,2].sort(()=>Math.random()-0.5);
+        card={ color:BINS[perm[0]].color, shape:BINS[perm[1]].shape, count:BINS[perm[2]].count, ans:{ color:perm[0], shape:perm[1], count:perm[2] } };
+        renderUI();
+      }
+
+      function renderUI(){
+        document.getElementById("wc-rule").textContent = diff==="hard" ? t("r_hidden") : t(`r_${rule}`);
+        if(card) document.getElementById("wc-card").innerHTML = cardHtml(card);
+        const binsEl = document.getElementById("wc-bins");
+        binsEl.innerHTML = BINS.map((b,i)=>`<button type="button" class="wc-bin" data-i="${i}">${cardHtml(b)}</button>`).join("");
+        binsEl.querySelectorAll(".wc-bin").forEach((btn)=>btn.addEventListener("click",()=>pickBin(Number(btn.dataset.i))));
+      }
+
+      function pickBin(idx){
+        if(!running || !card) return;
+        if(idx===card.ans[rule]){
+          ok++; combo++; streakInRule++; if(combo>maxCombo)maxCombo=combo; sound.playCombo(combo);
+        } else {
+          wrong++; combo=0; sound.playWrong();
+        }
+        updateHud(); nextCard();
+      }
+
+      async function endGame(){
+        running=false; clearInterval(timer);
+        const total=Math.max(1,ok+wrong), percent=Math.round((ok/total)*100), stars=getStarCount(percent);
+        document.getElementById("play-view").classList.add("hidden");
+        document.getElementById("res-stars").innerHTML=renderStarsHtml(stars);
+        document.getElementById("res-summary").innerHTML=`<div class="stat-box"><span class="stat-label">${t("statOk")}</span><strong class="stat-value">${formatDigits(ok,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statWrong")}</span><strong class="stat-value">${formatDigits(wrong,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statCombo")}</span><strong class="stat-value">🔥 ${formatDigits(maxCombo,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statAcc")}</span><strong class="stat-value">${formatDigits(percent,lang)}%</strong></div>`;
+        document.getElementById("result-dialog-overlay").classList.remove("hidden");
+        sound.playStars(stars); if(percent>=80||stars===3) launchConfetti();
+        if(getAuthToken()&&ok>0){
+          try{
+            const r=await api("/api/attempts",{method:"POST",body:JSON.stringify({quizType:"shapesort",modeLabel:diff,total,correct:ok,wrong,timeout:0,percent,avgSec:(45/total).toFixed(1),pointsEarned:ok*2+maxCombo,gemsEarned:Math.max(1,Math.floor(ok/6)+(stars===3?2:0)),details:[]})});
+            const rw=document.getElementById("res-reward"); rw.textContent=formatDigits(t("rewardFmt").replace("{pts}",r.pointsEarned).replace("{gems}",r.gemsEarned),lang); rw.classList.remove("hidden");
+          }catch{}
+        }
+      }
+      function startNow(){document.getElementById("setup-view").classList.add("hidden");document.getElementById("result-dialog-overlay").classList.add("hidden");document.getElementById("play-view").classList.remove("hidden");timeLeft=45;ok=0;wrong=0;combo=0;maxCombo=0;streakInRule=0;rule=RULES[Math.floor(Math.random()*3)];running=true;updateHud();nextCard();clearInterval(timer);timer=setInterval(()=>{timeLeft--;updateHud();if(timeLeft<=0)endGame();},1000);}
+      function runCD(){const o=document.getElementById("countdown-overlay"),n=document.getElementById("countdown-num");o.classList.remove("hidden");let s=1;const f=()=>{n.textContent=formatDigits(s,lang);n.classList.remove("pop");void n.offsetWidth;n.classList.add("pop");sound.playCountdownStep(4-s);if(s>=3)setTimeout(()=>{o.classList.add("hidden");startNow();},650);else{s++;setTimeout(f,750);}};f();}
+      document.querySelectorAll("#diff-group .seg-btn").forEach((b)=>b.addEventListener("click",()=>{diff=b.dataset.diff;document.querySelectorAll("#diff-group .seg-btn").forEach((x)=>x.classList.toggle("active",x===b));}));
+      document.getElementById("start-btn").addEventListener("click",()=>showTutorial("shapesort",TUT,lang,runCD,false));
+      document.getElementById("help-tut-btn").addEventListener("click",()=>showTutorial("shapesort",TUT,lang,()=>{},true));
+      document.getElementById("quit-btn").addEventListener("click",endGame);
+      document.getElementById("retry-btn").addEventListener("click",()=>{document.getElementById("result-dialog-overlay").classList.add("hidden");runCD();});
+      document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.addEventListener("click",()=>applyLang(b.dataset.lang)));
+      const sb=document.getElementById("sound-toggle-btn"); sb.textContent=sound.isMuted()?"🔇":"🔊"; sb.addEventListener("click",()=>{sb.textContent=sound.toggleMute()?"🔇":"🔊";});
+      document.documentElement.setAttribute("data-theme", localStorage.getItem("mul_quiz_theme_v1") || "midnight");
+      applyLang(lang); bindFullscreenButton("fullscreen-toggle-btn"); registerPWA();
+    })();
+  </script>
+</body>
+</html>

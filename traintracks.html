@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mathgame — مسارات القطار (Train Switch)</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" href="/icons/app-icon.png" />
+  <link rel="shortcut icon" href="/icons/favicon.ico" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .rail-yard { position:relative; width:100%; max-width:520px; height:320px; margin:10px auto; border-radius:22px; background:linear-gradient(180deg,rgba(15,23,42,0.92),rgba(30,41,59,0.95)); border:2px solid var(--border); box-shadow:inset 0 2px 10px rgba(255,255,255,0.12),0 10px 0 rgba(15,23,42,0.55); overflow:hidden; touch-action:manipulation; }
+    .rail-svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+    .switch-btn { position:absolute; width:54px; height:54px; margin-left:-27px; margin-top:-27px; border-radius:50%; border:3px solid #38bdf8; background:radial-gradient(circle at 30% 25%,#1e293b,#0f172a); color:#38bdf8; font-size:1.45rem; font-weight:900; cursor:pointer; box-shadow:0 6px 0 rgba(2,132,199,0.6),0 0 18px rgba(56,189,248,0.45); z-index:5; transition:transform 0.12s ease; }
+    .switch-btn:active { transform:translateY(3px) scale(0.94); }
+    .station-box { position:absolute; width:56px; height:56px; margin-left:-28px; margin-top:-28px; border-radius:16px; display:grid; place-items:center; font-size:1.5rem; font-weight:900; border:3px solid rgba(255,255,255,0.6); box-shadow:0 7px 0 rgba(0,0,0,0.45); z-index:4; }
+    .train-car { position:absolute; width:40px; height:28px; margin-left:-20px; margin-top:-14px; border-radius:10px; display:grid; place-items:center; font-size:1rem; font-weight:900; color:#fff; border:2px solid #fff; box-shadow:0 6px 12px rgba(0,0,0,0.5); z-index:6; pointer-events:none; }
+  </style>
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true"><span class="orb orb-1"></span><span class="orb orb-2"></span></div>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand"><span class="brand-icon">🚆</span><div><h1 data-i18n="gameTitle">مسارات القطار</h1><p class="subtitle" data-i18n="gameSub">اضغط على مفاتيح التحويل الدائرية لتوجيه كل قطار إلى المحطة المطابقة للونه!</p></div></div>
+        <div class="header-actions-row">
+          <a href="attention.html" class="back-home-link" data-i18n="backHub">→ ألعاب الانتباه</a>
+          <button type="button" id="help-tut-btn" class="chip-btn">❓</button>
+          <button type="button" id="sound-toggle-btn" class="chip-btn">🔊</button>
+          <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn">⛶</button>
+          <div class="lang-switcher" id="lang-switcher"><button type="button" class="lang-btn active" data-lang="ar">عربي</button><button type="button" class="lang-btn" data-lang="en">English</button></div>
+        </div>
+      </div>
+    </header>
+    <main id="setup-view" class="card">
+      <div class="control-block">
+        <span class="control-label" data-i18n="diffLabel">سرعة القطارات</span>
+        <div class="seg-group" id="diff-group">
+          <button type="button" class="seg-btn active" data-diff="easy" data-i18n="diffEasy">سهل (١٠ قطارات هادئة)</button>
+          <button type="button" class="seg-btn" data-diff="medium" data-i18n="diffMed">متوسط (١٤ قطاراً أسرع)</button>
+          <button type="button" class="seg-btn" data-diff="hard" data-i18n="diffHard">متقدم (١٨ قطاراً متقارباً)</button>
+        </div>
+      </div>
+      <div style="margin-top:16px"><button type="button" id="start-btn" class="primary-btn" data-i18n="startBtn">ابدأ توجيه القطارات 🚆</button></div>
+    </main>
+    <main id="play-view" class="card hidden">
+      <div class="quiz-topbar">
+        <div class="hud-stats">
+          <span class="stat-pill"><span data-i18n="roundLabel">قطارات:</span> <strong id="hud-round">0 / 10</strong></span>
+          <span class="stat-pill"><span data-i18n="okLabel">وصلت بأمان:</span> <strong id="hud-ok">0</strong></span>
+          <span class="combo-pill" id="hud-combo">🔥 ×0</span>
+        </div>
+        <button type="button" id="quit-btn" class="ghost-btn compact-btn" data-i18n="quitBtn">إنهاء</button>
+      </div>
+      <div id="rail-yard" class="rail-yard" dir="ltr">
+        <svg class="rail-svg" viewBox="0 0 500 320" preserveAspectRatio="none">
+          <path d="M 30 160 L 180 160 L 320 80 L 455 80" stroke="#475569" stroke-width="10" fill="none" stroke-linecap="round"/>
+          <path d="M 180 160 L 320 220 L 455 180" stroke="#475569" stroke-width="10" fill="none" stroke-linecap="round"/>
+          <path d="M 320 220 L 455 275" stroke="#475569" stroke-width="10" fill="none" stroke-linecap="round"/>
+        </svg>
+        <button type="button" id="sw-main" class="switch-btn" style="left:36%;top:50%;">↗</button>
+        <button type="button" id="sw-sub" class="switch-btn" style="left:64%;top:68.7%;">↗</button>
+        <div class="station-box" style="left:91%;top:25%;background:#ef4444;">🏠</div>
+        <div class="station-box" style="left:91%;top:56.2%;background:#10b981;">🏠</div>
+        <div class="station-box" style="left:91%;top:85.9%;background:#f59e0b;">🏠</div>
+        <div id="trains-layer"></div>
+      </div>
+    </main>
+  </div>
+  <div id="countdown-overlay" class="countdown-overlay hidden"><div class="countdown-card"><div class="countdown-label" data-i18n="readyMsg">استعد...</div><div class="countdown-number" id="countdown-num">1</div></div></div>
+  <div id="result-dialog-overlay" class="dialog-overlay hidden"><div class="dialog-card"><h2 style="text-align:center" data-i18n="doneTitle">نتيجة مسارات القطار</h2><div id="res-stars"></div><div class="results-summary-grid" id="res-summary" style="margin-bottom:14px"></div><div id="res-reward" class="reward-banner hidden"></div><div class="result-actions" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button type="button" id="retry-btn" class="primary-btn compact-btn" data-i18n="retryBtn">العب مجدداً</button><a href="attention.html" class="ghost-btn compact-btn" data-i18n="backHub">→ ألعاب الانتباه</a></div></div></div>
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { sound, formatDigits, api, getAuthToken, registerPWA, bindFullscreenButton, getStarCount, renderStarsHtml, launchConfetti, showTutorial } = window.QuizPlatform;
+      const COLORS = [
+        { id:0, hex:"#ef4444" }, // top station (swMain = up)
+        { id:1, hex:"#10b981" }, // mid station (swMain = down, swSub = up)
+        { id:2, hex:"#f59e0b" }  // bot station (swMain = down, swSub = down)
+      ];
+      const I18N = {
+        ar: { pageTitle:"Mathgame — مسارات القطار", gameTitle:"مسارات القطار", gameSub:"اضغط على مفاتيح التحويل الدائرية لتوجيه كل قطار إلى المحطة المطابقة للونه!", backHub:"→ ألعاب الانتباه", diffLabel:"سرعة القطارات", diffEasy:"سهل (١٠ قطارات هادئة)", diffMed:"متوسط (١٤ قطاراً أسرع)", diffHard:"متقدم (١٨ قطاراً متقارباً)", startBtn:"ابدأ توجيه القطارات 🚆", roundLabel:"قطارات:", okLabel:"وصلت بأمان:", quitBtn:"إنهاء", readyMsg:"استعد...", doneTitle:"نتيجة مسارات القطار", retryBtn:"العب مجدداً", statOk:"قطارات صحيحة", statWrong:"مسار خاطئ", statCombo:"أعلى كومبو", statAcc:"الدقة", rewardFmt:"+{pts} نقطة • +{gems} 💎" },
+        en: { pageTitle:"Mathgame — Train Switch", gameTitle:"Train Switch", gameSub:"Toggle the circular track switches to route each train to its matching colored station!", backHub:"← Attention Games", diffLabel:"Traffic Speed", diffEasy:"Easy (10 Trains)", diffMed:"Medium (14 Faster Trains)", diffHard:"Pro (18 Rapid Trains)", startBtn:"Start Dispatching 🚆", roundLabel:"Trains:", okLabel:"Arrived:", quitBtn:"Finish", readyMsg:"Get Ready...", doneTitle:"Train Switch Results", retryBtn:"Play Again", statOk:"Safe Arrivals", statWrong:"Misrouted", statCombo:"Max Combo", statAcc:"Accuracy", rewardFmt:"+{pts} pts • +{gems} 💎" }
+      };
+      const TUT = [
+        { icon:"🚆", titleAr:"طابق لون القطار بالمحطة", titleEn:"Match Train & Station", descAr:"القطار الأحمر للأعلى، الأخضر للوسط، والذهبي للأسفل.", descEn:"Route Red trains top, Green middle, and Gold bottom." },
+        { icon:"🔀", titleAr:"اضغط دوائر التحويل", titleEn:"Toggle Track Switches", descAr:"اضغط على المفتاح الدائري لتبديل السهم بين المسار العلوي والسفلي قبل مرور القطار.", descEn:"Tap a circular junction switch before the train reaches it!" },
+        { icon:"🎯", titleAr:"انتباه موزّع", titleEn:"Divided Attention", descAr:"راقب أكثر من قطار على السكة في وقت واحد!", descEn:"Manage multiple moving trains on the network at once!" }
+      ];
+      let lang=localStorage.getItem("mul_quiz_lang_v1")==="en"?"en":"ar";
+      let diff="easy", running=false, swMainUp=true, swSubUp=true, spawned=0, finished=0, totalTrains=10, ok=0, wrong=0, combo=0, maxCombo=0, trains=[], rafId=null, spawnTimer=null;
+      const t=(k)=>I18N[lang][k]||k;
+      function applyLang(nl){lang=nl==="en"?"en":"ar";localStorage.setItem("mul_quiz_lang_v1",lang);document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";document.title=t("pageTitle");document.querySelectorAll("[data-i18n]").forEach((e)=>e.textContent=t(e.dataset.i18n));document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.classList.toggle("active",b.dataset.lang===lang));updateHud();}
+      function updateHud(){document.getElementById("hud-round").textContent=formatDigits(`${finished} / ${totalTrains}`,lang);document.getElementById("hud-ok").textContent=formatDigits(ok,lang);document.getElementById("hud-combo").textContent=`🔥 ×${formatDigits(combo,lang)}`;}
+
+      function syncSwitches(){
+        document.getElementById("sw-main").textContent = swMainUp ? "↗" : "↘";
+        document.getElementById("sw-sub").textContent = swSubUp ? "↗" : "↘";
+      }
+
+      document.getElementById("sw-main").addEventListener("click",()=>{ swMainUp=!swMainUp; sound.playClick(); syncSwitches(); });
+      document.getElementById("sw-sub").addEventListener("click",()=>{ swSubUp=!swSubUp; sound.playClick(); syncSwitches(); });
+
+      function spawnTrain(){
+        if(!running || spawned>=totalTrains) return;
+        const c = COLORS[Math.floor(Math.random()*COLORS.length)];
+        const el = document.createElement("div");
+        el.className = "train-car";
+        el.style.background = c.hex;
+        el.textContent = "🚆";
+        document.getElementById("trains-layer").appendChild(el);
+        trains.push({ colorId:c.id, seg:0, p:0, branch1:0, branch2:0, el });
+        spawned++;
+        if(spawned<totalTrains){
+          const gap = diff==="easy"?2100:diff==="medium"?1550:1200;
+          spawnTimer = setTimeout(spawnTrain, gap);
+        }
+      }
+
+      function tick(){
+        if(!running) return;
+        const yard=document.getElementById("rail-yard");
+        const w=yard.clientWidth||500, h=yard.clientHeight||320;
+        const spd = diff==="easy"?0.011:diff==="medium"?0.015:0.019;
+        for(let i=trains.length-1;i>=0;i--){
+          const tr=trains[i];
+          tr.p += spd;
+          if(tr.p>=1){
+            tr.p=0;
+            if(tr.seg===0){ tr.seg=1; tr.branch1 = swMainUp ? 0 : 1; }
+            else if(tr.seg===1){ tr.seg=2; tr.branch2 = tr.branch1===0 ? 0 : (swSubUp ? 1 : 2); }
+            else {
+              // Arrived at station tr.branch2 (0=top/red, 1=mid/green, 2=bot/gold)
+              tr.el.remove();
+              trains.splice(i,1);
+              finished++;
+              if(tr.branch2===tr.colorId){ ok++; combo++; if(combo>maxCombo)maxCombo=combo; sound.playCombo(combo); }
+              else { wrong++; combo=0; sound.playWrong(); }
+              updateHud();
+              if(finished>=totalTrains){ endGame(); return; }
+              continue;
+            }
+          }
+          let xPct=0, yPct=50;
+          if(tr.seg===0){ xPct=6 + tr.p*30; yPct=50; }
+          else if(tr.seg===1){
+            xPct=36 + tr.p*28;
+            yPct=tr.branch1===0 ? (50 - tr.p*25) : (50 + tr.p*18.7);
+          } else {
+            xPct=64 + tr.p*27;
+            if(tr.branch2===0) yPct=25;
+            else if(tr.branch2===1) yPct=68.7 - tr.p*12.5;
+            else yPct=68.7 + tr.p*17.2;
+          }
+          tr.el.style.left = `${(xPct/100)*w}px`;
+          tr.el.style.top = `${(yPct/100)*h}px`;
+        }
+        rafId = requestAnimationFrame(tick);
+      }
+
+      async function endGame(){
+        running=false; cancelAnimationFrame(rafId); clearTimeout(spawnTimer);
+        const total=Math.max(1,ok+wrong), percent=Math.round((ok/total)*100), stars=getStarCount(percent);
+        document.getElementById("play-view").classList.add("hidden");
+        document.getElementById("res-stars").innerHTML=renderStarsHtml(stars);
+        document.getElementById("res-summary").innerHTML=`<div class="stat-box"><span class="stat-label">${t("statOk")}</span><strong class="stat-value">${formatDigits(ok,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statWrong")}</span><strong class="stat-value">${formatDigits(wrong,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statCombo")}</span><strong class="stat-value">🔥 ${formatDigits(maxCombo,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statAcc")}</span><strong class="stat-value">${formatDigits(percent,lang)}%</strong></div>`;
+        document.getElementById("result-dialog-overlay").classList.remove("hidden");
+        sound.playStars(stars); if(percent>=80||stars===3) launchConfetti();
+        if(getAuthToken()&&ok>0){
+          try{
+            const r=await api("/api/attempts",{method:"POST",body:JSON.stringify({quizType:"traintracks",modeLabel:diff,total,correct:ok,wrong,timeout:0,percent,avgSec:"2.0",pointsEarned:ok*3+maxCombo,gemsEarned:Math.max(1,Math.floor(ok/4)+(stars===3?2:0)),details:[]})});
+            const rw=document.getElementById("res-reward"); rw.textContent=formatDigits(t("rewardFmt").replace("{pts}",r.pointsEarned).replace("{gems}",r.gemsEarned),lang); rw.classList.remove("hidden");
+          }catch{}
+        }
+      }
+      function startNow(){
+        document.getElementById("setup-view").classList.add("hidden");
+        document.getElementById("result-dialog-overlay").classList.add("hidden");
+        document.getElementById("play-view").classList.remove("hidden");
+        document.getElementById("trains-layer").innerHTML="";
+        totalTrains=diff==="easy"?10:diff==="medium"?14:18;
+        spawned=0;finished=0;ok=0;wrong=0;combo=0;maxCombo=0;trains=[];swMainUp=true;swSubUp=true;
+        syncSwitches(); updateHud(); running=true; spawnTrain(); rafId=requestAnimationFrame(tick);
+      }
+      function runCD(){const o=document.getElementById("countdown-overlay"),n=document.getElementById("countdown-num");o.classList.remove("hidden");let s=1;const f=()=>{n.textContent=formatDigits(s,lang);n.classList.remove("pop");void n.offsetWidth;n.classList.add("pop");sound.playCountdownStep(4-s);if(s>=3)setTimeout(()=>{o.classList.add("hidden");startNow();},650);else{s++;setTimeout(f,750);}};f();}
+      document.querySelectorAll("#diff-group .seg-btn").forEach((b)=>b.addEventListener("click",()=>{diff=b.dataset.diff;document.querySelectorAll("#diff-group .seg-btn").forEach((x)=>x.classList.toggle("active",x===b));}));
+      document.getElementById("start-btn").addEventListener("click",()=>showTutorial("traintracks",TUT,lang,runCD,false));
+      document.getElementById("help-tut-btn").addEventListener("click",()=>showTutorial("traintracks",TUT,lang,()=>{},true));
+      document.getElementById("quit-btn").addEventListener("click",endGame);
+      document.getElementById("retry-btn").addEventListener("click",()=>{document.getElementById("result-dialog-overlay").classList.add("hidden");runCD();});
+      document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.addEventListener("click",()=>applyLang(b.dataset.lang)));
+      const sb=document.getElementById("sound-toggle-btn"); sb.textContent=sound.isMuted()?"🔇":"🔊"; sb.addEventListener("click",()=>{sb.textContent=sound.toggleMute()?"🔇":"🔊";});
+      document.documentElement.setAttribute("data-theme", localStorage.getItem("mul_quiz_theme_v1") || "midnight");
+      applyLang(lang); bindFullscreenButton("fullscreen-toggle-btn"); registerPWA();
+    })();
+  </script>
+</body>
+</html>

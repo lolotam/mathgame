@@ -74,7 +74,7 @@
       </div>
 
       <div class="tests-grid">
-        <a href="multiplication.html" class="test-card game-card-3d available">
+        <a href="multiplication.html" class="test-card game-card-3d available" data-card-anim="spin">
           <div class="game-card-art">
             <img src="icons/games/multiplication.jpg" alt="Multiplication & Division" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeReady">متاح</span>
@@ -89,7 +89,7 @@
           </div>
         </a>
 
-        <a href="addition.html" class="test-card game-card-3d available">
+        <a href="addition.html" class="test-card game-card-3d available" data-card-anim="speed">
           <div class="game-card-art">
             <img src="icons/games/addition.jpg" alt="Fast Addition & Subtraction" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeReady">متاح</span>
@@ -104,7 +104,7 @@
           </div>
         </a>
 
-        <a href="raindrops.html" class="test-card game-card-3d available">
+        <a href="raindrops.html" class="test-card game-card-3d available" data-card-anim="rain">
           <div class="game-card-art">
             <img src="icons/games/raindrops.jpg" alt="Math Raindrops" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -119,7 +119,7 @@
           </div>
         </a>
 
-        <a href="chalkboard.html" class="test-card game-card-3d available">
+        <a href="chalkboard.html" class="test-card game-card-3d available" data-card-anim="balance">
           <div class="game-card-art">
             <img src="icons/games/chalkboard.jpg" alt="Equation Battle" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -134,7 +134,7 @@
           </div>
         </a>
 
-        <a href="squares.html" class="test-card game-card-3d available">
+        <a href="squares.html" class="test-card game-card-3d available" data-card-anim="matrix">
           <div class="game-card-art">
             <img src="icons/games/squares.jpg" alt="Sum Squares" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -149,7 +149,7 @@
           </div>
         </a>
 
-        <a href="estimation.html" class="test-card game-card-3d available">
+        <a href="estimation.html" class="test-card game-card-3d available" data-card-anim="radar">
           <div class="game-card-art">
             <img src="icons/games/estimation.jpg" alt="Smart Estimation" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -159,6 +159,21 @@
             <p data-i18n="estDesc">قدّر مجموع الأرقام بسرعة وحرّك المؤشر لأقرب قيمة تقديرية!</p>
             <div class="test-card-footer">
               <span class="test-meta" data-i18n="estMeta">تقدير سريع للجمع</span>
+              <span class="test-go" data-i18n="goArrow">العب ←</span>
+            </div>
+          </div>
+        </a>
+
+        <a href="pyramid.html" class="test-card game-card-3d available" data-card-anim="pyramid">
+          <div class="game-card-art">
+            <img src="icons/games/pyramid.jpg" alt="Number Pyramid" loading="lazy" />
+            <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
+          </div>
+          <div class="game-card-content">
+            <h3 data-i18n="pyrTitle">هرم الأعداد (Number Pyramid)</h3>
+            <p data-i18n="pyrDesc">أكمل الخانات الفارغة في الهرم بحيث يساوي كل حجر مجموع الحجرين أسفله!</p>
+            <div class="test-card-footer">
+              <span class="test-meta" data-i18n="pyrMeta">جمع عكسي + تفكير جبري</span>
               <span class="test-go" data-i18n="goArrow">العب ←</span>
             </div>
           </div>
@@ -178,7 +193,7 @@
         ar: {
           pageTitle: "Mathgame — ألعاب الحساب (Math)",
           mathHubTitle: "Mathgame — ألعاب الحساب",
-          mathHubSub: "٦ ألعاب تفاعلية للحساب الذهني السريع مع النجوم والكومبو",
+          mathHubSub: "٧ ألعاب تفاعلية للحساب الذهني السريع مع النجوم والكومبو",
           backDash: "→ لوحتي",
           themeMidnight: "سماوي",
           themeDaylight: "نهاري",
@@ -201,18 +216,21 @@
           sqDesc: "اختر المربعات التي يساوي مجموع أرقامها الرقم الهدف بأعلى سرعة!",
           estTitle: "التقدير الذكي (Estimation)",
           estDesc: "قدّر مجموع الأرقام بسرعة وحرّك المؤشر لأقرب قيمة تقديرية!",
+          pyrTitle: "هرم الأعداد (Number Pyramid)",
+          pyrDesc: "أكمل الخانات الفارغة في الهرم بحيث يساوي كل حجر مجموع الحجرين أسفله!",
           earnPts: "+٥ إلى +١٨ نقطة",
           earnPtsAdd: "+٥ إلى +٢٦ نقطة",
           rainMeta: "سرعة + حساب ذهني",
           chalkMeta: "مكافأة +١٠ث كل ٥ صح",
           sqMeta: "تفكيك وجمع الأعداد",
           estMeta: "تقدير سريع للجمع",
+          pyrMeta: "جمع عكسي + تفكير جبري",
           goArrow: "العب ←",
         },
         en: {
           pageTitle: "Mathgame — Math Games",
           mathHubTitle: "Mathgame — Math Games",
-          mathHubSub: "6 interactive mental math games with combo sounds, 3-star ratings & confetti",
+          mathHubSub: "7 interactive mental math games with combo sounds, 3-star ratings & confetti",
           backDash: "← My Dashboard",
           themeMidnight: "Ocean",
           themeDaylight: "Daylight",
@@ -235,12 +253,15 @@
           sqDesc: "Tap the number tiles whose sum matches the target number as fast as you can!",
           estTitle: "Smart Estimation",
           estDesc: "Estimate the sum of numbers quickly using the interactive slider!",
+          pyrTitle: "Number Pyramid",
+          pyrDesc: "Fill the missing stones in the pyramid where each block equals the sum of the two below!",
           earnPts: "+5 to +18 pts",
           earnPtsAdd: "+5 to +26 pts",
           rainMeta: "Speed + Mental Math",
           chalkMeta: "+10s Bonus / 5 Streak",
           sqMeta: "Number Combination",
           estMeta: "Fast Sum Estimation",
+          pyrMeta: "Algebraic Sum Puzzle",
           goArrow: "Play →",
         },
       };

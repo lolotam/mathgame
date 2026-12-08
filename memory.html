@@ -59,7 +59,7 @@
       </div>
 
       <div class="tests-grid">
-        <a href="memorymatrix.html" class="test-card game-card-3d available">
+        <a href="memorymatrix.html" class="test-card game-card-3d available" data-card-anim="matrix">
           <div class="game-card-art">
             <img src="icons/games/memorymatrix.jpg" alt="Memory Matrix" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -74,7 +74,7 @@
           </div>
         </a>
 
-        <a href="nback.html" class="test-card game-card-3d available">
+        <a href="nback.html" class="test-card game-card-3d available" data-card-anim="spin">
           <div class="game-card-art">
             <img src="icons/games/nback.jpg" alt="N-Back" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -89,7 +89,7 @@
           </div>
         </a>
 
-        <a href="pathreverse.html" class="test-card game-card-3d available">
+        <a href="pathreverse.html" class="test-card game-card-3d available" data-card-anim="wave">
           <div class="game-card-art">
             <img src="icons/games/pathreverse.jpg" alt="Path Reverse" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -104,7 +104,7 @@
           </div>
         </a>
 
-        <a href="missing.html" class="test-card game-card-3d available">
+        <a href="missing.html" class="test-card game-card-3d available" data-card-anim="radar">
           <div class="game-card-art">
             <img src="icons/games/missing.jpg" alt="Missing Shape" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -119,7 +119,7 @@
           </div>
         </a>
 
-        <a href="baggage.html" class="test-card game-card-3d available">
+        <a href="baggage.html" class="test-card game-card-3d available" data-card-anim="treasure">
           <div class="game-card-art">
             <img src="icons/games/baggage.jpg" alt="Memory Recall" loading="lazy" />
             <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
@@ -129,6 +129,21 @@
             <p data-i18n="bgDesc">احفظ الرموز والكلمات ثم أجب عن سؤال مشتت واسترجع العناصر التي رأيتها!</p>
             <div class="test-card-footer">
               <span class="test-meta" data-i18n="bgMeta">ذاكرة طويلة المدى</span>
+              <span class="test-go" data-i18n="goArrow">العب ←</span>
+            </div>
+          </div>
+        </a>
+
+        <a href="waiter.html" class="test-card game-card-3d available" data-card-anim="prism">
+          <div class="game-card-art">
+            <img src="icons/games/waiter.jpg" alt="Smart Waiter" loading="lazy" />
+            <span class="domain-card-badge ready" data-i18n="badgeNew">جديد ✨</span>
+          </div>
+          <div class="game-card-content">
+            <h3 data-i18n="wtTitle">طلبات النادل (Smart Waiter)</h3>
+            <p data-i18n="wtDesc">احفظ طلب كل ضيف على الطاولة وقدّم الأطباق الصحيحة لكل شخص دون خطأ!</p>
+            <div class="test-card-footer">
+              <span class="test-meta" data-i18n="wtMeta">ذاكرة ربط الوجوه والطلبات</span>
               <span class="test-go" data-i18n="goArrow">العب ←</span>
             </div>
           </div>
@@ -148,7 +163,7 @@
         ar: {
           pageTitle: "Mathgame — ألعاب الذاكرة (Memory)",
           memHubTitle: "Mathgame — ألعاب الذاكرة",
-          memHubSub: "٥ ألعاب لتنشيط الذاكرة العاملة والذاكرة البصرية بمستويات متدرجة",
+          memHubSub: "٦ ألعاب لتنشيط الذاكرة العاملة والذاكرة البصرية بمستويات متدرجة",
           backDash: "→ لوحتي",
           pickMemGame: "اختر لعبة الذاكرة التي تريد التدرب عليها",
           pickMemSub: "كل لعبة تضم ٣ مستويات متدرجة وتكافئك بالنقاط والجواهر",
@@ -168,12 +183,15 @@
           msMeta: "تذكر بصري سريع",
           bgTitle: "تذكر الكنوز (Memory Recall)",
           bgDesc: "احفظ الرموز والكلمات ثم أجب عن سؤال مشتت واسترجع العناصر التي رأيتها!",
-          bgMeta: "ذاكرة طويلة المدى"
+          bgMeta: "ذاكرة طويلة المدى",
+          wtTitle: "طلبات النادل (Smart Waiter)",
+          wtDesc: "احفظ طلب كل ضيف على الطاولة وقدّم الأطباق الصحيحة لكل شخص دون خطأ!",
+          wtMeta: "ذاكرة ربط الوجوه والطلبات"
         },
         en: {
           pageTitle: "Mathgame — Memory Games",
           memHubTitle: "Mathgame — Memory Training",
-          memHubSub: "5 visual & working-memory games with graded levels",
+          memHubSub: "6 visual & working-memory games with graded levels",
           backDash: "← My Dashboard",
           pickMemGame: "Pick a Memory game to train",
           pickMemSub: "Each game has 3 progressive levels and awards points & gems",
@@ -193,7 +211,10 @@
           msMeta: "Visual Scan & Memory",
           bgTitle: "Treasure Recall",
           bgDesc: "Remember the items, solve a quick distraction, then pick them out!",
-          bgMeta: "Retention Under Load"
+          bgMeta: "Retention Under Load",
+          wtTitle: "Smart Waiter",
+          wtDesc: "Memorize each guest's food & drink order and serve every table accurately!",
+          wtMeta: "Associative Face-Order Memory"
         }
       };
 

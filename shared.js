@@ -573,26 +573,37 @@ window.QuizPlatform = (() => {
     { id: "chalkboard", domain: "math", url: "chalkboard.html", icon: "⚖️", ar: "مقارنة اللوح", en: "Equation Battle" },
     { id: "squares", domain: "math", url: "squares.html", icon: "🟦", ar: "مربعات المجموع", en: "Sum Squares" },
     { id: "estimation", domain: "math", url: "estimation.html", icon: "🎯", ar: "التقدير الذكي", en: "Smart Estimation" },
+    { id: "pyramid", domain: "math", url: "pyramid.html", icon: "🔺", ar: "هرم الأعداد", en: "Number Pyramid" },
     { id: "speedmatch", domain: "speed", url: "speedmatch.html", icon: "💠", ar: "تطابق الأشكال السريع", en: "Speed Match" },
     { id: "lowpop", domain: "speed", url: "lowpop.html", icon: "🫧", ar: "الأصغر للأكبر", en: "Low Pop" },
     { id: "crazyfeet", domain: "speed", url: "crazyfeet.html", icon: "👟", ar: "الخطوات السريعة", en: "Crazy Feet" },
     { id: "mustsort", domain: "speed", url: "mustsort.html", icon: "⚡", ar: "الفرز السريع", en: "Must Sort" },
     { id: "speedpack", domain: "speed", url: "speedpack.html", icon: "🧳", ar: "الحقيبة السريعة", en: "Speed Pack" },
+    { id: "express", domain: "speed", url: "express.html", icon: "🚦", ar: "الإشارة السريعة", en: "Reflex Signal" },
     { id: "memorymatrix", domain: "memory", url: "memorymatrix.html", icon: "🟦", ar: "مصفوفة الذاكرة", en: "Memory Matrix" },
     { id: "nback", domain: "memory", url: "nback.html", icon: "🎭", ar: "تحدي N-Back", en: "N-Back Recall" },
     { id: "pathreverse", domain: "memory", url: "pathreverse.html", icon: "🔁", ar: "عكس المسار", en: "Path Reverse" },
     { id: "missing", domain: "memory", url: "missing.html", icon: "🔍", ar: "الشكل المفقود", en: "Missing Shape" },
     { id: "baggage", domain: "memory", url: "baggage.html", icon: "🌟", ar: "تذكر الكنوز", en: "Treasure Recall" },
+    { id: "waiter", domain: "memory", url: "waiter.html", icon: "🍽️", ar: "طلبات النادل", en: "Smart Waiter" },
     { id: "unique", domain: "attention", url: "unique.html", icon: "🔎", ar: "الشكل الفريد", en: "Unique Odd-One-Out" },
     { id: "migration", domain: "attention", url: "migration.html", icon: "✈️", ar: "اتجاه السرب", en: "Flock Direction" },
     { id: "flow", domain: "attention", url: "flow.html", icon: "🐟", ar: "تدفق الأسماك", en: "Fish Flow" },
     { id: "safepath", domain: "attention", url: "safepath.html", icon: "🚩", ar: "المسار الآمن", en: "Safe Path" },
+    { id: "ballrush", domain: "attention", url: "ballrush.html", icon: "🔮", ar: "تدافع الكرات", en: "Ball Scramble" },
+    { id: "traintracks", domain: "attention", url: "traintracks.html", icon: "🚆", ar: "مسارات القطار", en: "Train Switch" },
     { id: "colormatch", domain: "flexibility", url: "colormatch.html", icon: "🎨", ar: "تطابق اللون والمعنى", en: "Color Match" },
     { id: "brainshift", domain: "flexibility", url: "brainshift.html", icon: "🎭", ar: "تحول القواعد", en: "Brain Shift" },
     { id: "ruletiles", domain: "flexibility", url: "ruletiles.html", icon: "🧊", ar: "القاعدة الذكية", en: "Action Rules" },
+    { id: "disillusion", domain: "flexibility", url: "disillusion.html", icon: "🪞", ar: "فخ التطابق", en: "Illusion Tiles" },
+    { id: "wordflip", domain: "flexibility", url: "wordflip.html", icon: "🧭", ar: "عكس الاتجاه", en: "Reverse Command" },
+    { id: "shapesort", domain: "flexibility", url: "shapesort.html", icon: "🃏", ar: "تبديل الأبعاد", en: "Dimension Shift" },
     { id: "sudoku", domain: "problem_solving", url: "sudoku.html", icon: "🧩", ar: "شبكة المنطق", en: "Symbol Sudoku" },
     { id: "pinball", domain: "problem_solving", url: "pinball.html", icon: "🪩", ar: "مسار المرايا", en: "Mirror Pinball" },
     { id: "trail", domain: "problem_solving", url: "trail.html", icon: "🧭", ar: "ملاحقة الخطوات", en: "Mental Trail" },
+    { id: "waterpour", domain: "problem_solving", url: "waterpour.html", icon: "🏺", ar: "الساقي الذكي", en: "Water Jugs" },
+    { id: "scales", domain: "problem_solving", url: "scales.html", icon: "⚖️", ar: "ميزان المنطق", en: "Balance Scales" },
+    { id: "patternmatrix", domain: "problem_solving", url: "patternmatrix.html", icon: "🧠", ar: "مصفوفة الذكاء", en: "IQ Pattern Matrix" },
   ];
 
   const OFFLINE_QUEUE_KEY = "quiz_offline_queue_v1";
@@ -929,10 +940,15 @@ window.QuizPlatform = (() => {
       headers.Authorization = `Bearer ${token}`;
     }
 
+    const normalizedBody =
+      options.body && typeof options.body === "object"
+        ? JSON.stringify(options.body)
+        : options.body;
+
     let parsedBody = null;
-    if (method === "POST" && pathname === "/api/attempts" && options.body) {
+    if (method === "POST" && pathname === "/api/attempts" && normalizedBody) {
       try {
-        parsedBody = JSON.parse(options.body);
+        parsedBody = JSON.parse(normalizedBody);
         adaptive.recordPerformance(parsedBody.quizType, parsedBody.percent, parsedBody.avgSec);
         spacedRepetition.recordDetails(parsedBody.quizType, parsedBody.details);
       } catch {}
@@ -943,7 +959,7 @@ window.QuizPlatform = (() => {
     }
 
     try {
-      const res = await fetch(`${base}${pathname}`, { ...options, headers });
+      const res = await fetch(`${base}${pathname}`, { ...options, body: normalizedBody, headers });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (method === "POST" && pathname === "/api/attempts" && res.status >= 500 && token && parsedBody) {

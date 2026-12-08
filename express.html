@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mathgame — الإشارة السريعة (Reflex Signal)</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" href="/icons/app-icon.png" />
+  <link rel="shortcut icon" href="/icons/favicon.ico" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .sig-arena { display:flex; flex-direction:column; align-items:center; gap:16px; padding:26px 16px; border-radius:22px; background:var(--surface-stage); border:2px solid var(--border); box-shadow:inset 0 2px 8px rgba(255,255,255,0.14),0 10px 0 rgba(15,23,42,0.5); }
+    .sig-pods { display:grid; grid-template-columns:repeat(3,88px); gap:16px; justify-content:center; }
+    .sig-orb { width:88px; height:88px; border-radius:50%; border:3px solid rgba(255,255,255,0.22); background:radial-gradient(circle at 30% 25%,#475569,#0f172a 78%); cursor:pointer; display:grid; place-items:center; font-size:2rem; box-shadow:inset 3px 4px 10px rgba(255,255,255,0.3),0 8px 0 rgba(15,23,42,0.7),0 14px 24px rgba(0,0,0,0.4); transition:transform 0.1s ease, box-shadow 0.15s ease; }
+    .sig-orb:active { transform:translateY(4px) scale(0.95); }
+    .sig-orb.green { background:radial-gradient(circle at 30% 25%,#dcfce7 0%,#4ade80 35%,#16a34a 75%,#14532d 100%); border-color:#86efac; box-shadow:0 0 28px rgba(34,197,94,0.85),0 7px 0 #14532d; animation:orbPop 0.22s ease-out; }
+    .sig-orb.red { background:radial-gradient(circle at 30% 25%,#fee2e2 0%,#f87171 35%,#dc2626 75%,#7f1d1d 100%); border-color:#fca5a5; box-shadow:0 0 26px rgba(239,68,68,0.8),0 7px 0 #7f1d1d; animation:orbPop 0.22s ease-out; }
+    .sig-orb.amber { background:radial-gradient(circle at 30% 25%,#fef3c7 0%,#fbbf24 38%,#d97706 78%,#78350f 100%); border-color:#fde68a; box-shadow:0 0 22px rgba(245,158,11,0.7),0 7px 0 #78350f; }
+    @keyframes orbPop { from { transform:scale(0.82); } to { transform:scale(1); } }
+    @media (max-width:440px){ .sig-pods { grid-template-columns:repeat(3,74px); gap:10px; } .sig-orb { width:74px; height:74px; font-size:1.6rem; } }
+  </style>
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true"><span class="orb orb-1"></span><span class="orb orb-2"></span></div>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand"><span class="brand-icon">🚦</span><div><h1 data-i18n="gameTitle">الإشارة السريعة</h1><p class="subtitle" data-i18n="gameSub">اضغط الكرة الخضراء فوراً وتجنب الفخاخ الحمراء والصفراء!</p></div></div>
+        <div class="header-actions-row">
+          <a href="speed.html" class="back-home-link" data-i18n="backHub">→ ألعاب السرعة</a>
+          <button type="button" id="help-tut-btn" class="chip-btn">❓</button>
+          <button type="button" id="sound-toggle-btn" class="chip-btn">🔊</button>
+          <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn">⛶</button>
+          <div class="lang-switcher" id="lang-switcher"><button type="button" class="lang-btn active" data-lang="ar">عربي</button><button type="button" class="lang-btn" data-lang="en">English</button></div>
+        </div>
+      </div>
+    </header>
+    <main id="setup-view" class="card">
+      <div class="control-block">
+        <span class="control-label" data-i18n="diffLabel">سرعة الإشارة</span>
+        <div class="seg-group" id="diff-group">
+          <button type="button" class="seg-btn active" data-diff="easy" data-i18n="diffEasy">سهل (٣ مصابيح)</button>
+          <button type="button" class="seg-btn" data-diff="medium" data-i18n="diffMed">متوسط (٦ مصابيح أسرع)</button>
+          <button type="button" class="seg-btn" data-diff="hard" data-i18n="diffHard">برق (٩ مصابيح + فخاخ)</button>
+        </div>
+      </div>
+      <div style="margin-top:16px"><button type="button" id="start-btn" class="primary-btn" data-i18n="startBtn">ابدأ اختبار ردة الفعل ⚡</button></div>
+    </main>
+    <main id="play-view" class="card hidden">
+      <div class="quiz-topbar">
+        <div class="hud-stats">
+          <span class="stat-pill"><span data-i18n="roundLabel">إشارة:</span> <strong id="hud-round">1 / 15</strong></span>
+          <span class="stat-pill"><span data-i18n="okLabel">صحيح:</span> <strong id="hud-ok">0</strong></span>
+          <span class="combo-pill" id="hud-combo">🔥 ×0</span>
+        </div>
+        <button type="button" id="quit-btn" class="ghost-btn compact-btn" data-i18n="quitBtn">إنهاء</button>
+      </div>
+      <div class="sig-arena">
+        <p id="sig-msg" style="font-weight:900;font-size:1.05rem;min-height:26px;margin:0;"></p>
+        <div id="sig-pods" class="sig-pods" dir="ltr"></div>
+      </div>
+    </main>
+  </div>
+  <div id="countdown-overlay" class="countdown-overlay hidden"><div class="countdown-card"><div class="countdown-label" data-i18n="readyMsg">استعد...</div><div class="countdown-number" id="countdown-num">1</div></div></div>
+  <div id="result-dialog-overlay" class="dialog-overlay hidden"><div class="dialog-card"><h2 style="text-align:center" data-i18n="doneTitle">نتيجة الإشارة السريعة</h2><div id="res-stars"></div><div class="results-summary-grid" id="res-summary" style="margin-bottom:14px"></div><div id="res-reward" class="reward-banner hidden"></div><div class="result-actions" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button type="button" id="retry-btn" class="primary-btn compact-btn" data-i18n="retryBtn">العب مجدداً</button><a href="speed.html" class="ghost-btn compact-btn" data-i18n="backHub">→ ألعاب السرعة</a></div></div></div>
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { sound, formatDigits, api, getAuthToken, registerPWA, bindFullscreenButton, getStarCount, renderStarsHtml, launchConfetti, showTutorial } = window.QuizPlatform;
+      const TOTAL = 15;
+      const I18N = {
+        ar: { pageTitle:"Mathgame — الإشارة السريعة", gameTitle:"الإشارة السريعة", gameSub:"اضغط الكرة الخضراء فوراً وتجنب الفخاخ الحمراء والصفراء!", backHub:"→ ألعاب السرعة", diffLabel:"سرعة الإشارة", diffEasy:"سهل (٣ مصابيح)", diffMed:"متوسط (٦ مصابيح أسرع)", diffHard:"برق (٩ مصابيح + فخاخ)", startBtn:"ابدأ اختبار ردة الفعل ⚡", roundLabel:"إشارة:", okLabel:"صحيح:", quitBtn:"إنهاء", readyMsg:"استعد...", doneTitle:"نتيجة الإشارة السريعة", retryBtn:"العب مجدداً", statOk:"استجابة صحيحة", statWrong:"أخطاء", statCombo:"متوسط السرعة", statAcc:"الدقة", waitHint:"راقب المصابيح... اضغط الأخضر فقط!", trapHint:"⛔ فخ أحمر — لا تضغط!", rewardFmt:"+{pts} نقطة • +{gems} 💎" },
+        en: { pageTitle:"Mathgame — Reflex Signal", gameTitle:"Reflex Signal", gameSub:"Tap the GREEN orb immediately and hold back on RED traps!", backHub:"← Speed Games", diffLabel:"Signal Mode", diffEasy:"Easy (3 Orbs)", diffMed:"Medium (6 Orbs)", diffHard:"Lightning (9 Orbs + Traps)", startBtn:"Start Reflex Test ⚡", roundLabel:"Signal:", okLabel:"Hits:", quitBtn:"Finish", readyMsg:"Get Ready...", doneTitle:"Reflex Signal Results", retryBtn:"Play Again", statOk:"Clean Hits", statWrong:"Errors", statCombo:"Avg Reflex", statAcc:"Accuracy", waitHint:"Watch closely... tap GREEN only!", trapHint:"⛔ Red Trap — Hold back!", rewardFmt:"+{pts} pts • +{gems} 💎" }
+      };
+      const TUT = [
+        { icon:"🟢", titleAr:"اضغط الأخضر بسرعة البرق", titleEn:"Tap Green Instantly", descAr:"فور إضاءة المصباح الأخضر اضغط عليه بأقصى سرعة.", descEn:"Tap the glowing green orb the instant it lights up." },
+        { icon:"🔴", titleAr:"احذر الفخ الأحمر", titleEn:"Ignore Red Traps", descAr:"إذا أضاء المصباح باللون الأحمر لا تلمسه وانتظر زواله!", descEn:"Do NOT tap red traps—holding back earns a point!" },
+        { icon:"⚡", titleAr:"قياس سرعة البديهة", titleEn:"Millisecond Reflexes", descAr:"١٥ جولة سريعة لرفع دقة وسرعة الاستجابة البصرية.", descEn:"15 rapid signals measuring reaction & impulse control." }
+      ];
+      let lang=localStorage.getItem("mul_quiz_lang_v1")==="en"?"en":"ar";
+      let diff="easy", running=false, step=0, ok=0, wrong=0, combo=0, maxCombo=0, activeIdx=-1, activeColor="", litAt=0, timer=null, reactionSum=0, reactionCnt=0;
+      const t=(k)=>I18N[lang][k]||k;
+      function applyLang(nl){lang=nl==="en"?"en":"ar";localStorage.setItem("mul_quiz_lang_v1",lang);document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";document.title=t("pageTitle");document.querySelectorAll("[data-i18n]").forEach((e)=>e.textContent=t(e.dataset.i18n));document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.classList.toggle("active",b.dataset.lang===lang));updateHud();}
+      function updateHud(){document.getElementById("hud-round").textContent=formatDigits(`${Math.min(step+1,TOTAL)} / ${TOTAL}`,lang);document.getElementById("hud-ok").textContent=formatDigits(ok,lang);document.getElementById("hud-combo").textContent=`🔥 ×${formatDigits(combo,lang)}`;}
+
+      function buildPods(){
+        const cnt=diff==="easy"?3:diff==="medium"?6:9;
+        const box=document.getElementById("sig-pods");
+        box.innerHTML=Array.from({length:cnt},(_,i)=>`<button type="button" class="sig-orb" data-i="${i}"></button>`).join("");
+        box.querySelectorAll(".sig-orb").forEach((b)=>b.addEventListener("click",()=>tapOrb(Number(b.dataset.i))));
+      }
+
+      function clearOrbs(){
+        activeIdx=-1; activeColor="";
+        document.querySelectorAll("#sig-pods .sig-orb").forEach((b)=>{ b.className="sig-orb"; b.textContent=""; });
+      }
+
+      function nextSignal(){
+        clearTimeout(timer); clearOrbs();
+        if(!running) return;
+        if(step>=TOTAL){ endGame(); return; }
+        updateHud();
+        document.getElementById("sig-msg").textContent=t("waitHint");
+        const delay = 450 + Math.floor(Math.random()*650);
+        timer = setTimeout(()=>{
+          if(!running) return;
+          const cnt=diff==="easy"?3:diff==="medium"?6:9;
+          activeIdx=Math.floor(Math.random()*cnt);
+          const isTrap = Math.random() < (diff==="easy"?0.22:diff==="medium"?0.3:0.36);
+          activeColor = isTrap ? "red" : "green";
+          const orb = document.querySelector(`#sig-pods .sig-orb[data-i="${activeIdx}"]`);
+          if(orb){ orb.classList.add(activeColor); orb.textContent = isTrap ? "✖" : "⚡"; }
+          litAt = performance.now();
+          const windowMs = isTrap ? (diff==="hard"?850:1050) : (diff==="easy"?1500:diff==="medium"?1150:920);
+          timer = setTimeout(()=>{
+            if(!running) return;
+            if(activeColor==="red"){ ok++; combo++; if(combo>maxCombo)maxCombo=combo; sound.playCorrect(); }
+            else { wrong++; combo=0; sound.playWrong(); }
+            step++; nextSignal();
+          }, windowMs);
+        }, delay);
+      }
+
+      function tapOrb(idx){
+        if(!running) return;
+        if(activeIdx===-1 || idx!==activeIdx){ wrong++; combo=0; sound.playWrong(); updateHud(); return; }
+        clearTimeout(timer);
+        if(activeColor==="green"){
+          const ms = Math.round(performance.now() - litAt);
+          reactionSum += ms; reactionCnt++;
+          ok++; combo++; if(combo>maxCombo)maxCombo=combo; sound.playCombo(combo);
+          document.getElementById("sig-msg").textContent = `⚡ ${formatDigits(ms,lang)} ms!`;
+        } else {
+          wrong++; combo=0; sound.playWrong();
+          document.getElementById("sig-msg").textContent = t("trapHint");
+        }
+        clearOrbs(); step++; updateHud();
+        timer = setTimeout(nextSignal, 320);
+      }
+
+      async function endGame(){
+        running=false; clearTimeout(timer);
+        const total=Math.max(1,ok+wrong), percent=Math.round((ok/total)*100), stars=getStarCount(percent);
+        const avgMs=reactionCnt?Math.round(reactionSum/reactionCnt):450;
+        const avgSec=(avgMs/1000).toFixed(2);
+        document.getElementById("play-view").classList.add("hidden");
+        document.getElementById("res-stars").innerHTML=renderStarsHtml(stars);
+        document.getElementById("res-summary").innerHTML=`<div class="stat-box"><span class="stat-label">${t("statOk")}</span><strong class="stat-value">${formatDigits(ok,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statWrong")}</span><strong class="stat-value">${formatDigits(wrong,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statCombo")}</span><strong class="stat-value">${formatDigits(avgMs,lang)} ms</strong></div><div class="stat-box"><span class="stat-label">${t("statAcc")}</span><strong class="stat-value">${formatDigits(percent,lang)}%</strong></div>`;
+        document.getElementById("result-dialog-overlay").classList.remove("hidden");
+        sound.playStars(stars); if(percent>=80||stars===3) launchConfetti();
+        if(getAuthToken()&&ok>0){
+          try{
+            const r=await api("/api/attempts",{method:"POST",body:JSON.stringify({quizType:"express",modeLabel:diff,total,correct:ok,wrong,timeout:0,percent,avgSec,pointsEarned:ok*2+maxCombo,gemsEarned:Math.max(1,Math.floor(ok/5)+(stars===3?2:0)),details:[]})});
+            const rw=document.getElementById("res-reward"); rw.textContent=formatDigits(t("rewardFmt").replace("{pts}",r.pointsEarned).replace("{gems}",r.gemsEarned),lang); rw.classList.remove("hidden");
+          }catch{}
+        }
+      }
+      function startNow(){document.getElementById("setup-view").classList.add("hidden");document.getElementById("result-dialog-overlay").classList.add("hidden");document.getElementById("play-view").classList.remove("hidden");step=0;ok=0;wrong=0;combo=0;maxCombo=0;reactionSum=0;reactionCnt=0;running=true;buildPods();nextSignal();}
+      function runCD(){const o=document.getElementById("countdown-overlay"),n=document.getElementById("countdown-num");o.classList.remove("hidden");let s=1;const f=()=>{n.textContent=formatDigits(s,lang);n.classList.remove("pop");void n.offsetWidth;n.classList.add("pop");sound.playCountdownStep(4-s);if(s>=3)setTimeout(()=>{o.classList.add("hidden");startNow();},650);else{s++;setTimeout(f,750);}};f();}
+      document.querySelectorAll("#diff-group .seg-btn").forEach((b)=>b.addEventListener("click",()=>{diff=b.dataset.diff;document.querySelectorAll("#diff-group .seg-btn").forEach((x)=>x.classList.toggle("active",x===b));}));
+      document.getElementById("start-btn").addEventListener("click",()=>showTutorial("express",TUT,lang,runCD,false));
+      document.getElementById("help-tut-btn").addEventListener("click",()=>showTutorial("express",TUT,lang,()=>{},true));
+      document.getElementById("quit-btn").addEventListener("click",endGame);
+      document.getElementById("retry-btn").addEventListener("click",()=>{document.getElementById("result-dialog-overlay").classList.add("hidden");runCD();});
+      document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.addEventListener("click",()=>applyLang(b.dataset.lang)));
+      const sb=document.getElementById("sound-toggle-btn"); sb.textContent=sound.isMuted()?"🔇":"🔊"; sb.addEventListener("click",()=>{sb.textContent=sound.toggleMute()?"🔇":"🔊";});
+      document.documentElement.setAttribute("data-theme", localStorage.getItem("mul_quiz_theme_v1") || "midnight");
+      applyLang(lang); bindFullscreenButton("fullscreen-toggle-btn"); registerPWA();
+    })();
+  </script>
+</body>
+</html>
