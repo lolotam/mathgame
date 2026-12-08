@@ -59,7 +59,7 @@ window.QuizPlatform = (() => {
     return next;
   }
 
-  function playTone(freq, duration, type = "sine", delay = 0, gainVal = 0.14) {
+  function playTone(freq, duration, type = "sine", delay = 0, gainVal = 0.16) {
     if (isMuted()) return;
     const ctx = getAudioCtx();
     if (!ctx) return;
@@ -68,52 +68,108 @@ window.QuizPlatform = (() => {
     const gain = ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
-    gain.gain.setValueAtTime(gainVal, now);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(gainVal, now + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + duration);
+    osc.stop(now + duration + 0.02);
+  }
+
+  function playSparkleBurst(delay = 0) {
+    if (isMuted()) return;
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const dur = 0.35;
+    const bufSize = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.35));
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = 3200;
+    filter.Q.value = 1.4;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.09, ctx.currentTime + delay);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + dur);
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(ctx.destination);
+    src.start(ctx.currentTime + delay);
   }
 
   const sound = {
     isMuted,
     toggleMute,
+    playClick() {
+      playTone(420, 0.045, "sine", 0, 0.08);
+    },
     playCorrect() {
-      playTone(587.33, 0.1, "triangle", 0, 0.14);
-      playTone(880, 0.16, "triangle", 0.07, 0.14);
+      playTone(587.33, 0.11, "triangle", 0, 0.16);
+      playTone(880, 0.18, "triangle", 0.06, 0.16);
+      playTone(1174.66, 0.2, "sine", 0.1, 0.08);
     },
     playCombo(streak = 1) {
-      // Ascending combo pitch (multip1 -> multip6+ style)
-      const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
+      const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
       const idx = Math.min(scale.length - 1, Math.max(0, Number(streak) - 1));
       const base = scale[idx];
-      playTone(base, 0.11, "triangle", 0, 0.14);
-      playTone(base * 1.25, 0.16, "triangle", 0.06, 0.13);
+      playTone(base, 0.12, "triangle", 0, 0.16);
+      playTone(base * 1.25, 0.18, "triangle", 0.05, 0.15);
+      if (streak >= 3) playTone(base * 2, 0.22, "sine", 0.08, 0.09);
     },
     playCountdownStep(step = 1) {
-      const freq = step >= 3 ? 880 : step === 2 ? 660 : 520;
-      playTone(freq, 0.14, "sine", 0, 0.14);
+      const freq = step >= 3 ? 987.77 : step === 2 ? 739.99 : 554.37;
+      playTone(freq, 0.16, "triangle", 0, 0.17);
+      playTone(freq * 0.5, 0.16, "sine", 0, 0.1);
+    },
+    playVictoryFanfare() {
+      // Rich triumphant celebration fanfare: C5 - E5 - G5 - C6 + warm harmonic chord + sparkle
+      const melody = [
+        [523.25, 0.12, 0],
+        [659.25, 0.12, 0.1],
+        [783.99, 0.14, 0.2],
+        [1046.5, 0.55, 0.31],
+      ];
+      melody.forEach(([f, d, dl]) => {
+        playTone(f, d, "triangle", dl, 0.18);
+        playTone(f * 0.5, d, "sine", dl, 0.11);
+      });
+      playTone(1318.51, 0.5, "sine", 0.35, 0.1);
+      playTone(1567.98, 0.55, "sine", 0.4, 0.09);
+      playSparkleBurst(0.28);
+    },
+    playGameOver() {
+      playTone(392.0, 0.16, "triangle", 0, 0.14);
+      playTone(349.23, 0.18, "triangle", 0.14, 0.13);
+      playTone(293.66, 0.35, "sine", 0.28, 0.13);
     },
     playStars(stars = 3) {
-      const notes = [587.33, 783.99, 1046.5];
+      const notes = [659.25, 783.99, 1046.5];
       for (let i = 0; i < Math.min(3, Math.max(0, stars)); i++) {
-        playTone(notes[i], 0.18, "triangle", i * 0.14, 0.15);
+        playTone(notes[i], 0.22, "triangle", i * 0.14, 0.17);
+        playTone(notes[i] * 1.5, 0.2, "sine", i * 0.14 + 0.03, 0.08);
+      }
+      if (stars >= 2) {
+        setTimeout(() => sound.playVictoryFanfare(), 380);
+      } else {
+        setTimeout(() => sound.playGameOver(), 200);
       }
     },
     playWrong() {
-      playTone(220, 0.15, "sawtooth", 0, 0.08);
-      playTone(175, 0.2, "sawtooth", 0.1, 0.08);
+      playTone(210, 0.16, "sawtooth", 0, 0.1);
+      playTone(155, 0.24, "sawtooth", 0.1, 0.1);
     },
     playPowerUp() {
-      playTone(523.25, 0.09, "sine", 0, 0.14);
-      playTone(659.25, 0.09, "sine", 0.06, 0.14);
-      playTone(1046.5, 0.18, "sine", 0.12, 0.14);
+      playTone(523.25, 0.1, "triangle", 0, 0.16);
+      playTone(659.25, 0.1, "triangle", 0.06, 0.16);
+      playTone(1046.5, 0.22, "triangle", 0.12, 0.17);
+      playSparkleBurst(0.1);
     },
     playRankUp() {
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-        playTone(f, 0.2, "triangle", i * 0.09, 0.16);
-      });
+      sound.playVictoryFanfare();
     },
   };
 

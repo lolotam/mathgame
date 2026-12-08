@@ -422,6 +422,15 @@ function generateDuelQuestions(type) {
 
 // 1v1 Named Server Lobbies + Invites + WebRTC Signaling (In-memory)
 const serverRooms = new Map();
+const compVoiceRooms = new Map(); // compCode -> { voiceEnabled, signals, seq, micMuted }
+function getCompVoiceRoom(code) {
+  let r = compVoiceRooms.get(code);
+  if (!r) {
+    r = { voiceEnabled: false, signals: [], seq: 0, micMuted: {} };
+    compVoiceRooms.set(code, r);
+  }
+  return r;
+}
 const serverInvites = new Map(); // username -> [{ code, serverName, hostName, gameType, createdAt }]
 const VALID_LOBBY_GAMES = new Set([
   "multiplication",
@@ -1295,6 +1304,64 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    if (req.method === "POST" && pathname.endsWith("/voice") && pathname.startsWith("/api/competitions/")) {
+      const user = getAuthUser(req);
+      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
+      const code = pathname.split("/")[3];
+      const row = db.prepare("SELECT * FROM competitions WHERE code = ?").get(code);
+      if (!row) return sendJson(res, 404, { error: "COMPETITION_NOT_FOUND" });
+      if (![row.creator_id, row.player1_id, row.player2_id].includes(user.id)) {
+        return sendJson(res, 403, { error: "FORBIDDEN" });
+      }
+      const body = await parseJsonBody(req);
+      const vr = getCompVoiceRoom(code);
+      vr.voiceEnabled = Boolean(body.voiceEnabled);
+      return sendJson(res, 200, { voiceEnabled: vr.voiceEnabled });
+    }
+
+    if (req.method === "POST" && pathname.endsWith("/signal") && pathname.startsWith("/api/competitions/")) {
+      const user = getAuthUser(req);
+      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
+      const code = pathname.split("/")[3];
+      const row = db.prepare("SELECT * FROM competitions WHERE code = ?").get(code);
+      if (!row) return sendJson(res, 404, { error: "COMPETITION_NOT_FOUND" });
+      if (![row.creator_id, row.player1_id, row.player2_id].includes(user.id)) {
+        return sendJson(res, 403, { error: "FORBIDDEN" });
+      }
+      const role = user.id === row.player1_id ? "p1" : user.id === row.player2_id ? "p2" : "sup";
+      const body = await parseJsonBody(req);
+      const vr = getCompVoiceRoom(code);
+      if (typeof body.micMuted === "boolean") vr.micMuted[role] = body.micMuted;
+      if (body.type && body.payload) {
+        vr.seq += 1;
+        vr.signals.push({
+          seq: vr.seq,
+          from: role,
+          to: String(body.to || "all").slice(0, 16),
+          type: String(body.type).slice(0, 24),
+          payload: body.payload,
+        });
+        if (vr.signals.length > 90) vr.signals = vr.signals.slice(-90);
+      }
+      return sendJson(res, 200, { ok: true, seq: vr.seq, voiceEnabled: vr.voiceEnabled });
+    }
+
+    if (req.method === "GET" && pathname.endsWith("/signal") && pathname.startsWith("/api/competitions/")) {
+      const user = getAuthUser(req);
+      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
+      const code = pathname.split("/")[3];
+      const row = db.prepare("SELECT * FROM competitions WHERE code = ?").get(code);
+      if (!row) return sendJson(res, 404, { error: "COMPETITION_NOT_FOUND" });
+      if (![row.creator_id, row.player1_id, row.player2_id].includes(user.id)) {
+        return sendJson(res, 403, { error: "FORBIDDEN" });
+      }
+      const role = user.id === row.player1_id ? "p1" : user.id === row.player2_id ? "p2" : "sup";
+      const after = Number(url.searchParams.get("after") || 0);
+      const vr = getCompVoiceRoom(code);
+      const items = vr.signals.filter((s) => s.seq > after && s.from !== role && (s.to === role || s.to === "all"));
+      return sendJson(res, 200, { voiceEnabled: vr.voiceEnabled, micMuted: vr.micMuted, signals: items, latestSeq: vr.seq });
+    }
+
     if (req.method === "GET" && pathname.startsWith("/api/competitions/")) {
       const user = getAuthUser(req);
       if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
@@ -1306,7 +1373,9 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 403, { error: "FORBIDDEN" });
       }
       const isPlayer = row.player1_id === user.id || row.player2_id === user.id;
-      return sendJson(res, 200, { competition: formatCompetitionRow(row, isPlayer) });
+      const comp = formatCompetitionRow(row, isPlayer);
+      comp.voiceEnabled = getCompVoiceRoom(code).voiceEnabled;
+      return sendJson(res, 200, { competition: comp });
     }
 
     if (req.method === "POST" && pathname.endsWith("/ready") && pathname.startsWith("/api/competitions/")) {
@@ -1543,6 +1612,64 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    if (req.method === "POST" && pathname.endsWith("/voice") && pathname.startsWith("/api/competitions/")) {
+      const user = getAuthUser(req);
+      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
+      const code = pathname.split("/")[3];
+      const row = db.prepare("SELECT * FROM competitions WHERE code = ?").get(code);
+      if (!row) return sendJson(res, 404, { error: "COMPETITION_NOT_FOUND" });
+      if (![row.creator_id, row.player1_id, row.player2_id].includes(user.id)) {
+        return sendJson(res, 403, { error: "FORBIDDEN" });
+      }
+      const body = await parseJsonBody(req);
+      const vr = getCompVoiceRoom(code);
+      vr.voiceEnabled = Boolean(body.voiceEnabled);
+      return sendJson(res, 200, { voiceEnabled: vr.voiceEnabled });
+    }
+
+    if (req.method === "POST" && pathname.endsWith("/signal") && pathname.startsWith("/api/competitions/")) {
+      const user = getAuthUser(req);
+      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
+      const code = pathname.split("/")[3];
+      const row = db.prepare("SELECT * FROM competitions WHERE code = ?").get(code);
+      if (!row) return sendJson(res, 404, { error: "COMPETITION_NOT_FOUND" });
+      if (![row.creator_id, row.player1_id, row.player2_id].includes(user.id)) {
+        return sendJson(res, 403, { error: "FORBIDDEN" });
+      }
+      const role = user.id === row.player1_id ? "p1" : user.id === row.player2_id ? "p2" : "sup";
+      const body = await parseJsonBody(req);
+      const vr = getCompVoiceRoom(code);
+      if (typeof body.micMuted === "boolean") vr.micMuted[role] = body.micMuted;
+      if (body.type && body.payload) {
+        vr.seq += 1;
+        vr.signals.push({
+          seq: vr.seq,
+          from: role,
+          to: String(body.to || "all").slice(0, 16),
+          type: String(body.type).slice(0, 24),
+          payload: body.payload,
+        });
+        if (vr.signals.length > 90) vr.signals = vr.signals.slice(-90);
+      }
+      return sendJson(res, 200, { ok: true, seq: vr.seq, voiceEnabled: vr.voiceEnabled });
+    }
+
+    if (req.method === "GET" && pathname.endsWith("/signal") && pathname.startsWith("/api/competitions/")) {
+      const user = getAuthUser(req);
+      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
+      const code = pathname.split("/")[3];
+      const row = db.prepare("SELECT * FROM competitions WHERE code = ?").get(code);
+      if (!row) return sendJson(res, 404, { error: "COMPETITION_NOT_FOUND" });
+      if (![row.creator_id, row.player1_id, row.player2_id].includes(user.id)) {
+        return sendJson(res, 403, { error: "FORBIDDEN" });
+      }
+      const role = user.id === row.player1_id ? "p1" : user.id === row.player2_id ? "p2" : "sup";
+      const after = Number(url.searchParams.get("after") || 0);
+      const vr = getCompVoiceRoom(code);
+      const items = vr.signals.filter((s) => s.seq > after && s.from !== role && (s.to === role || s.to === "all"));
+      return sendJson(res, 200, { voiceEnabled: vr.voiceEnabled, micMuted: vr.micMuted, signals: items, latestSeq: vr.seq });
+    }
+
     if (req.method === "GET" && pathname.startsWith("/api/competitions/")) {
       const user = getAuthUser(req);
       if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
@@ -1554,7 +1681,9 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 403, { error: "FORBIDDEN" });
       }
       const isPlayer = row.player1_id === user.id || row.player2_id === user.id;
-      return sendJson(res, 200, { competition: formatCompetitionRow(row, isPlayer) });
+      const comp = formatCompetitionRow(row, isPlayer);
+      comp.voiceEnabled = getCompVoiceRoom(code).voiceEnabled;
+      return sendJson(res, 200, { competition: comp });
     }
 
     if (req.method === "POST" && pathname.endsWith("/ready") && pathname.startsWith("/api/competitions/")) {

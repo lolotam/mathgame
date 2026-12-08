@@ -277,6 +277,16 @@
         </div>
         <span id="spec-status-pill" class="rank-pill">🔴 مباشر</span>
       </div>
+      <div class="voice-bar" id="spec-voice-bar" style="margin-top:10px;">
+        <div>
+          <strong id="spec-voice-status">🎙️ صوت مباشر (الأب/المعلم + اللاعبين)</strong>
+          <div class="subtitle" id="spec-voice-hint" style="font-size:0.78rem;">يمكنك فتح الصوت لتتحدث مع اللاعبَين أثناء المسابقة</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button type="button" id="spec-voice-toggle-btn" class="primary-btn compact-btn">🎙️ تفعيل الصوت للجميع</button>
+          <button type="button" id="spec-mic-btn" class="chip-btn hidden">🎙️ المايك مفتوح</button>
+        </div>
+      </div>
       <div class="duel-scoreboard num-font" style="margin: 16px 0;">
         <div class="duel-player-card me">
           <span id="spec-p1-name" class="duel-p-name">—</span>
@@ -294,6 +304,10 @@
     </main>
 
     <main id="duel-play" class="card screen">
+      <div class="voice-bar hidden" id="comp-player-voice-bar">
+        <strong id="comp-voice-lbl">🎙️ الصوت المباشر متاح (الأب + المنافس)</strong>
+        <button type="button" id="comp-mic-btn" class="chip-btn">🎙️ المايك مفتوح</button>
+      </div>
       <div class="duel-scoreboard num-font">
         <div class="duel-player-card me">
           <span id="me-name-lbl" class="duel-p-name">أنت</span>
@@ -345,6 +359,7 @@
 
   <!-- عنصر الصوت البعيد للـ WebRTC -->
   <audio id="remote-voice-audio" autoplay playsinline></audio>
+  <div id="comp-remote-audios" style="display:none;"></div>
 
   <div id="countdown-overlay" class="countdown-overlay hidden" aria-live="assertive">
     <div class="countdown-card">
@@ -1515,15 +1530,22 @@
           compData = competition;
           const isAr = currentLang === "ar";
           const isPlayer = cachedUser && (compData.player1.id === cachedUser.id || compData.player2.id === cachedUser.id);
+          const myCompRole = cachedUser ? (compData.player1.id === cachedUser.id ? "p1" : compData.player2.id === cachedUser.id ? "p2" : "sup") : "sup";
           const p1 = compData.player1;
           const p2 = compData.player2;
+          syncCompMeshVoice(myCompRole, Boolean(compData.voiceEnabled));
           if (compData.status === "finished") {
             clearInterval(srvTimer);
+            stopCompMeshVoice();
             showCompFinalResult();
             return;
           }
           if (!isPlayer) {
             showScreen(compSpectatorScreen);
+            document.getElementById("spec-voice-toggle-btn").textContent = compData.voiceEnabled
+              ? (isAr ? "🔇 إيقاف الصوت" : "🔇 Disable Voice")
+              : (isAr ? "🎙️ تفعيل الصوت للجميع" : "🎙️ Enable Group Voice");
+            document.getElementById("spec-mic-btn").classList.toggle("hidden", !compData.voiceEnabled);
             document.getElementById("spec-sub").textContent =
               `${isAr ? "رمز:" : "Code:"} ${compData.code} • ${formatDigits(compData.totalRounds, currentLang)} ${isAr ? "جولات" : "rounds"}`;
             document.getElementById("spec-p1-name").textContent = `${p1.avatar} ${p1.displayName}`;
@@ -1534,6 +1556,7 @@
             document.getElementById("spec-p2-prog").textContent = `${formatDigits(p2.index, currentLang)}/${formatDigits(compData.totalRounds, currentLang)}`;
             return;
           }
+          document.getElementById("comp-player-voice-bar").classList.toggle("hidden", !compData.voiceEnabled);
           if (compData.status === "waiting") {
             showScreen(compLobbyScreen);
             document.getElementById("comp-matchup-title").textContent = `${p1.avatar} ${p1.displayName}  VS  ${p2.avatar} ${p2.displayName}`;
@@ -1556,6 +1579,136 @@
           }
         } catch {}
       }
+
+      // 3-Way Mesh WebRTC Voice (Parent/Teacher Spectator + Player 1 + Player 2)
+      const compPeers = new Map();
+      let compStream = null;
+      let compMicMuted = false;
+      let compVoiceSeq = 0;
+      let compVoiceTimer = null;
+      let compVoiceBooted = false;
+      let myCompVoiceRole = "";
+
+      function stopCompMeshVoice() {
+        clearInterval(compVoiceTimer);
+        compVoiceTimer = null;
+        compPeers.forEach((p) => { try { p.close(); } catch {} });
+        compPeers.clear();
+        if (compStream) {
+          compStream.getTracks().forEach((tr) => tr.stop());
+          compStream = null;
+        }
+        const box = document.getElementById("comp-remote-audios");
+        if (box) box.innerHTML = "";
+        compVoiceBooted = false;
+        compVoiceSeq = 0;
+      }
+
+      async function createMeshPeer(remoteRole, isInitiator) {
+        if (compPeers.has(remoteRole)) return compPeers.get(remoteRole);
+        const peer = new RTCPeerConnection({
+          iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }],
+        });
+        compPeers.set(remoteRole, peer);
+        if (compStream) compStream.getTracks().forEach((tr) => peer.addTrack(tr, compStream));
+        peer.ontrack = (ev) => {
+          const box = document.getElementById("comp-remote-audios");
+          let au = document.getElementById(`comp-audio-${remoteRole}`);
+          if (!au && box) {
+            au = document.createElement("audio");
+            au.id = `comp-audio-${remoteRole}`;
+            au.autoplay = true;
+            au.playsInline = true;
+            box.appendChild(au);
+          }
+          if (au && ev.streams[0]) au.srcObject = ev.streams[0];
+        };
+        peer.onicecandidate = (ev) => {
+          if (ev.candidate && compCode) {
+            api(`/api/competitions/${compCode}/signal`, {
+              method: "POST",
+              body: JSON.stringify({ to: remoteRole, type: "ice", payload: ev.candidate }),
+            }).catch(() => {});
+          }
+        };
+        if (isInitiator) {
+          const offer = await peer.createOffer();
+          await peer.setLocalDescription(offer);
+          await api(`/api/competitions/${compCode}/signal`, {
+            method: "POST",
+            body: JSON.stringify({ to: remoteRole, type: "offer", payload: offer }),
+          }).catch(() => {});
+        }
+        return peer;
+      }
+
+      async function pollCompVoiceSignals() {
+        if (!compCode || !compVoiceBooted) return;
+        try {
+          const res = await api(`/api/competitions/${compCode}/signal?after=${compVoiceSeq}`);
+          const sigs = res.signals || [];
+          for (const s of sigs) {
+            if (s.seq > compVoiceSeq) compVoiceSeq = s.seq;
+            if (s.type === "offer") {
+              const peer = await createMeshPeer(s.from, false);
+              await peer.setRemoteDescription(new RTCSessionDescription(s.payload));
+              const ans = await peer.createAnswer();
+              await peer.setLocalDescription(ans);
+              await api(`/api/competitions/${compCode}/signal`, {
+                method: "POST",
+                body: JSON.stringify({ to: s.from, type: "answer", payload: ans }),
+              });
+            } else if (s.type === "answer") {
+              const peer = compPeers.get(s.from);
+              if (peer) await peer.setRemoteDescription(new RTCSessionDescription(s.payload));
+            } else if (s.type === "ice") {
+              const peer = compPeers.get(s.from);
+              if (peer) await peer.addIceCandidate(new RTCIceCandidate(s.payload)).catch(() => {});
+            }
+          }
+        } catch {}
+      }
+
+      async function syncCompMeshVoice(role, enabled) {
+        myCompVoiceRole = role;
+        if (!enabled) {
+          if (compVoiceBooted) stopCompMeshVoice();
+          return;
+        }
+        if (compVoiceBooted) return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.RTCPeerConnection) return;
+        compVoiceBooted = true;
+        try {
+          compStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          compStream.getAudioTracks().forEach((tr) => { tr.enabled = !compMicMuted; });
+          const others = ["p1", "p2", "sup"].filter((r) => r !== role);
+          for (const other of others) {
+            // Alphabetical tie-breaker so exactly one side initiates Offer per pair!
+            await createMeshPeer(other, role < other);
+          }
+          compVoiceTimer = setInterval(pollCompVoiceSignals, 900);
+        } catch {
+          compVoiceBooted = false;
+        }
+      }
+
+      function toggleCompMic() {
+        compMicMuted = !compMicMuted;
+        if (compStream) compStream.getAudioTracks().forEach((tr) => { tr.enabled = !compMicMuted; });
+        const isAr = currentLang === "ar";
+        const label = compMicMuted ? (isAr ? "🔇 المايك مكتوم" : "🔇 Muted") : (isAr ? "🎙️ المايك مفتوح" : "🎙️ Mic Live");
+        document.getElementById("spec-mic-btn").textContent = label;
+        document.getElementById("comp-mic-btn").textContent = label;
+      }
+
+      document.getElementById("spec-voice-toggle-btn").addEventListener("click", async () => {
+        if (!compCode || !compData) return;
+        const nextVal = !compData.voiceEnabled;
+        await api(`/api/competitions/${compCode}/voice`, { method: "POST", body: JSON.stringify({ voiceEnabled: nextVal }) }).catch(() => {});
+        pollCompetition();
+      });
+      document.getElementById("spec-mic-btn").addEventListener("click", toggleCompMic);
+      document.getElementById("comp-mic-btn").addEventListener("click", toggleCompMic);
 
       document.getElementById("comp-ready-btn").addEventListener("click", async () => {
         const { competition } = await api(`/api/competitions/${compCode}/ready`, { method: "POST" }).catch(() => ({}));
