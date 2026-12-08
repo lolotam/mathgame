@@ -1,4 +1,4 @@
-const CACHE_NAME = "iq-champions-v3";
+const CACHE_NAME = "iq-champions-v4";
 const STATIC_ASSETS = [
   "/",
   "/index.html",

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0284c7" />
-  <title>Mathgame — تحدي السيرفرات ١ ضد ١</title>
+  <title>Mathgame — تحدي السيرفرات الجماعي (٢–١٠ لاعبين)</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" href="/icons/app-icon.png" />
   <link rel="shortcut icon" href="/icons/favicon.ico" />
@@ -26,8 +26,8 @@
         <div class="brand">
           <span class="brand-icon" aria-hidden="true">⚔️</span>
           <div>
-            <h1 data-i18n="duelTitle">Mathgame — تحدي السيرفرات ١ ضد ١</h1>
-            <p class="subtitle" data-i18n="duelSub">أنشئ سيرفراً أو انضم لقائمة السيرفرات والعب بالشاشة المنقسمة مع صوت مباشر</p>
+            <h1 data-i18n="duelTitle">Mathgame — ساحة السيرفرات والتحدي الجماعي</h1>
+            <p class="subtitle" data-i18n="duelSub">أنشئ سيرفراً حتى ١٠ لاعبين واختر أي لعبة من الأقسام الـ ٦ مع محادثة صوتية حية</p>
           </div>
         </div>
 
@@ -43,7 +43,54 @@
       </div>
     </header>
 
-    <!-- شاشة السيرفرات (إنشاء سيرفر باسم + قائمة السيرفرات + الدعوات) -->
+    <!-- =====================================================================
+         شريط السيرفر المتصل + طلبات الموافقة العائمة + المربعات المصغرة للاعبين
+         يظل ظاهراً طوال فترة الاتصال بالسيرفر (اختيار الكروت + اللعب + النتائج)
+         ===================================================================== -->
+    <section id="connected-server-header" class="hidden">
+      <div class="connected-srv-bar">
+        <div class="srv-bar-top">
+          <div class="srv-conn-identity">
+            <span class="srv-live-dot" aria-hidden="true"></span>
+            <strong id="conn-srv-title" style="font-size:1rem;">—</strong>
+            <span id="conn-srv-code" class="rank-pill num-font">#—</span>
+            <span id="conn-srv-count" class="stat-pill num-font">👥 ١ / ٤</span>
+            <span id="conn-srv-game" class="stat-pill">🎮 —</span>
+          </div>
+
+          <div class="srv-bar-actions">
+            <!-- تحكم الصوت الحي: الأدمن يوقف/يشغل صوت الغرفة، وكل لاعب يوقف/يشغل مايكه وسماعته بكليكة -->
+            <button type="button" id="srv-host-voice-btn" class="srv-voice-pill hidden">🔊 صوت الغرفة</button>
+            <button type="button" id="srv-my-mic-btn" class="srv-voice-pill hidden">🎙️ المايك</button>
+            <button type="button" id="srv-speaker-btn" class="srv-voice-pill hidden">🔈 السماعة</button>
+
+            <button type="button" id="srv-toggle-invite-btn" class="chip-btn hidden" data-i18n="inviteQuickBtn">➕ دعوة</button>
+            <button type="button" id="srv-leave-btn" class="ghost-btn compact-btn" data-i18n="leaveRoomBtn">🚪 مغادرة</button>
+            <button type="button" id="srv-close-btn" class="chip-btn danger-ghost hidden" data-i18n="closeSrvBtn">🛑 إيقاف السيرفر</button>
+          </div>
+        </div>
+
+        <div id="voice-conn-hint" class="subtitle" style="font-size:0.77rem;margin-top:4px;"></div>
+
+        <!-- دعوة سريعة باسم المستخدم (للأدمن في أي وقت) -->
+        <div id="srv-inline-invite-row" class="hidden" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input type="text" id="lobby-invite-user" class="text-input" dir="ltr" placeholder="username" style="max-width:220px;height:38px;" />
+          <button type="button" id="lobby-invite-btn" class="primary-btn compact-btn" data-i18n="sendInviteBtn">إرسال دعوة</button>
+          <span id="lobby-invite-msg" class="hint-text hidden" style="margin:0;"></span>
+        </div>
+
+        <!-- إشعار انتقال ملكية السيرفر (الأدمن الجديد) -->
+        <p id="host-handover-notice" class="hint-text hidden" style="margin:8px 0 0;font-weight:800;color:var(--good);"></p>
+
+        <!-- قائمة طلبات الدخول المعلقة — تظهر للأدمن فوراً في أي شاشة داخل السيرفر! -->
+        <div id="global-approval-queue" class="global-approval-queue hidden"></div>
+      </div>
+
+      <!-- المربعات الصغيرة العلوية للاعبين (تتصاغر تلقائياً من ٢ حتى ١٠ لاعبين وتعرض النتائج والمركز فور الانتهاء) -->
+      <div id="srv-mini-players-strip" class="mini-players-strip num-font"></div>
+    </section>
+
+    <!-- ١. شاشة قائمة السيرفرات وإنشاء سيرفر جديد -->
     <main id="duel-lobby" class="card screen active">
       <div id="duel-invites-banner" class="invite-toast-bar hidden"></div>
 
@@ -53,7 +100,7 @@
       </div>
 
       <div class="duel-split">
-        <!-- إنشاء سيرفر باسم -->
+        <!-- إنشاء سيرفر باسم وتحديد عدد اللاعبين حتى ١٠ -->
         <section class="duel-panel">
           <h3 data-i18n="createServerTitle">🖥️ إنشاء سيرفر جديد (أنت الأدمن)</h3>
           <div class="form-field" style="margin-bottom:10px;">
@@ -64,16 +111,19 @@
             <label for="srv-pass-input" data-i18n="srvPassLbl">كلمة المرور (اختياري)</label>
             <input type="password" id="srv-pass-input" class="text-input" maxlength="24" placeholder="اتركه فارغاً ليكون مفتوحاً" />
           </div>
-          <div class="form-field" style="margin-bottom:10px;">
-            <label for="srv-game-select" data-i18n="srvGameLbl">اختر اللعبة</label>
-            <select id="srv-game-select" class="text-input">
-              <option value="multiplication" data-i18n="gMul">جدول الضرب والقسمة (×÷)</option>
-              <option value="addition" data-i18n="gAdd">الجمع والطرح السريع (+−)</option>
-              <option value="chalkboard" data-i18n="gChalk">مقارنة اللوح (⚖️)</option>
-              <option value="squares" data-i18n="gSquares">مربعات المجموع (🟦)</option>
-              <option value="raindrops" data-i18n="gRain">مطر المعادلات (🌧️)</option>
-              <option value="estimation" data-i18n="gEst">التقدير الذكي (🎯)</option>
-            </select>
+          <div class="form-field" style="margin-bottom:12px;">
+            <label data-i18n="srvMaxPlayersLbl">عدد الأشخاص المسموح في السيرفر (الحد الأقصى ١٠)</label>
+            <div id="srv-max-pills" class="srv-max-pills num-font">
+              <button type="button" class="srv-max-pill" data-max="2">٢</button>
+              <button type="button" class="srv-max-pill" data-max="3">٣</button>
+              <button type="button" class="srv-max-pill active" data-max="4">٤</button>
+              <button type="button" class="srv-max-pill" data-max="5">٥</button>
+              <button type="button" class="srv-max-pill" data-max="6">٦</button>
+              <button type="button" class="srv-max-pill" data-max="7">٧</button>
+              <button type="button" class="srv-max-pill" data-max="8">٨</button>
+              <button type="button" class="srv-max-pill" data-max="9">٩</button>
+              <button type="button" class="srv-max-pill" data-max="10">١٠</button>
+            </div>
           </div>
           <div class="form-field" style="margin-bottom:10px;">
             <label for="srv-invites-input" data-i18n="srvInviteLbl">دعوة مستخدمين بالاسم (اختياري)</label>
@@ -81,15 +131,15 @@
           </div>
           <label class="tut-skip-label" style="justify-content:flex-start;margin-bottom:12px;">
             <input type="checkbox" id="srv-voice-check" checked />
-            <span data-i18n="voiceAllowLbl">🎙️ تفعيل المحادثة الصوتية بين اللاعبين</span>
+            <span data-i18n="voiceAllowLbl">🎙️ تفعيل المحادثة الصوتية الحية (قابلة للتشغيل والإيقاف داخل السيرفر)</span>
           </label>
-          <button type="button" id="create-server-btn" class="primary-btn" data-i18n="createServerBtn">إنشاء السيرفر والانتظار</button>
+          <button type="button" id="create-server-btn" class="primary-btn" data-i18n="createServerBtn">إنشاء السيرفر واختيار لعبة التحدي ▶</button>
         </section>
 
         <!-- قائمة السيرفرات الحالية -->
         <section class="duel-panel">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-            <h3 style="margin:0;" data-i18n="serversListTitle">🌐 قائمة السيرفرات الحالية</h3>
+            <h3 style="margin:0;" data-i18n="serversListTitle">🌐 قائمة السيرفرات النشطة</h3>
             <button type="button" id="refresh-servers-btn" class="chip-btn" title="تحديث">🔄</button>
           </div>
           <div id="servers-list" class="servers-list"></div>
@@ -106,149 +156,53 @@
       <p id="duel-error" class="hint-text error hidden" style="margin-top: 10px;"></p>
     </main>
 
-    <!-- شاشة انتظار موافقة صاحب السيرفر -->
+    <!-- ٢. شاشة انتظار موافقة أدمن السيرفر -->
     <main id="srv-pending-wait" class="card screen" style="text-align: center;">
       <div style="font-size:3rem;margin-bottom:8px;">⏳</div>
-      <h2 data-i18n="pendingWaitTitle">في انتظار موافقة صاحب السيرفر...</h2>
+      <h2 data-i18n="pendingWaitTitle">في انتظار موافقة أدمن السيرفر...</h2>
       <p id="pending-srv-label" class="subtitle" style="margin-bottom:16px;">—</p>
       <button type="button" id="cancel-pending-btn" class="ghost-btn compact-btn" data-i18n="cancelJoinBtn">إلغاء الطلب</button>
     </main>
 
-    <!-- شاشة لوبي السيرفر (٢ لاعبين فقط + أدمن يوافق ويختار اللعبة ويبدأ) -->
+    <!-- ٣. شاشة اختيار اللعبة والكروت ثلاثية الأبعاد (الأقسام الـ ٦ = ٣٧ لعبة) داخل السيرفر المتصل -->
     <main id="srv-room-lobby" class="card screen">
-      <div class="group-header">
-        <div>
-          <h2 id="lobby-srv-name">—</h2>
-          <p class="subtitle num-font"><span data-i18n="roomCodeLbl">رمز الغرفة:</span> <strong id="lobby-srv-code">—</strong></p>
-        </div>
-        <button type="button" id="leave-srv-btn" class="ghost-btn compact-btn" data-i18n="leaveRoomBtn">مغادرة الغرفة</button>
-      </div>
-
-      <!-- شريط الصوت المباشر (WebRTC) -->
-      <div class="voice-bar" id="lobby-voice-bar">
-        <div>
-          <strong id="lobby-voice-status">🎙️ الصوت: مغلق</strong>
-          <div class="subtitle" id="voice-conn-hint" style="font-size:0.78rem;"></div>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <label id="host-voice-toggle-wrap" class="tut-skip-label hidden" style="margin:0;">
-            <input type="checkbox" id="lobby-host-voice-check" />
-            <span data-i18n="hostVoiceSwitch">السماح بالصوت</span>
-          </label>
-          <button type="button" id="lobby-mic-btn" class="chip-btn hidden">🎙️ فتح المايك</button>
-        </div>
-      </div>
-
-      <!-- بطاقة اللاعبين (٢ فقط) -->
-      <div class="duel-scoreboard num-font" style="margin-bottom:14px;">
-        <div class="duel-player-card me">
-          <span id="l-p1-name" class="duel-p-name">👑 —</span>
-          <span class="duel-p-prog" data-i18n="hostRole">صاحب السيرفر (الأدمن)</span>
-        </div>
-        <div class="duel-vs">VS</div>
-        <div class="duel-player-card opp">
-          <span id="l-p2-name" class="duel-p-name">⏳ في انتظار لاعب...</span>
-          <span id="l-p2-status" class="duel-p-prog">—</span>
-        </div>
-      </div>
-
-      <!-- طلب دخول معلق للأدمن -->
-      <div id="host-approval-card" class="approval-card hidden">
-        <div>
-          <strong>🔔 <span data-i18n="joinReqLbl">طلب دخول جديد:</span></strong>
-          <span id="pending-req-user" style="font-weight:800;margin-inline-start:6px;">—</span>
-        </div>
-        <div style="display:flex;gap:8px;">
-          <button type="button" id="approve-req-btn" class="primary-btn compact-btn" data-i18n="approveBtn">✓ موافقة</button>
-          <button type="button" id="reject-req-btn" class="ghost-btn compact-btn" data-i18n="rejectBtn">✕ رفض</button>
-        </div>
-      </div>
-
-      <!-- تحكم الأدمن: دعوة مستخدم + اختيار اللعبة + بدء -->
-      <p id="host-handover-notice" class="hint-text hidden" style="margin-top:10px;font-weight:800;color:var(--good);"></p>
-      <div id="host-admin-controls" class="hidden" style="border-top:1px solid var(--border);padding-top:14px;margin-top:10px;">
-        <div class="duel-split" style="margin-bottom:14px;">
-          <div class="form-field">
-            <label for="lobby-invite-user" data-i18n="inviteMoreLbl">دعوة لاعب باسم المستخدم</label>
-            <div style="display:flex;gap:8px;">
-              <input type="text" id="lobby-invite-user" class="text-input" dir="ltr" placeholder="username" />
-              <button type="button" id="lobby-invite-btn" class="ghost-btn compact-btn" data-i18n="sendInviteBtn">إرسال</button>
-            </div>
-            <span id="lobby-invite-msg" class="hint-text hidden"></span>
-          </div>
-          <div class="form-field">
-            <label for="lobby-game-select" data-i18n="hostPickGame">اللعبة المختارة للتحدي</label>
-            <select id="lobby-game-select" class="text-input">
-              <option value="multiplication" data-i18n="gMul">جدول الضرب والقسمة (×÷)</option>
-              <option value="addition" data-i18n="gAdd">الجمع والطرح السريع (+−)</option>
-              <option value="chalkboard" data-i18n="gChalk">مقارنة اللوح (⚖️)</option>
-              <option value="squares" data-i18n="gSquares">مربعات المجموع (🟦)</option>
-              <option value="raindrops" data-i18n="gRain">مطر المعادلات (🌧️)</option>
-              <option value="estimation" data-i18n="gEst">التقدير الذكي (🎯)</option>
-            </select>
+      <div class="srv-selected-banner">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <img id="picker-sel-thumb" src="icons/games/multiplication.jpg" alt="" style="width:74px;height:46px;object-fit:cover;border-radius:10px;border:1.5px solid var(--primary);" />
+          <div>
+            <div class="subtitle" style="font-size:0.78rem;" data-i18n="currentChallengeLbl">التحدي المختار حالياً في السيرفر:</div>
+            <strong id="picker-sel-title" style="font-size:1.1rem;">—</strong>
+            <div id="picker-suggestion-note" class="subtitle hidden" style="color:#facc15;font-weight:800;font-size:0.8rem;"></div>
           </div>
         </div>
-        <button type="button" id="host-start-btn" class="primary-btn" disabled data-i18n="hostStartBtn">بدء التحدي بالشاشة المنقسمة ▶</button>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span id="picker-wait-hint" class="subtitle" style="font-weight:800;"></span>
+          <button type="button" id="host-start-btn" class="primary-btn hidden" disabled data-i18n="hostStartBtn">⚔️ ابدأ التحدي الآن!</button>
+        </div>
       </div>
 
-      <!-- رسالة الضيف بانتظار الأدمن -->
-      <div id="guest-wait-controls" class="hidden" style="text-align:center;padding:12px;">
-        <p id="guest-selected-game-lbl" style="font-weight:800;color:var(--primary);margin-bottom:6px;"></p>
-        <p class="subtitle" data-i18n="guestWaitStart">في انتظار صاحب السيرفر لاختيار اللعبة وبدء التحدي...</p>
-      </div>
+      <!-- تبويبات الأقسام الـ ٦ -->
+      <div id="srv-domain-tabs" class="srv-domain-tabs"></div>
+
+      <!-- شبكة كروت الألعاب الـ ٣٧ ثلاثية الأبعاد -->
+      <div id="srv-picker-grid" class="srv-picker-grid"></div>
     </main>
 
-    <!-- شاشة السباق بالشاشة المنقسمة ١ ضد ١ -->
+    <!-- ٤. شاشة التحدي الرئيسية للاعب (مع بقاء مربعات اللاعبين المصغرة بالأعلى) -->
     <main id="split-arena-screen" class="card screen">
-      <div class="quiz-topbar" style="margin-bottom:10px;">
-        <div class="hud-stats">
-          <span class="stat-pill" id="arena-game-pill">—</span>
-          <button type="button" id="arena-mic-btn" class="chip-btn hidden">🎙️ المايك</button>
+      <div class="split-pane-head" style="margin-bottom:8px;">
+        <strong id="sp-me-name">أنت</strong>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;" class="num-font">
+          <span class="combo-pill" id="sp-me-combo">🔥 ×0</span>
+          <span class="stat-pill"><strong id="sp-me-score">0</strong> ★</span>
+          <span class="stat-pill" id="sp-me-prog">0 / 10</span>
         </div>
-        <button type="button" id="arena-leave-btn" class="ghost-btn compact-btn" data-i18n="leaveRoomBtn">خروج</button>
       </div>
-
-      <div class="split-arena">
-        <!-- نصف اللاعب الحالي (اللعبة التفاعلية) -->
-        <section class="split-pane me">
-          <div class="split-pane-head">
-            <strong id="sp-me-name">أنت</strong>
-            <div style="display:flex;gap:8px;align-items:center;" class="num-font">
-              <span class="combo-pill" id="sp-me-combo">🔥 ×0</span>
-              <span class="stat-pill"><strong id="sp-me-score">0</strong> ★</span>
-              <span class="stat-pill" id="sp-me-prog">0 / 10</span>
-            </div>
-          </div>
-          <div class="progress-track">
-            <div id="sp-me-bar" class="progress-fill" style="width:0%"></div>
-          </div>
-          <div id="split-game-body"></div>
-          <p id="sp-me-feedback" class="feedback-badge" style="min-height:24px;text-align:center;"></p>
-        </section>
-
-        <!-- نصف المنافس المباشر -->
-        <section class="split-pane opponent">
-          <div class="split-pane-head">
-            <strong id="sp-opp-name">المنافس</strong>
-            <div style="display:flex;gap:8px;align-items:center;" class="num-font">
-              <span id="sp-opp-mic" class="stat-pill hidden">🎙️</span>
-              <span class="combo-pill" id="sp-opp-combo">🔥 ×0</span>
-              <span class="stat-pill"><strong id="sp-opp-score">0</strong> ★</span>
-            </div>
-          </div>
-          <div class="progress-track">
-            <div id="sp-opp-bar" class="progress-fill" style="width:0%;background:#f59e0b;"></div>
-          </div>
-          <div class="split-opp-monitor">
-            <div id="sp-opp-avatar" style="font-size:2.4rem;">⭐</div>
-            <div>
-              <div class="subtitle" id="sp-opp-prog-txt">الجولة ١ / ١٠</div>
-              <div class="split-opp-q num-font" id="sp-opp-live-q" dir="ltr">—</div>
-              <div id="sp-opp-status-badge" class="subtitle" style="margin-top:6px;font-weight:800;">⏳</div>
-            </div>
-          </div>
-        </section>
+      <div class="progress-track" style="margin-bottom:12px;">
+        <div id="sp-me-bar" class="progress-fill" style="width:0%"></div>
       </div>
+      <div id="split-game-body" class="duel-main-stage"></div>
+      <p id="sp-me-feedback" class="feedback-badge" style="min-height:24px;text-align:center;margin-top:8px;"></p>
     </main>
 
     <!-- شاشات مسابقات المعلم/ولي الأمر الرسمية (?comp=CODE) -->
@@ -335,37 +289,41 @@
       </div>
     </main>
 
-    <!-- شاشة النتيجة النهائية -->
+    <!-- ٥. شاشة النتيجة النهائية (ترتيب كل اللاعبين + إعادة نفس اللعبة + تغيير اللعبة من الكروت) -->
     <main id="duel-result" class="card screen" style="text-align: center;">
       <div class="score-ring" style="border-color: #fbbf24;">
         <span style="font-size: 3rem;">🏆</span>
       </div>
       <h2 id="duel-winner-title" style="margin-bottom: 8px;">—</h2>
       <div id="duel-result-stars"></div>
-      <p id="duel-final-scores" class="subtitle num-font" style="margin-bottom: 18px;">—</p>
-      <div id="duel-rounds-summary" class="review-list" style="margin-bottom: 18px; text-align: start;"></div>
-      <div id="rematch-invite-box" class="approval-card hidden" style="justify-content:center;flex-direction:column;text-align:center;">
-        <p id="rematch-invite-text" style="font-weight:900;margin-bottom:8px;">—</p>
-        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-          <button type="button" id="rematch-accept-btn" class="primary-btn compact-btn">✓ قبول وبدء المبارزة</button>
-          <button type="button" id="rematch-decline-btn" class="ghost-btn compact-btn">✕ رفض وخروج</button>
-        </div>
-      </div>
+      <p id="duel-final-scores" class="subtitle num-font" style="margin-bottom: 14px;">—</p>
+
+      <!-- جدول ترتيب اللاعبين (١ إلى ١٠) -->
+      <div id="duel-podium-list" class="duel-podium-list num-font"></div>
+      <div id="duel-rounds-summary" class="review-list" style="margin-bottom: 16px; text-align: start;"></div>
+
       <p id="rematch-wait-status" class="hint-text hidden" style="margin-bottom: 12px; font-weight: 800; color: var(--primary);"></p>
-      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-        <button type="button" id="rematch-lobby-btn" class="primary-btn compact-btn hidden" data-i18n="rematchBtn">مبارزة جديدة 🔄</button>
+
+      <!-- أزرار ما بعد الجولة داخل السيرفر المتصل -->
+      <div id="srv-post-round-actions" class="hidden" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;">
+        <button type="button" id="srv-rematch-same-btn" class="primary-btn compact-btn" data-i18n="rematchSameBtn">🔄 إعادة نفس اللعبة</button>
+        <button type="button" id="srv-change-game-btn" class="primary-btn compact-btn" style="background:linear-gradient(135deg,#8b5cf6,#6366f1);" data-i18n="changeGameBtn">🎮 تغيير اللعبة (الأقسام الـ ٦)</button>
+        <button type="button" id="srv-result-leave-btn" class="ghost-btn compact-btn" data-i18n="leaveRoomBtn">🚪 مغادرة السيرفر</button>
+      </div>
+
+      <div id="comp-post-actions" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
         <a href="dashboard.html" id="duel-finish-link" class="ghost-btn compact-btn" style="text-decoration: none;" data-i18n="backToDashBtn">العودة إلى لوحة البطل</a>
       </div>
     </main>
   </div>
 
-  <!-- عنصر الصوت البعيد للـ WebRTC -->
-  <audio id="remote-voice-audio" autoplay playsinline></audio>
+  <!-- عناصر الصوت البعيد لشبكة WebRTC الجماعية -->
+  <div id="srv-remote-audios" style="display:none;"></div>
   <div id="comp-remote-audios" style="display:none;"></div>
 
   <div id="countdown-overlay" class="countdown-overlay hidden" aria-live="assertive">
     <div class="countdown-card">
-      <p class="countdown-label" data-i18n="getReady">استعد للمبارزة!</p>
+      <p class="countdown-label" data-i18n="getReady">استعد للتحدي!</p>
       <div id="countdown-number" class="countdown-number num-font">١</div>
     </div>
   </div>
@@ -373,110 +331,146 @@
   <script src="shared.js"></script>
   <script>
     (() => {
-      const { escapeHtml, sound, formatDigits, getCachedUser, getAuthToken, getApiBase, api, registerPWA, getStarCount, renderStarsHtml, launchConfetti } = window.QuizPlatform;
+      const {
+        GAMES_CATALOG,
+        escapeHtml,
+        sound,
+        formatDigits,
+        getCachedUser,
+        getAuthToken,
+        getApiBase,
+        api,
+        registerPWA,
+        renderStarsHtml,
+        launchConfetti,
+      } = window.QuizPlatform;
+
       const THEME_KEY = "mul_quiz_theme_v1";
       const LANG_KEY = "mul_quiz_lang_v1";
+      const CLIENT_TOKEN_KEY = "duel_srv_client_token_v2";
 
-      const GAME_NAMES = {
-        ar: {
-          multiplication: "جدول الضرب والقسمة",
-          addition: "الجمع والطرح السريع",
-          chalkboard: "مقارنة اللوح",
-          squares: "مربعات المجموع",
-          raindrops: "مطر المعادلات",
-          estimation: "التقدير الذكي"
-        },
-        en: {
-          multiplication: "Multiplication & Division",
-          addition: "Fast Addition & Subtraction",
-          chalkboard: "Equation Battle",
-          squares: "Sum Squares",
-          raindrops: "Math Raindrops",
-          estimation: "Smart Estimation"
+      function getOrCreateClientToken() {
+        let tok = sessionStorage.getItem(CLIENT_TOKEN_KEY);
+        if (!tok) {
+          tok = "ct_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+          sessionStorage.setItem(CLIENT_TOKEN_KEY, tok);
         }
+        return tok;
+      }
+
+      const CARD_ANIMS = {
+        multiplication: "spin",
+        addition: "speed",
+        raindrops: "rain",
+        chalkboard: "balance",
+        squares: "matrix",
+        estimation: "radar",
+        pyramid: "pyramid",
+        speedmatch: "speed",
+        lowpop: "bubbles",
+        crazyfeet: "wave",
+        mustsort: "prism",
+        speedpack: "treasure",
+        express: "radar",
+        memorymatrix: "matrix",
+        nback: "spin",
+        pathreverse: "wave",
+        missing: "radar",
+        baggage: "treasure",
+        waiter: "prism",
+        unique: "radar",
+        migration: "wave",
+        flow: "wave",
+        safepath: "matrix",
+        ballrush: "bubbles",
+        traintracks: "speed",
+        colormatch: "prism",
+        brainshift: "spin",
+        ruletiles: "matrix",
+        disillusion: "prism",
+        wordflip: "spin",
+        shapesort: "prism",
+        sudoku: "matrix",
+        pinball: "radar",
+        trail: "wave",
+        waterpour: "bubbles",
+        scales: "balance",
+        patternmatrix: "matrix",
       };
+
+      const DOMAINS_META = [
+        { id: "all", icon: "🌟", ar: "كل الألعاب", en: "All Games" },
+        { id: "math", icon: "🧮", ar: "الحساب", en: "Math" },
+        { id: "speed", icon: "⚡", ar: "السرعة", en: "Speed" },
+        { id: "memory", icon: "🧠", ar: "الذاكرة", en: "Memory" },
+        { id: "attention", icon: "🎯", ar: "الانتباه", en: "Attention" },
+        { id: "flexibility", icon: "🔄", ar: "المرونة", en: "Flexibility" },
+        { id: "problem_solving", icon: "💡", ar: "حل المشكلات", en: "Problem Solving" },
+      ];
+
+      function getGameTitle(gameId, lang) {
+        const g = (GAMES_CATALOG || []).find((x) => x.id === gameId);
+        if (!g) return gameId;
+        return lang === "ar" ? g.ar : g.en;
+      }
 
       const I18N = {
         ar: {
-          duelTitle: "Mathgame — تحدي السيرفرات ١ ضد ١",
-          duelSub: "أنشئ سيرفراً أو انضم لقائمة السيرفرات والعب بالشاشة المنقسمة مع صوت مباشر",
+          duelTitle: "Mathgame — ساحة السيرفرات والتحدي الجماعي",
+          duelSub: "أنشئ سيرفراً حتى ١٠ لاعبين واختر أي لعبة من الأقسام الـ ٦ مع محادثة صوتية حية",
           backDash: "→ لوحتي",
           playerLabel: "اسم المتسابق",
           createServerTitle: "🖥️ إنشاء سيرفر جديد (أنت الأدمن)",
           srvNameLbl: "اسم السيرفر",
           srvPassLbl: "كلمة المرور (اختياري)",
-          srvGameLbl: "اختر اللعبة",
+          srvMaxPlayersLbl: "عدد الأشخاص المسموح في السيرفر (الحد الأقصى ١٠)",
           srvInviteLbl: "دعوة مستخدمين بالاسم (اختياري)",
-          voiceAllowLbl: "🎙️ تفعيل المحادثة الصوتية بين اللاعبين",
-          createServerBtn: "إنشاء السيرفر والانتظار",
-          serversListTitle: "🌐 قائمة السيرفرات الحالية",
+          voiceAllowLbl: "🎙️ تفعيل المحادثة الصوتية الحية (قابلة للتشغيل والإيقاف داخل السيرفر)",
+          createServerBtn: "إنشاء السيرفر واختيار لعبة التحدي ▶",
+          serversListTitle: "🌐 قائمة السيرفرات النشطة",
           sendJoinBtn: "إرسال طلب",
-          pendingWaitTitle: "في انتظار موافقة صاحب السيرفر...",
+          pendingWaitTitle: "في انتظار موافقة أدمن السيرفر...",
           cancelJoinBtn: "إلغاء الطلب",
-          roomCodeLbl: "رمز الغرفة:",
-          leaveRoomBtn: "مغادرة الغرفة",
-          hostVoiceSwitch: "السماح بالصوت",
-          hostRole: "صاحب السيرفر (الأدمن)",
-          joinReqLbl: "طلب دخول جديد:",
-          approveBtn: "✓ موافقة",
-          rejectBtn: "✕ رفض",
-          inviteMoreLbl: "دعوة لاعب باسم المستخدم",
-          sendInviteBtn: "إرسال",
-          hostPickGame: "اللعبة المختارة للتحدي",
-          hostStartBtn: "بدء التحدي بالشاشة المنقسمة ▶",
-          guestWaitStart: "في انتظار صاحب السيرفر لاختيار اللعبة وبدء التحدي...",
-          rematchBtn: "جولة جديدة في نفس السيرفر 🔄",
-          gMul: "جدول الضرب والقسمة (×÷)",
-          gAdd: "الجمع والطرح السريع (+−)",
-          gChalk: "مقارنة اللوح (⚖️)",
-          gSquares: "مربعات المجموع (🟦)",
-          gRain: "مطر المعادلات (🌧️)",
-          gEst: "التقدير الذكي (🎯)",
+          inviteQuickBtn: "➕ دعوة",
+          leaveRoomBtn: "🚪 مغادرة",
+          closeSrvBtn: "🛑 إيقاف السيرفر",
+          sendInviteBtn: "إرسال دعوة",
+          currentChallengeLbl: "التحدي المختار حالياً في السيرفر:",
+          hostStartBtn: "⚔️ ابدأ التحدي الآن!",
+          rematchSameBtn: "🔄 إعادة نفس اللعبة",
+          changeGameBtn: "🎮 تغيير اللعبة (الأقسام الـ ٦)",
           readyBtn: "أنا جاهز للبدء ✓",
-          keyClear: "مسح",
           backToDashBtn: "العودة إلى لوحة البطل",
-          getReady: "استعد للمبارزة!"
+          getReady: "استعد للتحدي!",
         },
         en: {
-          duelTitle: "Mathgame — 1v1 Server Arena",
-          duelSub: "Create a named server or join one from the list with live split-screen & voice",
+          duelTitle: "Mathgame — Multiplayer Server Arena",
+          duelSub: "Host up to 10 players & challenge across all 37 games in 6 categories with live voice",
           backDash: "← My Dashboard",
           playerLabel: "Contestant Name",
-          createServerTitle: "🖥️ Create Server (Host Admin)",
+          createServerTitle: "🖥️ Create New Server (You are Admin)",
           srvNameLbl: "Server Name",
           srvPassLbl: "Password (Optional)",
-          srvGameLbl: "Select Game",
+          srvMaxPlayersLbl: "Max Players Allowed in Server (Up to 10)",
           srvInviteLbl: "Invite Usernames (Optional)",
-          voiceAllowLbl: "🎙️ Enable Live Voice Chat",
-          createServerBtn: "Create Server & Wait",
+          voiceAllowLbl: "🎙️ Enable Live Voice Chat (Editable anytime live)",
+          createServerBtn: "Create Server & Pick Challenge ▶",
           serversListTitle: "🌐 Active Servers List",
           sendJoinBtn: "Request Join",
-          pendingWaitTitle: "Waiting for Host Approval...",
+          pendingWaitTitle: "Waiting for Server Admin Approval...",
           cancelJoinBtn: "Cancel Request",
-          roomCodeLbl: "Room Code:",
-          leaveRoomBtn: "Leave Room",
-          hostVoiceSwitch: "Allow Voice",
-          hostRole: "Server Host (Admin)",
-          joinReqLbl: "New Join Request:",
-          approveBtn: "✓ Approve",
-          rejectBtn: "✕ Reject",
-          inviteMoreLbl: "Invite by Username",
-          sendInviteBtn: "Invite",
-          hostPickGame: "Selected Game",
-          hostStartBtn: "Start Split-Screen Battle ▶",
-          guestWaitStart: "Waiting for Host to pick the game and start...",
-          rematchBtn: "Play Another Round in Room 🔄",
-          gMul: "Multiplication & Division (×÷)",
-          gAdd: "Fast Addition & Subtraction (+−)",
-          gChalk: "Equation Battle (⚖️)",
-          gSquares: "Sum Squares (🟦)",
-          gRain: "Math Raindrops (🌧️)",
-          gEst: "Smart Estimation (🎯)",
+          inviteQuickBtn: "➕ Invite",
+          leaveRoomBtn: "🚪 Leave",
+          closeSrvBtn: "🛑 Stop Server",
+          sendInviteBtn: "Send Invite",
+          currentChallengeLbl: "Currently Selected Server Challenge:",
+          hostStartBtn: "⚔️ Start Challenge Now!",
+          rematchSameBtn: "🔄 Rematch Same Game",
+          changeGameBtn: "🎮 Change Game (6 Categories)",
           readyBtn: "I'm Ready ✓",
-          keyClear: "Clear",
           backToDashBtn: "Back to Dashboard",
-          getReady: "Get Ready!"
-        }
+          getReady: "Get Ready!",
+        },
       };
 
       const params = new URLSearchParams(location.search);
@@ -487,7 +481,7 @@
       let currentLang = localStorage.getItem(LANG_KEY) || "ar";
       const cachedUser = getCachedUser();
 
-      // Screen refs
+      const connectedHeader = document.getElementById("connected-server-header");
       const lobbyScreen = document.getElementById("duel-lobby");
       const pendingScreen = document.getElementById("srv-pending-wait");
       const roomLobbyScreen = document.getElementById("srv-room-lobby");
@@ -502,10 +496,13 @@
       const feedbackBadge = document.getElementById("feedback-badge");
 
       function showScreen(sc) {
-        [lobbyScreen, pendingScreen, roomLobbyScreen, splitArenaScreen, compLobbyScreen, compSpectatorScreen, playScreen, resultScreen].forEach((s) =>
-          s.classList.remove("active")
+        [lobbyScreen, pendingScreen, roomLobbyScreen, splitArenaScreen, compLobbyScreen, compSpectatorScreen, playScreen, resultScreen].forEach(
+          (s) => s.classList.remove("active")
         );
         sc.classList.add("active");
+        const inConnectedServer = Boolean(srvCode && srvData && srvData.pendingState === "joined");
+        const showTopBar = inConnectedServer && (sc === roomLobbyScreen || sc === splitArenaScreen || sc === resultScreen);
+        connectedHeader.classList.toggle("hidden", !showTopBar);
       }
 
       function normalizeDigits(str) {
@@ -514,6 +511,36 @@
           .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
           .replace(/\D/g, "");
       }
+
+      // ===== Multiplayer Server State (2–10 Players) =====
+      let createMaxPlayers = 4;
+      let activePickerDomain = "all";
+      let srvCode = "";
+      let srvToken = getOrCreateClientToken();
+      let srvRole = "viewer"; // host | guest
+      let myPlayerId = "";
+      let promotedOwnerNotice = false;
+      let srvData = null;
+      let srvTimer = null;
+      let listTimer = null;
+      let pendingPasswordCode = "";
+      let matchStartedFlag = false;
+      let renderedQIdx = -1;
+      let qStartMs = 0;
+      let splitTyped = "";
+      let splitSelectedSquares = new Set();
+      let splitLocked = false;
+      let memoryFlashTimer = null;
+      let seenApprovalReqIds = new Set();
+
+      // ===== Multi-Peer WebRTC Live Voice Mesh (2–10 Players) =====
+      const srvPeers = new Map(); // remotePlayerId -> RTCPeerConnection
+      let localStream = null;
+      let micMuted = false;
+      let speakerMuted = false;
+      let lastSignalSeq = 0;
+      let signalPollTimer = null;
+      let voiceBooted = false;
 
       function applyLanguage(lang) {
         currentLang = lang === "en" ? "en" : "ar";
@@ -530,145 +557,185 @@
         document.querySelectorAll("[data-i18n]").forEach((el) => {
           if (dict[el.dataset.i18n]) el.textContent = dict[el.dataset.i18n];
         });
-        document.querySelectorAll("#keypad .key-btn[data-key]").forEach((btn) => {
-          if (/^\d$/.test(btn.dataset.key)) btn.textContent = formatDigits(btn.dataset.key, currentLang);
+        document.querySelectorAll("#srv-max-pills .srv-max-pill").forEach((b) => {
+          b.textContent = formatDigits(b.dataset.max, currentLang);
         });
+
+        if (srvCode && srvData && srvData.pendingState === "joined") {
+          renderConnectedHeader();
+          if (roomLobbyScreen.classList.contains("active")) renderPickerScreen();
+          if (splitArenaScreen.classList.contains("active")) {
+            renderedQIdx = -1;
+            renderSplitArena();
+          }
+          if (resultScreen.classList.contains("active")) showSplitFinalResult(true);
+        }
       }
 
-      // ===== 1v1 Named Server + WebRTC Voice + Split-Screen State =====
-      let srvCode = "";
-      let srvToken = "";
-      let srvRole = "viewer"; // host | guest
-      let promotedOwnerNotice = false;
-      let srvData = null;
-      let srvTimer = null;
-      let listTimer = null;
-      let pendingPasswordCode = "";
-      let matchStartedFlag = false;
-      let renderedQIdx = -1;
-      let qStartMs = 0;
-      let splitTyped = "";
-      let splitSelectedSquares = new Set();
-      let splitLocked = false;
-
-      // WebRTC Voice state
-      let pc = null;
-      let localStream = null;
-      let micMuted = false;
-      let lastSignalSeq = 0;
-      let signalPollTimer = null;
-      let voiceBooted = false;
-
-      function updateVoiceButtons() {
-        const isAr = currentLang === "ar";
-        const on = srvData && srvData.voiceEnabled;
-        const statusEl = document.getElementById("lobby-voice-status");
-        statusEl.textContent = on
-          ? (isAr ? "🎙️ المحادثة الصوتية متاحة بالروم" : "🎙️ Voice Chat Enabled")
-          : (isAr ? "🔇 الصوت مغلق من صاحب السيرفر" : "🔇 Voice Chat Disabled by Host");
-
-        const micBtns = [document.getElementById("lobby-mic-btn"), document.getElementById("arena-mic-btn")];
-        micBtns.forEach((b) => {
-          b.classList.toggle("hidden", !on || !srvData || srvData.players.length < 2);
-          b.textContent = micMuted
-            ? (isAr ? "🔇 المايك مكتوم" : "🔇 Mic Muted")
-            : (isAr ? "🎙️ المايك مفتوح" : "🎙️ Mic Live");
-        });
-      }
+      // Max Players pill selector
+      document.getElementById("srv-max-pills").addEventListener("click", (e) => {
+        const btn = e.target.closest(".srv-max-pill");
+        if (!btn) return;
+        createMaxPlayers = Number(btn.dataset.max) || 4;
+        document.querySelectorAll("#srv-max-pills .srv-max-pill").forEach((b) => b.classList.toggle("active", b === btn));
+      });
 
       function stopVoice() {
         clearInterval(signalPollTimer);
         signalPollTimer = null;
-        if (pc) {
-          try { pc.close(); } catch {}
-          pc = null;
-        }
+        srvPeers.forEach((p) => {
+          try { p.close(); } catch {}
+        });
+        srvPeers.clear();
         if (localStream) {
           localStream.getTracks().forEach((tr) => tr.stop());
           localStream = null;
         }
+        const box = document.getElementById("srv-remote-audios");
+        if (box) box.innerHTML = "";
         voiceBooted = false;
         lastSignalSeq = 0;
       }
 
-      async function bootVoiceIfReady() {
-        if (!srvData || !srvData.voiceEnabled || srvData.players.length < 2 || voiceBooted) return;
-        const hintEl = document.getElementById("voice-conn-hint");
-        const isAr = currentLang === "ar";
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.RTCPeerConnection) {
-          hintEl.textContent = isAr
-            ? "المحادثة الصوتية تتطلب HTTPS وموافقة الميكروفون."
-            : "Voice requires HTTPS & browser microphone permission.";
-          return;
+      async function ensureSrvPeer(remoteId, isInitiator) {
+        if (!remoteId || remoteId === myPlayerId) return null;
+        if (srvPeers.has(remoteId)) return srvPeers.get(remoteId);
+        const peer = new RTCPeerConnection({
+          iceServers: [
+            { urls: "stun:stun.l.google.com:19302" },
+            { urls: "stun:stun1.l.google.com:19302" },
+          ],
+        });
+        srvPeers.set(remoteId, peer);
+        if (localStream) {
+          localStream.getTracks().forEach((tr) => peer.addTrack(tr, localStream));
         }
-        voiceBooted = true;
-        try {
-          localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-          localStream.getAudioTracks().forEach((tr) => { tr.enabled = !micMuted; });
-          pc = new RTCPeerConnection({
-            iceServers: [
-              { urls: "stun:stun.l.google.com:19302" },
-              { urls: "stun:stun1.l.google.com:19302" },
-            ],
-          });
-          localStream.getTracks().forEach((tr) => pc.addTrack(tr, localStream));
-          pc.ontrack = (ev) => {
-            const audioEl = document.getElementById("remote-voice-audio");
-            if (audioEl && ev.streams[0]) audioEl.srcObject = ev.streams[0];
-          };
-          pc.onicecandidate = (ev) => {
-            if (ev.candidate && srvCode && srvToken) {
-              api(`/api/servers/${srvCode}/signal`, {
-                method: "POST",
-                body: JSON.stringify({ token: srvToken, type: "ice", payload: ev.candidate }),
-              }).catch(() => {});
-            }
-          };
-
-          if (srvRole === "host") {
-            const offer = await pc.createOffer();
-            await pc.setLocalDescription(offer);
+        peer.ontrack = (ev) => {
+          const box = document.getElementById("srv-remote-audios");
+          let au = document.getElementById(`srv-au-${remoteId}`);
+          if (!au && box) {
+            au = document.createElement("audio");
+            au.id = `srv-au-${remoteId}`;
+            au.autoplay = true;
+            au.playsInline = true;
+            box.appendChild(au);
+          }
+          if (au && ev.streams[0]) {
+            au.srcObject = ev.streams[0];
+            au.muted = speakerMuted;
+          }
+        };
+        peer.onicecandidate = (ev) => {
+          if (ev.candidate && srvCode && srvToken) {
+            api(`/api/servers/${srvCode}/signal`, {
+              method: "POST",
+              body: JSON.stringify({ token: srvToken, to: remoteId, type: "ice", payload: ev.candidate }),
+            }).catch(() => {});
+          }
+        };
+        if (isInitiator) {
+          try {
+            const offer = await peer.createOffer();
+            await peer.setLocalDescription(offer);
             await api(`/api/servers/${srvCode}/signal`, {
               method: "POST",
-              body: JSON.stringify({ token: srvToken, type: "offer", payload: offer }),
+              body: JSON.stringify({ token: srvToken, to: remoteId, type: "offer", payload: offer }),
             });
-          }
-
-          hintEl.textContent = isAr ? "🟢 متصل صوتياً" : "🟢 Voice Connected";
-          signalPollTimer = setInterval(pollSignals, 900);
-        } catch {
-          hintEl.textContent = isAr ? "لم يتم منح إذن المايكروفون." : "Microphone permission denied.";
+          } catch {}
         }
+        return peer;
+      }
+
+      async function syncSrvMeshVoice() {
+        const hintEl = document.getElementById("voice-conn-hint");
+        const isAr = currentLang === "ar";
+        if (!srvData || !srvData.voiceEnabled || srvData.players.length < 2) {
+          if (voiceBooted) stopVoice();
+          hintEl.textContent = !srvData || !srvData.voiceEnabled
+            ? (isAr ? "🔇 المحادثة الصوتية متوقفة حالياً في السيرفر (يمكن للأدمن تشغيلها بكليكة)." : "🔇 Server voice chat is currently paused (Admin can enable it live).")
+            : (isAr ? "🎙️ الصوت جاهز — سيتصل تلقائياً فور دخول المتسابق الثاني." : "🎙️ Voice ready — connects automatically once a second player joins.");
+          return;
+        }
+
+        if (!voiceBooted) {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.RTCPeerConnection) {
+            hintEl.textContent = isAr
+              ? "المحادثة الصوتية تتطلب HTTPS وإذن الميكروفون."
+              : "Voice chat requires HTTPS and microphone permission.";
+            return;
+          }
+          voiceBooted = true;
+          try {
+            localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+            localStream.getAudioTracks().forEach((tr) => {
+              tr.enabled = !micMuted;
+            });
+            signalPollTimer = setInterval(pollSignals, 850);
+          } catch {
+            voiceBooted = false;
+            hintEl.textContent = isAr ? "لم يتم منح إذن الميكروفون من المتصفح." : "Microphone permission was not granted.";
+            return;
+          }
+        }
+
+        // Prune peers who left & connect to any newly joined peers
+        const activeIds = new Set(srvData.players.map((p) => p.id));
+        for (const [pid, peer] of Array.from(srvPeers.entries())) {
+          if (!activeIds.has(pid)) {
+            try { peer.close(); } catch {}
+            srvPeers.delete(pid);
+            const au = document.getElementById(`srv-au-${pid}`);
+            if (au) au.remove();
+          }
+        }
+        for (const p of srvData.players) {
+          if (p.id !== myPlayerId && !srvPeers.has(p.id)) {
+            await ensureSrvPeer(p.id, myPlayerId < p.id);
+          }
+        }
+        hintEl.textContent = micMuted
+          ? (isAr ? "🔇 مايكك متوقف مؤقتاً — اضغط زر المايك للتحدث" : "🔇 Your mic is muted — click Mic to speak")
+          : (isAr ? "🟢 المحادثة الصوتية الحية متصلة" : "🟢 Live Voice Connected");
       }
 
       async function pollSignals() {
-        if (!srvCode || !srvToken || !pc) return;
+        if (!srvCode || !srvToken || !voiceBooted) return;
         try {
           const data = await api(`/api/servers/${srvCode}/signal?token=${encodeURIComponent(srvToken)}&after=${lastSignalSeq}`);
           const sigs = data.signals || [];
           for (const s of sigs) {
             if (s.seq > lastSignalSeq) lastSignalSeq = s.seq;
             if (s.type === "offer") {
-              await pc.setRemoteDescription(new RTCSessionDescription(s.payload));
-              const ans = await pc.createAnswer();
-              await pc.setLocalDescription(ans);
+              const peer = await ensureSrvPeer(s.from, false);
+              if (!peer) continue;
+              await peer.setRemoteDescription(new RTCSessionDescription(s.payload));
+              const ans = await peer.createAnswer();
+              await peer.setLocalDescription(ans);
               await api(`/api/servers/${srvCode}/signal`, {
                 method: "POST",
-                body: JSON.stringify({ token: srvToken, type: "answer", payload: ans }),
+                body: JSON.stringify({ token: srvToken, to: s.from, type: "answer", payload: ans }),
               });
             } else if (s.type === "answer") {
-              await pc.setRemoteDescription(new RTCSessionDescription(s.payload));
+              const peer = srvPeers.get(s.from);
+              if (peer) await peer.setRemoteDescription(new RTCSessionDescription(s.payload));
             } else if (s.type === "ice") {
-              await pc.addIceCandidate(new RTCIceCandidate(s.payload)).catch(() => {});
+              const peer = srvPeers.get(s.from);
+              if (peer) await peer.addIceCandidate(new RTCIceCandidate(s.payload)).catch(() => {});
             }
           }
         } catch {}
       }
 
-      async function toggleMicMute() {
+      async function toggleMyMicLive() {
         micMuted = !micMuted;
-        if (localStream) localStream.getAudioTracks().forEach((t) => { t.enabled = !micMuted; });
-        updateVoiceButtons();
+        if (localStream) {
+          localStream.getAudioTracks().forEach((t) => {
+            t.enabled = !micMuted;
+          });
+        } else if (!micMuted && srvData && srvData.voiceEnabled) {
+          syncSrvMeshVoice();
+        }
+        renderConnectedHeader();
         if (srvCode && srvToken) {
           api(`/api/servers/${srvCode}/signal`, {
             method: "POST",
@@ -677,6 +744,329 @@
         }
       }
 
+      function toggleSpeakerLive() {
+        speakerMuted = !speakerMuted;
+        document.querySelectorAll("#srv-remote-audios audio").forEach((au) => {
+          au.muted = speakerMuted;
+        });
+        renderConnectedHeader();
+      }
+
+      async function toggleHostRoomVoiceLive() {
+        if (!srvCode || !srvToken || !srvData || srvRole !== "host") return;
+        const nextVal = !srvData.voiceEnabled;
+        const res = await api(`/api/servers/${srvCode}/config`, {
+          method: "POST",
+          body: JSON.stringify({ token: srvToken, voiceEnabled: nextVal }),
+        }).catch(() => null);
+        if (res && res.room) {
+          srvData = res.room;
+          renderConnectedHeader();
+          syncSrvMeshVoice();
+        }
+      }
+
+      // ===== Render Persistent Connected Server Header, Approval Queue & Mini Player Boxes =====
+      function renderConnectedHeader() {
+        if (!srvData || !srvCode) return;
+        const isAr = currentLang === "ar";
+        const isHost = srvRole === "host";
+        myPlayerId = srvData.myPlayerId || myPlayerId;
+
+        document.getElementById("conn-srv-title").textContent = `${isAr ? "متصل:" : "Connected:"} ${srvData.serverName}`;
+        document.getElementById("conn-srv-code").textContent = `#${srvData.code}`;
+        document.getElementById("conn-srv-count").textContent =
+          `👥 ${formatDigits(srvData.players.length, currentLang)} / ${formatDigits(srvData.maxPlayers || 4, currentLang)}`;
+        document.getElementById("conn-srv-game").textContent = `🎮 ${getGameTitle(srvData.gameType, currentLang)}`;
+
+        // Live Voice buttons
+        const hostVoiceBtn = document.getElementById("srv-host-voice-btn");
+        hostVoiceBtn.classList.toggle("hidden", !isHost);
+        hostVoiceBtn.className = `srv-voice-pill ${isHost ? "" : "hidden"} ${srvData.voiceEnabled ? "live" : "muted"}`;
+        hostVoiceBtn.textContent = srvData.voiceEnabled
+          ? (isAr ? "🔊 صوت الغرفة: شغّال (إيقاف)" : "🔊 Room Voice: ON")
+          : (isAr ? "🔇 صوت الغرفة: متوقف (تشغيل)" : "🔇 Room Voice: OFF");
+
+        const myMicBtn = document.getElementById("srv-my-mic-btn");
+        const spkBtn = document.getElementById("srv-speaker-btn");
+        myMicBtn.classList.toggle("hidden", !srvData.voiceEnabled);
+        spkBtn.classList.toggle("hidden", !srvData.voiceEnabled);
+
+        myMicBtn.className = `srv-voice-pill ${srvData.voiceEnabled ? "" : "hidden"} ${micMuted ? "muted" : "live"}`;
+        myMicBtn.textContent = micMuted
+          ? (isAr ? "🔇 مايكي: متوقف" : "🔇 Mic: Off")
+          : (isAr ? "🎙️ مايكي: شغّال" : "🎙️ Mic: Live");
+
+        spkBtn.className = `srv-voice-pill ${srvData.voiceEnabled ? "" : "hidden"} ${speakerMuted ? "muted" : "live"}`;
+        spkBtn.textContent = speakerMuted
+          ? (isAr ? "🔇 السماعة: مكتومة" : "🔇 Audio: Muted")
+          : (isAr ? "🔈 السماعة: شغّالة" : "🔈 Audio: On");
+
+        document.getElementById("srv-toggle-invite-btn").classList.toggle("hidden", !isHost);
+        document.getElementById("srv-close-btn").classList.toggle("hidden", !isHost);
+
+        // Ownership handover notice
+        const handoverEl = document.getElementById("host-handover-notice");
+        handoverEl.classList.toggle("hidden", !promotedOwnerNotice || !isHost);
+        if (promotedOwnerNotice && isHost) {
+          handoverEl.textContent = isAr
+            ? "👑 غادر منشئ السيرفر السابق — أصبحتَ أنت الآن أدمن السيرفر! يمكنك قبول طلبات الدخول وتغيير الألعاب وإدارة الصوت."
+            : "👑 Previous host left — You are now the Server Admin! You can approve join requests, pick games & control voice.";
+        }
+
+        // Global Floating Approval Queue (works on Picker, Playing, AND Result screens!)
+        const queueEl = document.getElementById("global-approval-queue");
+        const reqs = isHost && Array.isArray(srvData.pendingRequests) ? srvData.pendingRequests : [];
+        if (reqs.length === 0) {
+          queueEl.classList.add("hidden");
+          queueEl.innerHTML = "";
+        } else {
+          let hasNew = false;
+          reqs.forEach((r) => {
+            if (!seenApprovalReqIds.has(r.reqId)) {
+              seenApprovalReqIds.add(r.reqId);
+              hasNew = true;
+            }
+          });
+          if (hasNew) sound.playPowerUp();
+
+          queueEl.classList.remove("hidden");
+          queueEl.innerHTML = reqs
+            .map(
+              (r) => `
+              <div class="global-approval-item">
+                <div>
+                  <strong>🔔 ${isAr ? "طلب دخول إلى السيرفر:" : "Join Request:"}</strong>
+                  <span style="font-weight:900;margin-inline-start:6px;">${escapeHtml(r.avatar)} ${escapeHtml(r.name)}${
+                    r.username ? ` (@${escapeHtml(r.username)})` : ""
+                  }</span>
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <button type="button" class="primary-btn compact-btn srv-approve-action" data-req="${escapeHtml(r.reqId)}" data-ok="1">${
+                    isAr ? "✓ سماح بالدخول" : "✓ Approve"
+                  }</button>
+                  <button type="button" class="ghost-btn compact-btn srv-approve-action" data-req="${escapeHtml(r.reqId)}" data-ok="0">${
+                    isAr ? "✕ رفض" : "✕ Decline"
+                  }</button>
+                </div>
+              </div>
+            `
+            )
+            .join("");
+
+          queueEl.querySelectorAll(".srv-approve-action").forEach((btn) => {
+            btn.addEventListener("click", async () => {
+              const reqId = btn.dataset.req;
+              const approve = btn.dataset.ok === "1";
+              const res = await api(`/api/servers/${srvCode}/approve`, {
+                method: "POST",
+                body: JSON.stringify({ token: srvToken, reqId, approve }),
+              }).catch(() => null);
+              if (res && res.room) {
+                srvData = res.room;
+                if (approve) sound.playPowerUp();
+                renderConnectedHeader();
+                if (roomLobbyScreen.classList.contains("active")) renderPickerScreen();
+              }
+            });
+          });
+        }
+
+        // Auto-scaling Top Mini Player Boxes (2..10 players)
+        const strip = document.getElementById("srv-mini-players-strip");
+        const count = srvData.players.length;
+        strip.dataset.density = count >= 7 ? "ultra" : count >= 5 ? "compact" : "normal";
+        const totalQ = srvData.totalQuestions || 10;
+
+        strip.innerHTML = srvData.players
+          .map((p, idx) => {
+            const isMe = p.id === myPlayerId;
+            const pct = srvData.status === "lobby" ? 0 : Math.min(100, Math.round((p.index / totalQ) * 100));
+            const medal =
+              p.finishOrder === 1 ? "🥇 #1" : p.finishOrder === 2 ? "🥈 #2" : p.finishOrder === 3 ? "🥉 #3" : `🏁 #${p.finishOrder}`;
+            const micIcon = srvData.voiceEnabled ? (p.micMuted ? "🔇" : "🎙️") : "";
+            const secStr = formatDigits(((p.totalMs || 0) / 1000).toFixed(1), currentLang) + (isAr ? "ث" : "s");
+
+            return `
+              <div class="mini-player-box ${isMe ? "is-me" : ""} ${p.finished && !p.joinedMidMatch ? "finished" : ""}">
+                <div class="mini-p-top">
+                  <span class="mini-p-name" title="${escapeHtml(p.name)}">
+                    ${idx === 0 ? "👑 " : ""}${escapeHtml(p.avatar)} ${escapeHtml(p.name)}${isMe ? (isAr ? " (أنت)" : " (You)") : ""}
+                  </span>
+                  <span>${micIcon}</span>
+                </div>
+                ${
+                  srvData.status === "lobby"
+                    ? `<div class="mini-p-stats"><span>${idx === 0 ? (isAr ? "الأدمن" : "Admin") : (isAr ? "جاهز ✓" : "Ready ✓")}</span></div>`
+                    : p.joinedMidMatch
+                    ? `<div class="mini-p-stats"><span>${isAr ? "👀 يشاهد الجولة" : "👀 Spectating"}</span></div>`
+                    : p.finished
+                    ? `<div class="mini-p-stats">
+                         <span class="mini-finish-tag">${medal}</span>
+                         <span class="mini-p-score">★ ${formatDigits(p.score, currentLang)} • ${secStr}</span>
+                       </div>`
+                    : `<div class="mini-p-stats">
+                         <span class="mini-p-score">★ ${formatDigits(p.score, currentLang)}</span>
+                         <span>${formatDigits(Math.min(p.index, totalQ), currentLang)}/${formatDigits(totalQ, currentLang)} ${
+                        p.lastResult === "correct" ? "✅" : p.lastResult === "wrong" ? "❌" : ""
+                      }</span>
+                       </div>`
+                }
+                ${
+                  srvData.status !== "lobby"
+                    ? `<div class="mini-p-bar"><div class="mini-p-bar-fill" style="width:${pct}%"></div></div>`
+                    : ""
+                }
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      // ===== Render 6-Category 3D Game Cards Picker Screen =====
+      function renderPickerScreen() {
+        if (!srvData) return;
+        const isAr = currentLang === "ar";
+        const isHost = srvRole === "host";
+        const catalog = GAMES_CATALOG || [];
+
+        const selGame = catalog.find((g) => g.id === srvData.gameType) || catalog[0];
+        if (selGame) {
+          document.getElementById("picker-sel-thumb").src = `icons/games/${selGame.id}.jpg`;
+          document.getElementById("picker-sel-title").textContent = `${selGame.icon} ${isAr ? selGame.ar : selGame.en}`;
+        }
+
+        const sugEl = document.getElementById("picker-suggestion-note");
+        if (srvData.suggestedGame && srvData.suggestedGame.gameType) {
+          const sgTitle = getGameTitle(srvData.suggestedGame.gameType, currentLang);
+          sugEl.textContent = isAr
+            ? `💡 اقتراح من ${srvData.suggestedGame.byName}: ${sgTitle}`
+            : `💡 Suggested by ${srvData.suggestedGame.byName}: ${sgTitle}`;
+          sugEl.classList.remove("hidden");
+        } else {
+          sugEl.classList.add("hidden");
+        }
+
+        const startBtn = document.getElementById("host-start-btn");
+        const waitHint = document.getElementById("picker-wait-hint");
+        startBtn.classList.toggle("hidden", !isHost);
+        if (isHost) {
+          const readyToStart = srvData.players.length >= 2;
+          startBtn.disabled = !readyToStart;
+          waitHint.textContent = readyToStart
+            ? (isAr ? "اضغط لبدء السباق أو اختر أي كارت بالأسفل!" : "Start now or pick any game card below!")
+            : (isAr ? "⏳ بانتظار دخول متسابق ثانٍ على الأقل..." : "⏳ Waiting for at least 1 more player...");
+        } else {
+          waitHint.textContent = isAr
+            ? "⏳ الأدمن يختار لعبة التحدي — يمكنك الضغط على أي كارت لاقتراحه!"
+            : "⏳ Admin is choosing a game — click any card to suggest it!";
+        }
+
+        // Render 6 Domain Filter Tabs
+        const tabsEl = document.getElementById("srv-domain-tabs");
+        tabsEl.innerHTML = DOMAINS_META.map((dm) => {
+          const cnt = dm.id === "all" ? catalog.length : catalog.filter((g) => g.domain === dm.id).length;
+          return `
+            <button type="button" class="srv-domain-tab ${activePickerDomain === dm.id ? "active" : ""}" data-dom="${dm.id}">
+              ${dm.icon} ${isAr ? dm.ar : dm.en} (${formatDigits(cnt, currentLang)})
+            </button>
+          `;
+        }).join("");
+
+        tabsEl.querySelectorAll(".srv-domain-tab").forEach((b) => {
+          b.addEventListener("click", () => {
+            activePickerDomain = b.dataset.dom;
+            renderPickerScreen();
+          });
+        });
+
+        // Render 3D Cards Grid
+        const filtered = activePickerDomain === "all" ? catalog : catalog.filter((g) => g.domain === activePickerDomain);
+        const gridEl = document.getElementById("srv-picker-grid");
+        gridEl.innerHTML = filtered
+          .map((g) => {
+            const isSelected = g.id === srvData.gameType;
+            const isSuggested = srvData.suggestedGame && srvData.suggestedGame.gameType === g.id;
+            const anim = CARD_ANIMS[g.id] || "spin";
+            const domMeta = DOMAINS_META.find((d) => d.id === g.domain);
+            const domLabel = domMeta ? `${domMeta.icon} ${isAr ? domMeta.ar : domMeta.en}` : g.domain;
+
+            let actionLabel = "";
+            if (isHost) {
+              if (srvData.players.length >= 2) {
+                actionLabel = isSelected
+                  ? (isAr ? "⚔️ ابدأ التحدي الآن!" : "⚔️ Start Challenge!")
+                  : (isAr ? "⚔️ اختر وابدأ التحدي" : "⚔️ Pick & Start");
+              } else {
+                actionLabel = isSelected
+                  ? (isAr ? "✓ اللعبة المختارة" : "✓ Selected")
+                  : (isAr ? "اختيار هذه اللعبة" : "Select Game");
+              }
+            } else {
+              actionLabel = isSelected
+                ? (isAr ? "✓ اختيار الأدمن الحالي" : "✓ Selected by Admin")
+                : (isAr ? "💡 اقترح على الأدمن" : "💡 Suggest to Admin");
+            }
+
+            return `
+              <div class="test-card game-card-3d available srv-picker-card ${isSelected ? "is-selected" : ""}" data-card-anim="${anim}" data-gid="${g.id}">
+                <div class="game-card-art">
+                  <img src="icons/games/${g.id}.jpg" alt="${escapeHtml(g.en)}" loading="lazy" />
+                  <span class="domain-card-badge ready">${
+                    isSelected ? (isAr ? "مختارة ⭐" : "Selected ⭐") : isSuggested ? "💡" : escapeHtml(domLabel)
+                  }</span>
+                </div>
+                <div class="game-card-content">
+                  <h3 style="font-size:1rem;">${g.icon} ${escapeHtml(isAr ? g.ar : g.en)}</h3>
+                  <button type="button" class="srv-card-pick-btn" data-gid="${g.id}">${actionLabel}</button>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        gridEl.querySelectorAll(".srv-picker-card").forEach((card) => {
+          card.addEventListener("click", async (ev) => {
+            const gid = card.dataset.gid;
+            const clickedBtn = Boolean(ev.target.closest(".srv-card-pick-btn"));
+            if (isHost) {
+              if (srvData.players.length >= 2 && clickedBtn) {
+                // Select & immediately start challenge!
+                const res = await api(`/api/servers/${srvCode}/start`, {
+                  method: "POST",
+                  body: JSON.stringify({ token: srvToken, gameType: gid }),
+                }).catch(() => null);
+                if (res && res.room) {
+                  srvData = res.room;
+                  pollServerRoom();
+                }
+              } else {
+                const res = await api(`/api/servers/${srvCode}/config`, {
+                  method: "POST",
+                  body: JSON.stringify({ token: srvToken, gameType: gid }),
+                }).catch(() => null);
+                if (res && res.room) {
+                  srvData = res.room;
+                  sound.playClick && sound.playClick();
+                  renderConnectedHeader();
+                  renderPickerScreen();
+                }
+              }
+            } else {
+              const res = await api(`/api/servers/${srvCode}/config`, {
+                method: "POST",
+                body: JSON.stringify({ token: srvToken, suggestedGame: gid }),
+              }).catch(() => null);
+              if (res && res.room) {
+                srvData = res.room;
+                renderPickerScreen();
+              }
+            }
+          });
+        });
+      }
+
+      // ===== Servers Browser List & Invites =====
       async function refreshServerListAndInvites() {
         const isAr = currentLang === "ar";
         try {
@@ -685,28 +1075,41 @@
           const servers = data.servers || [];
           if (!servers.length) {
             listEl.innerHTML = `<p class="hint-text" style="text-align:center;padding:18px;">${
-              isAr ? "لا توجد سيرفرات متاحة الآن — أنشئ أول سيرفر!" : "No active servers right now — create one!"
+              isAr ? "لا توجد سيرفرات نشطة الآن — أنشئ أول سيرفر!" : "No active servers right now — create one!"
             }</p>`;
           } else {
             listEl.innerHTML = servers
-              .map((s) => `
-                <div class="server-row-card">
-                  <div class="server-row-meta">
-                    <strong>${s.hasPassword ? "🔒 " : "🌐 "}${escapeHtml(s.serverName)}</strong>
-                    <div class="server-row-badges">
-                      <span>👑 ${escapeHtml(s.hostName)}</span>
-                      <span>• 🎮 ${escapeHtml(GAME_NAMES[currentLang][s.gameType] || s.gameType)}</span>
-                      ${s.voiceEnabled ? "<span>• 🎙️</span>" : ""}
-                      <span>• ${formatDigits(s.playerCount, currentLang)}/${formatDigits(2, currentLang)}</span>
+              .map((s) => {
+                const maxP = s.maxPlayers || 4;
+                const isFull = s.playerCount >= maxP;
+                const statusBadge =
+                  s.status === "playing"
+                    ? (isAr ? "🔥 في جولة" : "🔥 In Round")
+                    : s.status === "finished"
+                    ? (isAr ? "🏆 بين الجولات" : "🏆 Post-Round")
+                    : (isAr ? "🟢 متصل" : "🟢 Open");
+                return `
+                  <div class="server-row-card">
+                    <div class="server-row-meta">
+                      <strong>${s.hasPassword ? "🔒 " : "🌐 "}${escapeHtml(s.serverName)}</strong>
+                      <div class="server-row-badges">
+                        <span>👑 ${escapeHtml(s.hostName)}</span>
+                        <span>• 🎮 ${escapeHtml(getGameTitle(s.gameType, currentLang))}</span>
+                        ${s.voiceEnabled ? "<span>• 🎙️</span>" : ""}
+                        <span>• 👥 ${formatDigits(s.playerCount, currentLang)}/${formatDigits(maxP, currentLang)}</span>
+                        <span>• ${statusBadge}</span>
+                      </div>
                     </div>
+                    ${
+                      !isFull
+                        ? `<button type="button" class="primary-btn compact-btn srv-join-btn" data-code="${escapeHtml(s.code)}" data-name="${escapeHtml(s.serverName)}" data-locked="${s.hasPassword ? "1" : "0"}">${
+                            isAr ? "انضمام" : "Join"
+                          }</button>`
+                        : `<span class="rank-pill">${isAr ? "ممتلئ" : "Full"}</span>`
+                    }
                   </div>
-                  ${
-                    s.playerCount < 2 && s.status === "lobby"
-                      ? `<button type="button" class="primary-btn compact-btn srv-join-btn" data-code="${escapeHtml(s.code)}" data-name="${escapeHtml(s.serverName)}" data-locked="${s.hasPassword ? "1" : "0"}">${isAr ? "انضمام" : "Join"}</button>`
-                      : `<span class="rank-pill">${isAr ? "قيد اللعب" : "Playing"}</span>`
-                  }
-                </div>
-              `)
+                `;
+              })
               .join("");
 
             listEl.querySelectorAll(".srv-join-btn").forEach((btn) => {
@@ -735,15 +1138,19 @@
               invBox.classList.add("hidden");
             } else {
               invBox.innerHTML = invs
-                .map((i) => `
+                .map(
+                  (i) => `
                   <div class="invite-banner-item">
                     <div>
                       <strong>⚔️ ${isAr ? "دعوة من" : "Invite from"} ${escapeHtml(i.hostName)}</strong>
-                      <div class="subtitle">${escapeHtml(i.serverName)} • ${escapeHtml(GAME_NAMES[currentLang][i.gameType] || i.gameType)}</div>
+                      <div class="subtitle">${escapeHtml(i.serverName)} • ${escapeHtml(getGameTitle(i.gameType, currentLang))}</div>
                     </div>
-                    <button type="button" class="primary-btn compact-btn accept-inv-btn" data-code="${i.code}">${isAr ? "قبول ودخول ▶" : "Accept & Join ▶"}</button>
+                    <button type="button" class="primary-btn compact-btn accept-inv-btn" data-code="${escapeHtml(i.code)}">${
+                      isAr ? "قبول ودخول ▶" : "Accept & Join ▶"
+                    }</button>
                   </div>
-                `)
+                `
+                )
                 .join("");
               invBox.classList.remove("hidden");
               invBox.querySelectorAll(".accept-inv-btn").forEach((b) => {
@@ -758,92 +1165,61 @@
         const errEl = document.getElementById("duel-error");
         errEl.classList.add("hidden");
         const isAr = currentLang === "ar";
-        const name = nameInput.value.trim() || (cachedUser ? cachedUser.displayName : "Player 2");
+        const name = nameInput.value.trim() || (cachedUser ? cachedUser.displayName : "");
         try {
           const res = await api(`/api/servers/${code}/request-join`, {
             method: "POST",
-            body: JSON.stringify({ password, fromInvite, name }),
+            body: JSON.stringify({ clientToken: srvToken, password, fromInvite, name }),
           });
           srvCode = code;
-          srvToken = res.playerToken;
+          srvToken = res.playerToken || srvToken;
+          sessionStorage.setItem(CLIENT_TOKEN_KEY, srvToken);
           srvData = res.room;
+          myPlayerId = res.playerId || (srvData && srvData.myPlayerId) || "";
           srvRole = srvData && srvData.viewerRole === "host" ? "host" : "guest";
           promotedOwnerNotice = false;
           clearInterval(listTimer);
+
           if (res.status === "joined") {
             sound.playPowerUp();
-            enterRoomLobby();
+            enterConnectedServerState();
           } else {
-            document.getElementById("pending-srv-label").textContent = `${srvData.serverName} (${code})`;
+            document.getElementById("pending-srv-label").textContent = `${srvData.serverName} (#${code})`;
             showScreen(pendingScreen);
           }
           clearInterval(srvTimer);
-          srvTimer = setInterval(pollServerRoom, 1000);
+          srvTimer = setInterval(pollServerRoom, 950);
         } catch (err) {
-          errEl.textContent = isAr ? "تعذر الدخول: تأكد من كلمة المرور أو حالة الغرفة." : "Join failed: check password or room availability.";
+          const codeErr = err && err.data && err.data.error;
+          if (codeErr === "ROOM_FULL") {
+            errEl.textContent = isAr
+              ? "السيرفر ممتلئ حالياً (وصل للحد الأقصى من اللاعبين)."
+              : "This server is currently full.";
+          } else if (codeErr === "INVALID_ROOM_PASSWORD") {
+            errEl.textContent = isAr ? "كلمة مرور السيرفر غير صحيحة." : "Incorrect server password.";
+          } else {
+            errEl.textContent = isAr ? "تعذر الاتصال بالسيرفر — ربما تم إغلاقه." : "Could not join server — it may have closed.";
+          }
           errEl.classList.remove("hidden");
         }
       }
 
-      function enterRoomLobby() {
-        const isAr = currentLang === "ar";
-        showScreen(roomLobbyScreen);
-        document.getElementById("lobby-srv-name").textContent = srvData.serverName;
-        document.getElementById("lobby-srv-code").textContent = srvData.code;
+      function enterConnectedServerState() {
+        if (!srvData) return;
+        renderConnectedHeader();
+        syncSrvMeshVoice();
 
-        const p1 = srvData.players[0];
-        const p2 = srvData.players[1];
-        document.getElementById("l-p1-name").textContent = p1 ? `👑 ${p1.avatar} ${p1.name}` : "—";
-        document.getElementById("l-p2-name").textContent = p2 ? `${p2.avatar} ${p2.name}` : (isAr ? "⏳ في انتظار انضمام لاعب..." : "⏳ Waiting for player 2...");
-        document.getElementById("l-p2-status").textContent = p2 ? (isAr ? "داخل الغرفة ✓" : "Joined ✓") : (isAr ? "٢ لاعبين كحد أقصى" : "2 Players Max");
-
-        const nextRole = srvData.viewerRole === "host" ? "host" : "guest";
-        if (srvRole === "guest" && nextRole === "host") {
-          promotedOwnerNotice = true;
-          sound.playPowerUp();
-        }
-        srvRole = nextRole;
-
-        const handoverEl = document.getElementById("host-handover-notice");
-        if (handoverEl) {
-          handoverEl.classList.toggle("hidden", !promotedOwnerNotice || srvRole !== "host");
-          if (promotedOwnerNotice && srvRole === "host") {
-            handoverEl.textContent = isAr
-              ? "👑 غادر منشئ السيرفر — أصبحتَ أنت الآن صاحب السيرفر (الأدمن)! يمكنك دعوة أي لاعب وقبول الطلبات."
-              : "👑 Previous creator left — You are now the Server Owner (Admin)! You can invite players & start matches.";
-          }
-        }
-
-        const isHost = srvRole === "host";
-        document.getElementById("host-admin-controls").classList.toggle("hidden", !isHost);
-        document.getElementById("host-voice-toggle-wrap").classList.toggle("hidden", !isHost);
-        document.getElementById("guest-wait-controls").classList.toggle("hidden", isHost);
-        if (isHost) {
-          document.getElementById("lobby-host-voice-check").checked = Boolean(srvData.voiceEnabled);
-          const gameSel = document.getElementById("lobby-game-select");
-          if (document.activeElement !== gameSel) gameSel.value = srvData.gameType;
-          document.getElementById("host-start-btn").disabled = srvData.players.length < 2;
-
-          const reqCard = document.getElementById("host-approval-card");
-          if (srvData.pendingRequest) {
-            document.getElementById("pending-req-user").textContent = `${srvData.pendingRequest.avatar} ${srvData.pendingRequest.name}${
-              srvData.pendingRequest.username ? ` (@${srvData.pendingRequest.username})` : ""
-            }`;
-            reqCard.classList.remove("hidden");
-          } else {
-            reqCard.classList.add("hidden");
-          }
+        if (srvData.status === "playing") {
+          matchStartedFlag = true;
+          showScreen(splitArenaScreen);
+          renderSplitArena();
+        } else if (srvData.status === "finished") {
+          showSplitFinalResult(true);
         } else {
-          document.getElementById("guest-selected-game-lbl").textContent = `${isAr ? "اللعبة المختارة:" : "Selected Game:"} ${
-            GAME_NAMES[currentLang][srvData.gameType] || srvData.gameType
-          }`;
-        }
-
-        updateVoiceButtons();
-        if (srvData.voiceEnabled && srvData.players.length === 2) {
-          bootVoiceIfReady();
-        } else if ((!srvData.voiceEnabled || srvData.players.length < 2) && voiceBooted) {
-          stopVoice();
+          matchStartedFlag = false;
+          renderedQIdx = -1;
+          showScreen(roomLobbyScreen);
+          renderPickerScreen();
         }
       }
 
@@ -852,10 +1228,11 @@
         const isAr = currentLang === "ar";
         try {
           const data = await api(`/api/servers/${srvCode}?token=${encodeURIComponent(srvToken)}`);
-          const prevStatus = srvData ? srvData.status : "lobby";
           srvData = data.room;
-          if (srvData && srvData.viewerRole) {
-            const nextRole = srvData.viewerRole === "host" ? "host" : "guest";
+          myPlayerId = srvData.myPlayerId || myPlayerId;
+
+          if (srvData.viewerRole) {
+            const nextRole = srvData.viewerRole === "host" ? "host" : srvData.viewerRole === "guest" ? "guest" : "viewer";
             if (srvRole === "guest" && nextRole === "host") {
               promotedOwnerNotice = true;
               sound.playPowerUp();
@@ -866,37 +1243,38 @@
           if (srvData.pendingState === "rejected") {
             clearInterval(srvTimer);
             stopVoice();
+            srvCode = "";
             showScreen(lobbyScreen);
             const errEl = document.getElementById("duel-error");
-            errEl.textContent = isAr ? "رفض صاحب السيرفر طلب الدخول." : "Host declined your join request.";
+            errEl.textContent = isAr ? "رفض أدمن السيرفر طلب الدخول." : "Server Admin declined your join request.";
             errEl.classList.remove("hidden");
+            refreshServerListAndInvites();
             listTimer = setInterval(refreshServerListAndInvites, 3500);
             return;
           }
 
           if (srvData.pendingState === "pending") {
+            showScreen(pendingScreen);
             return;
           }
+
+          if (srvData.pendingState !== "joined") {
+            // Was removed or server reset
+            exitToServerBrowser();
+            return;
+          }
+
+          // Always keep Connected Server Header, Approval Queue, Mini Player Boxes, and Live Voice updated!
+          renderConnectedHeader();
+          syncSrvMeshVoice();
 
           if (srvData.status === "lobby") {
             matchStartedFlag = false;
             renderedQIdx = -1;
-            enterRoomLobby();
-            return;
-          }
-
-          if (srvData.status === "declined" || srvData.rematchDeclined) {
-            clearInterval(srvTimer);
-            stopVoice();
-            srvCode = "";
-            srvToken = "";
-            matchStartedFlag = false;
-            showScreen(lobbyScreen);
-            const errEl = document.getElementById("duel-error");
-            errEl.textContent = isAr ? "تم رفض المبارزة الثانية — عودة لقائمة السيرفرات." : "Rematch declined — returned to server list.";
-            errEl.classList.remove("hidden");
-            refreshServerListAndInvites();
-            listTimer = setInterval(refreshServerListAndInvites, 3500);
+            if (!roomLobbyScreen.classList.contains("active")) {
+              showScreen(roomLobbyScreen);
+            }
+            renderPickerScreen();
             return;
           }
 
@@ -910,97 +1288,97 @@
                 renderSplitArena();
               });
             } else if (splitArenaScreen.classList.contains("active")) {
-              updateSplitOpponentPane();
+              updateMyChallengeHud();
             }
             return;
           }
 
           if (srvData.status === "finished") {
             if (!resultScreen.classList.contains("active")) {
-              showSplitFinalResult();
+              showSplitFinalResult(false);
             } else {
-              updateRematchResultUI();
+              updatePostRoundUI();
             }
           }
-        } catch {
-          // Host closed server or rematch declined expired
-          clearInterval(srvTimer);
-          stopVoice();
-          srvCode = "";
-          srvToken = "";
-          matchStartedFlag = false;
-          showScreen(lobbyScreen);
-          listTimer = setInterval(refreshServerListAndInvites, 3500);
+        } catch (err) {
+          // Only exit room if server genuinely returned 404 ROOM_NOT_FOUND (ignore temporary network hiccups!)
+          if (err && (err.status === 404 || err.status === 403)) {
+            exitToServerBrowser();
+          }
         }
       }
 
-      function updateSplitOpponentPane() {
-        if (!srvData) return;
-        const isAr = currentLang === "ar";
-        const myId = srvRole === "host" ? "p1" : "p2";
-        const me = srvData.players.find((p) => p.id === myId);
-        const opp = srvData.players.find((p) => p.id !== myId);
-        const total = srvData.totalQuestions || 10;
+      function exitToServerBrowser() {
+        clearInterval(srvTimer);
+        clearTimeout(memoryFlashTimer);
+        stopVoice();
+        srvCode = "";
+        srvData = null;
+        promotedOwnerNotice = false;
+        matchStartedFlag = false;
+        renderedQIdx = -1;
+        seenApprovalReqIds.clear();
+        showScreen(lobbyScreen);
+        refreshServerListAndInvites();
+        clearInterval(listTimer);
+        listTimer = setInterval(refreshServerListAndInvites, 3500);
+      }
 
+      // ===== Active Challenge HUD & 37-Game Interactive Renderer =====
+      function getMePlayer() {
+        if (!srvData) return null;
+        return srvData.players.find((p) => p.id === myPlayerId) || null;
+      }
+
+      function updateMyChallengeHud() {
+        if (!srvData) return;
+        const me = getMePlayer();
+        const total = srvData.totalQuestions || 10;
         if (me) {
           document.getElementById("sp-me-name").textContent = `${me.avatar} ${me.name}`;
           document.getElementById("sp-me-score").textContent = formatDigits(me.score, currentLang);
           document.getElementById("sp-me-combo").textContent = `🔥 ×${formatDigits(me.combo, currentLang)}`;
-          document.getElementById("sp-me-prog").textContent = `${formatDigits(Math.min(me.index, total), currentLang)} / ${formatDigits(total, currentLang)}`;
+          document.getElementById("sp-me-prog").textContent =
+            `${formatDigits(Math.min(me.index, total), currentLang)} / ${formatDigits(total, currentLang)}`;
           document.getElementById("sp-me-bar").style.width = `${Math.round((me.index / total) * 100)}%`;
         }
-
-        if (opp) {
-          document.getElementById("sp-opp-name").textContent = `${opp.avatar} ${opp.name}`;
-          document.getElementById("sp-opp-avatar").textContent = opp.avatar;
-          document.getElementById("sp-opp-score").textContent = formatDigits(opp.score, currentLang);
-          document.getElementById("sp-opp-combo").textContent = `🔥 ×${formatDigits(opp.combo, currentLang)}`;
-          document.getElementById("sp-opp-bar").style.width = `${Math.round((opp.index / total) * 100)}%`;
-          document.getElementById("sp-opp-prog-txt").textContent = `${isAr ? "الجولة" : "Round"} ${formatDigits(Math.min(opp.index + 1, total), currentLang)} / ${formatDigits(total, currentLang)}`;
-
-          const micEl = document.getElementById("sp-opp-mic");
-          micEl.classList.toggle("hidden", !srvData.voiceEnabled);
-          micEl.textContent = opp.micMuted ? "🔇" : "🎙️";
-
-          const oppQ = srvData.questions[opp.index];
-          const liveQEl = document.getElementById("sp-opp-live-q");
-          if (opp.finished || !oppQ) {
-            liveQEl.textContent = isAr ? "أنهى السباق! 🏁" : "Finished! 🏁";
-          } else if (oppQ.type === "compare") {
-            liveQEl.textContent = formatDigits(`${oppQ.leftText} vs ${oppQ.rightText}`, currentLang);
-          } else if (oppQ.type === "squares") {
-            liveQEl.textContent = formatDigits(`🎯 ${oppQ.targetSum}`, currentLang);
-          } else if (oppQ.type === "estimate") {
-            liveQEl.textContent = formatDigits(oppQ.nums.join(" + "), currentLang);
-          } else {
-            liveQEl.textContent = formatDigits(`${oppQ.prompt} = ?`, currentLang);
-          }
-
-          document.getElementById("sp-opp-status-badge").textContent =
-            opp.lastResult === "correct"
-              ? (isAr ? "✅ أجاب صحيحاً" : "✅ Scored!")
-              : opp.lastResult === "wrong"
-              ? (isAr ? "❌ إجابة خاطئة" : "❌ Missed")
-              : (isAr ? "⚡ يفكر الآن..." : "⚡ Solving...");
-        }
-        updateVoiceButtons();
       }
 
       function renderSplitArena() {
         if (!srvData) return;
         const isAr = currentLang === "ar";
-        document.getElementById("arena-game-pill").textContent = `🎮 ${GAME_NAMES[currentLang][srvData.gameType] || srvData.gameType}`;
-        updateSplitOpponentPane();
+        updateMyChallengeHud();
+        renderConnectedHeader();
 
-        const myId = srvRole === "host" ? "p1" : "p2";
-        const me = srvData.players.find((p) => p.id === myId);
+        const me = getMePlayer();
         const body = document.getElementById("split-game-body");
-        if (!me || me.finished || me.index >= srvData.questions.length) {
-          body.innerHTML = `<div style="text-align:center;padding:28px 10px;font-weight:800;font-size:1.15rem;">
-            🏁 ${isAr ? "أنهيت كل الجولات! في انتظار منافسك..." : "All rounds finished! Waiting for opponent..."}
+        clearTimeout(memoryFlashTimer);
+
+        if (!me) return;
+
+        if (me.joinedMidMatch) {
+          body.innerHTML = `<div style="text-align:center;padding:28px 12px;font-weight:800;font-size:1.1rem;">
+            👀 ${
+              isAr
+                ? "انضممت أثناء الجولة الحالية — تابع نتائج المتسابقين في المربعات بالأعلى وستدخل الجولة القادمة تلقائياً!"
+                : "Joined mid-round — watch live player boxes above and you'll race in the next round!"
+            }
           </div>`;
           return;
         }
+
+        if (me.finished || me.index >= srvData.questions.length) {
+          const sec = formatDigits(((me.totalMs || 0) / 1000).toFixed(1), currentLang);
+          body.innerHTML = `<div style="text-align:center;padding:28px 12px;font-weight:900;font-size:1.2rem;">
+            🏁 ${
+              isAr
+                ? `أنهيت جميع الجولات في المركز #${formatDigits(me.finishOrder || 1, "ar")} (${sec} ث)! في انتظار انتهاء بقية اللاعبين بالأعلى...`
+                : `Finished #${me.finishOrder || 1} (${sec}s)! Waiting for remaining players above...`
+            }
+          </div>`;
+          return;
+        }
+
         if (renderedQIdx === me.index) return;
         renderedQIdx = me.index;
         splitLocked = false;
@@ -1009,8 +1387,10 @@
         qStartMs = performance.now();
         const q = srvData.questions[me.index];
 
+        // 1. COMPARE (chalkboard)
         if (q.type === "compare") {
           body.innerHTML = `
+            <div class="duel-rule-banner">${isAr ? "أيهما أكبر قيمة؟ أو متساويان؟" : "Which side has the greater value?"}</div>
             <div class="chalk-arena" dir="ltr" style="margin-bottom:10px;">
               <button type="button" class="chalk-card" data-c="left">${formatDigits(q.leftText, currentLang)}</button>
               <button type="button" class="chalk-card" data-c="right">${formatDigits(q.rightText, currentLang)}</button>
@@ -1020,16 +1400,23 @@
           body.querySelectorAll("[data-c]").forEach((btn) => {
             btn.addEventListener("click", () => sendSplitAnswer(btn.dataset.c));
           });
-        } else if (q.type === "squares") {
+          return;
+        }
+
+        // 2. SQUARES (sum squares)
+        if (q.type === "squares") {
           body.innerHTML = `
             <div class="squares-target-box" style="margin-bottom:10px;padding:10px;">
-              <span class="stat-label">${isAr ? "الهدف:" : "Target:"}</span>
+              <span class="stat-label">${isAr ? "اختر مربعات مجموعها:" : "Tap tiles summing to:"}</span>
               <strong class="squares-target-num">${formatDigits(q.targetSum, currentLang)}</strong>
               <span class="subtitle" id="sp-sq-cur">${formatDigits(0, currentLang)}</span>
             </div>
-            <div class="squares-grid" dir="ltr" style="margin-bottom:8px;">
+            <div class="squares-grid" dir="ltr" style="margin-bottom:4px;">
               ${q.tiles
-                .map((v, idx) => `<button type="button" class="square-tile" style="height:58px;font-size:1.35rem;" data-sq="${idx}">${formatDigits(v, currentLang)}</button>`)
+                .map(
+                  (v, idx) =>
+                    `<button type="button" class="square-tile" style="height:60px;font-size:1.35rem;" data-sq="${idx}">${formatDigits(v, currentLang)}</button>`
+                )
                 .join("")}
             </div>
           `;
@@ -1041,7 +1428,9 @@
               else splitSelectedSquares.add(idx);
               btn.classList.toggle("selected", splitSelectedSquares.has(idx));
               let sum = 0;
-              splitSelectedSquares.forEach((i) => { sum += q.tiles[i]; });
+              splitSelectedSquares.forEach((i) => {
+                sum += q.tiles[i];
+              });
               document.getElementById("sp-sq-cur").textContent = formatDigits(sum, currentLang);
               if (sum === q.targetSum && splitSelectedSquares.size > 0) {
                 sendSplitAnswer(sum);
@@ -1053,9 +1442,14 @@
               }
             });
           });
-        } else if (q.type === "estimate") {
+          return;
+        }
+
+        // 3. ESTIMATE (slider)
+        if (q.type === "estimate") {
           const mid = Math.round(((q.minR + q.maxR) / 2) / 5) * 5;
           body.innerHTML = `
+            <div class="duel-rule-banner">${isAr ? "قدّر المجموع لأقرب قيمة بسرعة!" : "Estimate the sum quickly!"}</div>
             <div class="squares-target-box" style="padding:10px;margin-bottom:10px;">
               <div dir="ltr" style="font-size:clamp(1.2rem,3vw,1.6rem);font-weight:900;">${formatDigits(q.nums.join(" + "), currentLang)}</div>
             </div>
@@ -1070,147 +1464,431 @@
             document.getElementById("sp-est-val").textContent = formatDigits(sl.value, currentLang);
           });
           document.getElementById("sp-est-ok").addEventListener("click", () => sendSplitAnswer(Number(sl.value)));
-        } else {
-          // eq (multiplication / addition / raindrops) — uses native mobile/desktop keyboard (no on-screen keypad)
+          return;
+        }
+
+        // 4. PYRAMID (Number Pyramid)
+        if (q.type === "pyramid") {
           body.innerHTML = `
-            <div style="text-align:center;margin:14px 0;">
-              <div dir="ltr" style="font-size:clamp(2rem,5.5vw,2.8rem);font-weight:900;margin-bottom:14px;">${formatDigits(q.prompt, currentLang)} = ?</div>
-              <input id="sp-eq-inp" class="answer-input num-font" dir="ltr" type="tel" inputmode="numeric" autocomplete="off" placeholder="${isAr ? "؟" : "?"}" style="max-width:210px;" />
+            <div class="duel-rule-banner">${
+              isAr ? "كل حجر يساوي مجموع الحجرين أسفله — أوجد قيمة (؟)" : "Each block equals the sum of the two below — find (?)"
+            }</div>
+            <div class="duel-pyramid-wrap num-font" dir="ltr">
+              ${q.rows
+                .map(
+                  (row) => `
+                  <div class="duel-pyr-row">
+                    ${row
+                      .map(
+                        (cell) =>
+                          `<div class="duel-pyr-stone ${cell === "?" ? "unknown" : ""}">${
+                            cell === "?" ? (isAr ? "؟" : "?") : formatDigits(cell, currentLang)
+                          }</div>`
+                      )
+                      .join("")}
+                  </div>`
+                )
+                .join("")}
+            </div>
+            <div class="duel-choice-grid num-font">
+              ${q.options
+                .map((opt) => `<button type="button" class="duel-choice-btn" data-ans="${opt}">${formatDigits(opt, currentLang)}</button>`)
+                .join("")}
             </div>
           `;
-          const inp = document.getElementById("sp-eq-inp");
-          inp.focus();
-          inp.addEventListener("input", (e) => {
-            if (splitLocked || !srvData || srvData.status !== "playing") return;
-            const digits = normalizeDigits(e.target.value).slice(0, q.answerLen || 4);
-            splitTyped = digits;
-            inp.value = digits;
-            if (digits.length >= (q.answerLen || 1)) {
-              sendSplitAnswer(Number(digits));
-            }
+          body.querySelectorAll("[data-ans]").forEach((btn) => {
+            btn.addEventListener("click", () => sendSplitAnswer(Number(btn.dataset.ans)));
           });
-          inp.addEventListener("keydown", (e) => {
-            if (e.key === "Enter" && splitTyped && !splitLocked) {
-              sendSplitAnswer(Number(splitTyped));
-            }
-          });
+          return;
         }
-      }
 
-      function handleSplitEqKey(k) {
-        if (splitLocked || !srvData || srvData.status !== "playing") return;
-        const inp = document.getElementById("sp-eq-inp");
-        if (!inp) return;
-        if (k === "back") {
-          splitTyped = splitTyped.slice(0, -1);
-          inp.value = splitTyped ? formatDigits(splitTyped, currentLang) : "";
-        } else if (k === "ok") {
-          if (splitTyped) sendSplitAnswer(Number(splitTyped));
-        } else if (/^\d$/.test(k) && splitTyped.length < 4) {
-          splitTyped += k;
-          inp.value = formatDigits(splitTyped, currentLang);
+        // 5. TAP ORDER (Low Pop ascending bubbles)
+        if (q.type === "tap_order") {
+          const expectedOrder = q.bubbles.slice().sort((a, b) => a - b);
+          const tapped = [];
+          body.innerHTML = `
+            <div class="duel-rule-banner">${
+              isAr ? "فرقع الفقاعات بالترتيب من الأصغر إلى الأكبر!" : "Pop all bubbles strictly from SMALLEST to LARGEST!"
+            }</div>
+            <div class="duel-bubble-grid num-font">
+              ${q.bubbles
+                .map((num, idx) => `<button type="button" class="duel-bubble-btn" data-idx="${idx}" data-val="${num}">${formatDigits(num, currentLang)}</button>`)
+                .join("")}
+            </div>
+          `;
+          body.querySelectorAll(".duel-bubble-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              if (splitLocked) return;
+              const val = Number(btn.dataset.val);
+              if (val === expectedOrder[tapped.length]) {
+                tapped.push(val);
+                btn.classList.add("popped");
+                sound.playClick && sound.playClick();
+                if (tapped.length === expectedOrder.length) {
+                  sendSplitAnswer(tapped.join(","));
+                }
+              } else {
+                // Wrong order submits wrong so round advances fairly in race
+                sendSplitAnswer("wrong");
+              }
+            });
+          });
+          return;
         }
+
+        // 6. MEMORY GRID (Memory Matrix & Path Reverse)
+        if (q.type === "memory_grid") {
+          const totalCells = q.gridSize * q.gridSize;
+          const isReverse = q.mode === "reverse";
+          body.innerHTML = `
+            <div class="duel-rule-banner" id="mem-grid-banner">${
+              isReverse
+                ? (isAr ? "👀 احفظ ترتيب الإضاءة (ثم اضغطها بالعكس)!" : "👀 Watch sequence (then tap in REVERSE)!")
+                : (isAr ? "👀 احفظ مواقع المربعات المضيئة!" : "👀 Memorize the glowing tiles!")
+            }</div>
+            <div class="duel-board-grid num-font" dir="ltr" style="grid-template-columns:repeat(${q.gridSize}, 1fr);">
+              ${Array.from({ length: totalCells }, (_, i) => {
+                const stepIdx = q.targets.indexOf(i);
+                const flashed = !isReverse && stepIdx !== -1;
+                return `<button type="button" class="duel-grid-cell ${flashed ? "flashed" : ""}" data-cell="${i}" disabled></button>`;
+              }).join("")}
+            </div>
+          `;
+
+          const cellsEls = body.querySelectorAll(".duel-grid-cell");
+          const picked = [];
+
+          const enableRecall = () => {
+            cellsEls.forEach((c) => {
+              c.classList.remove("flashed");
+              c.textContent = "";
+              c.disabled = false;
+            });
+            const bEl = document.getElementById("mem-grid-banner");
+            if (bEl) {
+              bEl.textContent = isReverse
+                ? (isAr ? "🔁 الآن اضغط المربعات بالترتيب العكسي!" : "🔁 Now tap the tiles in REVERSE order!")
+                : (isAr ? "👆 اضغط المربعات التي أضاءت!" : "👆 Tap all tiles that flashed!");
+            }
+            qStartMs = performance.now();
+          };
+
+          if (isReverse) {
+            let step = 0;
+            const stepMs = Math.max(340, Math.floor(q.flashMs / q.targets.length));
+            const runStep = () => {
+              cellsEls.forEach((c) => {
+                c.classList.remove("flashed");
+                c.textContent = "";
+              });
+              if (step < q.targets.length) {
+                const targetCell = cellsEls[q.targets[step]];
+                if (targetCell) {
+                  targetCell.classList.add("flashed");
+                  targetCell.textContent = formatDigits(step + 1, currentLang);
+                }
+                step++;
+                memoryFlashTimer = setTimeout(runStep, stepMs);
+              } else {
+                enableRecall();
+              }
+            };
+            runStep();
+          } else {
+            memoryFlashTimer = setTimeout(enableRecall, q.flashMs || 1250);
+          }
+
+          cellsEls.forEach((btn) => {
+            btn.addEventListener("click", () => {
+              if (splitLocked || btn.disabled) return;
+              const idx = Number(btn.dataset.cell);
+              if (picked.includes(idx)) return;
+              picked.push(idx);
+              btn.classList.add("picked");
+              if (isReverse) btn.textContent = formatDigits(picked.length, currentLang);
+              if (picked.length >= q.targets.length) {
+                const payload = isReverse ? picked.join(",") : picked.slice().sort((a, b) => a - b).join(",");
+                sendSplitAnswer(payload);
+              }
+            });
+          });
+          return;
+        }
+
+        // 7. MEMORY CHOICE (N-Back, Missing Shape, Treasure Recall, Smart Waiter, Ball Scramble)
+        if (q.type === "memory_choice") {
+          body.innerHTML = `
+            <div class="duel-rule-banner">${escapeHtml(isAr ? q.flashTitleAr : q.flashTitleEn)}</div>
+            <div class="duel-hero-box" style="font-size:clamp(1.5rem,4.5vw,2.3rem);">
+              ${q.flashItems.map((it) => `<span style="margin:0 8px;display:inline-block;">${escapeHtml(formatDigits(it, currentLang))}</span>`).join("")}
+            </div>
+          `;
+          memoryFlashTimer = setTimeout(() => {
+            qStartMs = performance.now();
+            body.innerHTML = `
+              <div class="duel-rule-banner">${escapeHtml(formatDigits(isAr ? q.questionAr : q.questionEn, currentLang))}</div>
+              <div class="duel-choice-grid">
+                ${q.options
+                  .map(
+                    (o) =>
+                      `<button type="button" class="duel-choice-btn" data-ans="${escapeHtml(o.val)}">${escapeHtml(
+                        formatDigits(isAr ? o.ar : o.en, currentLang)
+                      )}</button>`
+                  )
+                  .join("")}
+              </div>
+            `;
+            body.querySelectorAll("[data-ans]").forEach((btn) => {
+              btn.addEventListener("click", () => sendSplitAnswer(btn.dataset.ans));
+            });
+          }, q.flashMs || 1500);
+          return;
+        }
+
+        // 8. VISUAL CHOICE (20 cognitive games across Speed, Attention, Flexibility, Problem Solving)
+        if (q.type === "visual_choice") {
+          const ruleText = formatDigits(isAr ? q.ruleAr : q.ruleEn, currentLang);
+          let boardHtml = "";
+
+          if (q.boardKind === "pair") {
+            boardHtml = `
+              <div class="duel-pair-board">
+                <div class="duel-pair-card">
+                  <div class="subtitle">${escapeHtml(isAr ? q.board.leftLabelAr : q.board.leftLabelEn)}</div>
+                  <div class="duel-pair-val">${escapeHtml(q.board.leftVal)}</div>
+                </div>
+                <div class="duel-pair-card">
+                  <div class="subtitle">${escapeHtml(isAr ? q.board.rightLabelAr : q.board.rightLabelEn)}</div>
+                  <div class="duel-pair-val">${escapeHtml(q.board.rightVal)}</div>
+                </div>
+              </div>
+            `;
+          } else if (q.boardKind === "hero") {
+            boardHtml = `<div class="duel-hero-box">${escapeHtml(formatDigits(q.board.hero, currentLang))}</div>`;
+          } else if (q.boardKind === "lines") {
+            boardHtml = `
+              <div class="duel-hero-box" style="font-size:clamp(1.05rem,3vw,1.45rem);line-height:1.8;text-align:center;">
+                ${q.board.lines.map((ln) => `<div>${escapeHtml(formatDigits(ln, currentLang))}</div>`).join("")}
+              </div>
+            `;
+          } else if (q.boardKind === "static_grid") {
+            boardHtml = `
+              <div class="duel-board-grid" dir="ltr" style="grid-template-columns:repeat(${q.board.cols}, 1fr);">
+                ${q.board.cells.map((c) => `<div class="duel-grid-cell" style="font-size:1.35rem;">${escapeHtml(c)}</div>`).join("")}
+              </div>
+            `;
+          } else if (q.boardKind === "click_grid") {
+            boardHtml = `
+              <div class="duel-board-grid" dir="ltr" style="grid-template-columns:repeat(${q.board.cols}, 1fr);">
+                ${q.board.cells
+                  .map((c, idx) => `<button type="button" class="duel-grid-cell" data-ans="${idx}">${escapeHtml(c)}</button>`)
+                  .join("")}
+              </div>
+            `;
+          } else if (q.boardKind === "suitcase") {
+            boardHtml = `
+              <div class="duel-suitcase-wrap" dir="ltr">
+                <div class="duel-suitcase-half">
+                  ${q.board.leftGrid.map((c) => `<div class="duel-grid-cell" style="min-height:48px;font-size:1.25rem;">${escapeHtml(c)}</div>`).join("")}
+                </div>
+                <div style="font-size:1.5rem;font-weight:900;">➡📖⬅</div>
+                <div class="duel-suitcase-half">
+                  ${Array.from({ length: 6 }, (_, idx) => `<button type="button" class="duel-grid-cell" style="min-height:48px;font-size:1.1rem;" data-ans="${idx}">📱?</button>`).join("")}
+                </div>
+              </div>
+            `;
+          }
+
+          const optionsHtml =
+            q.options && q.options.length
+              ? `<div class="duel-choice-grid">
+                  ${q.options
+                    .map(
+                      (o) =>
+                        `<button type="button" class="duel-choice-btn" data-ans="${escapeHtml(o.val)}">${escapeHtml(
+                          formatDigits(isAr ? o.ar : o.en, currentLang)
+                        )}</button>`
+                    )
+                    .join("")}
+                </div>`
+              : "";
+
+          body.innerHTML = `<div class="duel-rule-banner">${escapeHtml(ruleText)}</div>${boardHtml}${optionsHtml}`;
+          body.querySelectorAll("[data-ans]").forEach((btn) => {
+            btn.addEventListener("click", () => sendSplitAnswer(btn.dataset.ans));
+          });
+          return;
+        }
+
+        // 9. DEFAULT EQ (Multiplication, Addition, Raindrops)
+        const isRain = q.subtype === "rain";
+        body.innerHTML = `
+          <div style="text-align:center;margin:14px 0;">
+            ${isRain ? `<div style="font-size:2rem;margin-bottom:4px;">🌧️💧</div>` : ""}
+            <div dir="ltr" class="num-font" style="font-size:clamp(2.1rem,6vw,3rem);font-weight:900;margin-bottom:14px;">
+              ${formatDigits(q.prompt, currentLang)} = ?
+            </div>
+            <input id="sp-eq-inp" class="answer-input num-font" dir="ltr" type="tel" inputmode="numeric" autocomplete="off" placeholder="${
+              isAr ? "؟" : "?"
+            }" style="max-width:220px;" />
+          </div>
+        `;
+        const inp = document.getElementById("sp-eq-inp");
+        inp.focus();
+        inp.addEventListener("input", (e) => {
+          if (splitLocked || !srvData || srvData.status !== "playing") return;
+          const digits = normalizeDigits(e.target.value).slice(0, q.answerLen || 4);
+          splitTyped = digits;
+          inp.value = digits;
+          if (digits.length >= (q.answerLen || 1)) {
+            sendSplitAnswer(Number(digits));
+          }
+        });
+        inp.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && splitTyped && !splitLocked) {
+            sendSplitAnswer(Number(splitTyped));
+          }
+        });
       }
 
       async function sendSplitAnswer(val) {
         if (splitLocked || !srvData) return;
-        const myId = srvRole === "host" ? "p1" : "p2";
-        const me = srvData.players.find((p) => p.id === myId);
+        const me = getMePlayer();
         if (!me || me.index >= srvData.questions.length) return;
         splitLocked = true;
-        const elapsedMs = Math.round(performance.now() - qStartMs);
+        clearTimeout(memoryFlashTimer);
+        const elapsedMs = Math.max(80, Math.round(performance.now() - qStartMs));
         try {
           const res = await api(`/api/servers/${srvCode}/answer`, {
             method: "POST",
             body: JSON.stringify({ token: srvToken, qIndex: me.index, answer: val, elapsedMs }),
           });
           srvData = res.room;
+          renderConnectedHeader();
           const fb = document.getElementById("sp-me-feedback");
           const isAr = currentLang === "ar";
           if (res.lastCorrect) {
-            const updatedMe = srvData.players.find((p) => p.id === myId);
+            const updatedMe = getMePlayer();
             sound.playCombo(updatedMe ? updatedMe.combo : 1);
             fb.textContent = isAr ? "صحيح ✓" : "Correct ✓";
             fb.className = "feedback-badge correct";
           } else {
             sound.playWrong();
-            fb.textContent = isAr ? "حاول في التالية" : "Next round!";
+            fb.textContent = isAr ? "حاول في التالية!" : "Next round!";
             fb.className = "feedback-badge wrong";
           }
           if (srvData.status === "finished") {
             matchStartedFlag = false;
-            setTimeout(showSplitFinalResult, 280);
+            setTimeout(() => showSplitFinalResult(false), 260);
           } else {
             setTimeout(() => {
               fb.textContent = "";
               renderSplitArena();
-            }, 240);
+            }, 220);
           }
         } catch {
           splitLocked = false;
         }
       }
 
-      function updateRematchResultUI() {
+      // ===== Post-Round Podium, Rematch & Change-Game UI =====
+      function updatePostRoundUI() {
         if (!srvData) return;
         const isAr = currentLang === "ar";
-        const myId = srvRole === "host" ? "p1" : "p2";
-        const invBox = document.getElementById("rematch-invite-box");
-        const waitEl = document.getElementById("rematch-wait-status");
-        const rematchBtn = document.getElementById("rematch-lobby-btn");
-        const req = srvData.rematchRequest;
+        const isHost = srvRole === "host";
+        const actionsWrap = document.getElementById("srv-post-round-actions");
+        const compActions = document.getElementById("comp-post-actions");
+        actionsWrap.classList.remove("hidden");
+        compActions.classList.add("hidden");
 
-        if (!req) {
-          invBox.classList.add("hidden");
-          waitEl.classList.add("hidden");
-          rematchBtn.classList.remove("hidden");
-          rematchBtn.disabled = false;
-        } else if (req.fromId === myId) {
-          invBox.classList.add("hidden");
-          rematchBtn.classList.add("hidden");
-          waitEl.textContent = isAr
-            ? "⏳ تم إرسال دعوة المبارزة الثانية — في انتظار رد المنافس..."
-            : "⏳ Rematch invite sent — waiting for opponent...";
-          waitEl.classList.remove("hidden");
+        const rematchBtn = document.getElementById("srv-rematch-same-btn");
+        const changeBtn = document.getElementById("srv-change-game-btn");
+        const waitEl = document.getElementById("rematch-wait-status");
+
+        if (isHost) {
+          rematchBtn.textContent = isAr ? "🔄 إعادة نفس اللعبة فوراً" : "🔄 Rematch Same Game";
+          changeBtn.textContent = isAr ? "🎮 تغيير اللعبة (الأقسام الـ ٦)" : "🎮 Change Game (6 Categories)";
+          rematchBtn.disabled = srvData.players.length < 2;
+          if (srvData.rematchRequest) {
+            waitEl.textContent = isAr
+              ? `🙋 ${srvData.rematchRequest.fromName} يطلب جولة جديدة!`
+              : `🙋 ${srvData.rematchRequest.fromName} requests another round!`;
+            waitEl.classList.remove("hidden");
+          } else {
+            waitEl.classList.add("hidden");
+          }
         } else {
-          waitEl.classList.add("hidden");
-          rematchBtn.classList.add("hidden");
-          document.getElementById("rematch-invite-text").textContent = isAr
-            ? `⚔️ ${req.fromName} يدعوك لدخول مبارزة ثانية!`
-            : `⚔️ ${req.fromName} invites you to a rematch!`;
-          document.getElementById("rematch-accept-btn").textContent = isAr ? "✓ قبول وبدء المبارزة" : "✓ Accept & Play";
-          document.getElementById("rematch-decline-btn").textContent = isAr ? "✕ رفض وخروج" : "✕ Decline & Exit";
-          invBox.classList.remove("hidden");
+          rematchBtn.textContent = isAr ? "🙋 طلب إعادة نفس اللعبة" : "🙋 Request Rematch";
+          changeBtn.textContent = isAr ? "🎮 طلب تغيير اللعبة من الكروت" : "🎮 Ask Admin to Change Game";
+          if (srvData.rematchRequest) {
+            waitEl.textContent = isAr
+              ? `⏳ تم إشعار الأدمن بطلب جولة جديدة...`
+              : `⏳ Notified Admin for next round...`;
+            waitEl.classList.remove("hidden");
+          } else {
+            waitEl.textContent = isAr
+              ? "⏳ بانتظار الأدمن لإعادة التحدي أو فتح صفحة الألعاب لتغيير اللعبة..."
+              : "⏳ Waiting for Admin to rematch or open the 6-category game picker...";
+            waitEl.classList.remove("hidden");
+          }
         }
       }
 
-      function showSplitFinalResult() {
+      function showSplitFinalResult(silent = false) {
+        if (!srvData) return;
         const isAr = currentLang === "ar";
-        const [p1, p2] = srvData.players;
-        const myId = srvRole === "host" ? "p1" : "p2";
-        const iWon = srvData.winnerId === myId;
-        const winner = srvData.winnerId === "p1" ? p1 : srvData.winnerId === "p2" ? p2 : null;
-        document.getElementById("duel-winner-title").textContent = winner
-          ? (isAr ? `🏆 الفائز: ${winner.avatar} ${winner.name}!` : `🏆 Winner: ${winner.avatar} ${winner.name}!`)
-          : (isAr ? "🤝 تعادل رائع!" : "🤝 Tie Match!");
+        const rankings =
+          srvData.rankings && srvData.rankings.length
+            ? srvData.rankings
+            : srvData.players
+                .slice()
+                .sort((a, b) => (b.score !== a.score ? b.score - a.score : a.totalMs - b.totalMs))
+                .map((p, i) => ({ rank: i + 1, id: p.id, name: p.name, avatar: p.avatar, score: p.score, totalMs: p.totalMs }));
 
-        const stars = iWon || srvData.winnerId === "tie" ? 3 : 1;
+        const top = rankings[0];
+        const iWon = srvData.winnerId === myPlayerId || (top && top.id === myPlayerId && srvData.winnerId !== "tie");
+
+        document.getElementById("duel-winner-title").textContent =
+          srvData.winnerId === "tie"
+            ? (isAr ? "🤝 تعادل قوي على القمة!" : "🤝 Epic Tie at the Top!")
+            : top
+            ? (isAr ? `🏆 المركز الأول: ${top.avatar} ${top.name}!` : `🏆 1st Place: ${top.avatar} ${top.name}!`)
+            : "—";
+
+        const myRankObj = rankings.find((r) => r.id === myPlayerId);
+        const stars = iWon || srvData.winnerId === "tie" ? 3 : myRankObj && myRankObj.rank === 2 ? 2 : 1;
         document.getElementById("duel-result-stars").innerHTML = renderStarsHtml(stars);
-        sound.playStars(stars);
-        if (iWon) launchConfetti();
+        if (!silent) {
+          sound.playStars(stars);
+          if (iWon) launchConfetti();
+        }
 
         document.getElementById("duel-final-scores").textContent =
-          `${p1.name}: ${formatDigits(p1.score, currentLang)} (${formatDigits((p1.totalMs / 1000).toFixed(1), currentLang)}${isAr ? "ث" : "s"})   —   ${p2.name}: ${formatDigits(p2.score, currentLang)} (${formatDigits((p2.totalMs / 1000).toFixed(1), currentLang)}${isAr ? "ث" : "s"})`;
+          `🎮 ${getGameTitle(srvData.gameType, currentLang)} • 👥 ${formatDigits(rankings.length, currentLang)} ${isAr ? "متسابقين" : "players"}`;
+
+        document.getElementById("duel-podium-list").innerHTML = rankings
+          .map((rk) => {
+            const medal = rk.rank === 1 ? "🥇" : rk.rank === 2 ? "🥈" : rk.rank === 3 ? "🥉" : `#${formatDigits(rk.rank, currentLang)}`;
+            const sec = formatDigits(((rk.totalMs || 0) / 1000).toFixed(1), currentLang) + (isAr ? "ث" : "s");
+            return `
+              <div class="duel-podium-row ${rk.rank === 1 ? "rank-1" : ""}">
+                <span>${medal} ${escapeHtml(rk.avatar)} ${escapeHtml(rk.name)}${rk.id === myPlayerId ? (isAr ? " (أنت)" : " (You)") : ""}</span>
+                <span>★ ${formatDigits(rk.score, currentLang)} • ⏱️ ${sec}</span>
+              </div>
+            `;
+          })
+          .join("");
+
         document.getElementById("duel-rounds-summary").innerHTML = "";
         matchStartedFlag = false;
         showScreen(resultScreen);
-        updateRematchResultUI();
-        // Keep polling while on result screen so rematch invites & responses update live
+        renderConnectedHeader();
+        updatePostRoundUI();
         clearInterval(srvTimer);
-        srvTimer = setInterval(pollServerRoom, 1000);
+        srvTimer = setInterval(pollServerRoom, 950);
       }
 
-      // ===== Event Listeners for 1v1 Server System =====
+      // ===== Event Listeners for Multiplayer Server Arena =====
       document.getElementById("create-server-btn").addEventListener("click", async () => {
         const errEl = document.getElementById("duel-error");
         errEl.classList.add("hidden");
@@ -1225,23 +1903,27 @@
           const res = await api("/api/servers/create", {
             method: "POST",
             body: JSON.stringify({
+              clientToken: srvToken,
               serverName,
               password: document.getElementById("srv-pass-input").value,
-              gameType: document.getElementById("srv-game-select").value,
+              maxPlayers: createMaxPlayers,
               voiceEnabled: document.getElementById("srv-voice-check").checked,
               invitedUsernames: document.getElementById("srv-invites-input").value,
               name: nameInput.value.trim() || (cachedUser ? cachedUser.displayName : "Host"),
             }),
           });
           srvCode = res.code;
-          srvToken = res.playerToken;
+          srvToken = res.playerToken || srvToken;
+          sessionStorage.setItem(CLIENT_TOKEN_KEY, srvToken);
+          myPlayerId = res.playerId || "";
           srvRole = "host";
           promotedOwnerNotice = false;
           srvData = res.room;
           clearInterval(listTimer);
           sound.playPowerUp();
-          enterRoomLobby();
-          srvTimer = setInterval(pollServerRoom, 1000);
+          enterConnectedServerState();
+          clearInterval(srvTimer);
+          srvTimer = setInterval(pollServerRoom, 950);
         } catch {
           errEl.textContent = isAr ? "تعذر إنشاء السيرفر." : "Failed to create server.";
           errEl.classList.remove("hidden");
@@ -1260,71 +1942,66 @@
         if (srvCode && srvToken) {
           await api(`/api/servers/${srvCode}/leave`, { method: "POST", body: JSON.stringify({ token: srvToken }) }).catch(() => {});
         }
-        srvCode = "";
-        srvToken = "";
-        showScreen(lobbyScreen);
-        listTimer = setInterval(refreshServerListAndInvites, 3500);
+        exitToServerBrowser();
       });
 
       const leaveRoomFn = async () => {
-        clearInterval(srvTimer);
-        stopVoice();
-        if (srvCode && srvToken) {
-          await api(`/api/servers/${srvCode}/leave`, { method: "POST", body: JSON.stringify({ token: srvToken }) }).catch(() => {});
-        }
+        const code = srvCode;
+        const tok = srvToken;
         srvCode = "";
-        srvToken = "";
-        promotedOwnerNotice = false;
-        matchStartedFlag = false;
-        showScreen(lobbyScreen);
-        refreshServerListAndInvites();
-        listTimer = setInterval(refreshServerListAndInvites, 3500);
+        if (code && tok) {
+          await api(`/api/servers/${code}/leave`, { method: "POST", body: JSON.stringify({ token: tok }) }).catch(() => {});
+        }
+        exitToServerBrowser();
       };
-      document.getElementById("leave-srv-btn").addEventListener("click", leaveRoomFn);
-      document.getElementById("arena-leave-btn").addEventListener("click", leaveRoomFn);
 
+      document.getElementById("srv-leave-btn").addEventListener("click", leaveRoomFn);
+      document.getElementById("srv-result-leave-btn").addEventListener("click", leaveRoomFn);
+
+      document.getElementById("srv-close-btn").addEventListener("click", async () => {
+        if (!srvCode || !srvToken || srvRole !== "host") return;
+        const code = srvCode;
+        const tok = srvToken;
+        srvCode = "";
+        await api(`/api/servers/${code}/close`, { method: "POST", body: JSON.stringify({ token: tok }) }).catch(() => {});
+        exitToServerBrowser();
+      });
+
+      // CORS-safe sendBeacon (text/plain + query string token) so unload/tab-close ALWAYS reaches server immediately!
       function sendInstantLeaveBeacon() {
         if (!srvCode || !srvToken) return;
         const code = srvCode;
         const tok = srvToken;
         srvCode = "";
-        srvToken = "";
         const leaveUrl = `${getApiBase()}/api/servers/${code}/leave?token=${encodeURIComponent(tok)}`;
-        const payload = JSON.stringify({ token: tok });
         try {
           if (navigator.sendBeacon) {
-            const blob = new Blob([payload], { type: "application/json" });
+            const blob = new Blob([JSON.stringify({ token: tok })], { type: "text/plain;charset=UTF-8" });
             if (navigator.sendBeacon(leaveUrl, blob)) return;
           }
         } catch {}
         try {
-          fetch(leaveUrl, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: payload,
-            keepalive: true,
-          }).catch(() => {});
+          fetch(leaveUrl, { method: "POST", keepalive: true }).catch(() => {});
         } catch {}
       }
       window.addEventListener("pagehide", sendInstantLeaveBeacon);
       window.addEventListener("beforeunload", sendInstantLeaveBeacon);
 
-      document.getElementById("approve-req-btn").addEventListener("click", async () => {
-        const data = await api(`/api/servers/${srvCode}/approve`, { method: "POST", body: JSON.stringify({ token: srvToken, approve: true }) }).catch(() => null);
-        if (data) { srvData = data.room; sound.playPowerUp(); enterRoomLobby(); }
-      });
-      document.getElementById("reject-req-btn").addEventListener("click", async () => {
-        const data = await api(`/api/servers/${srvCode}/approve`, { method: "POST", body: JSON.stringify({ token: srvToken, approve: false }) }).catch(() => null);
-        if (data) { srvData = data.room; enterRoomLobby(); }
+      document.getElementById("srv-toggle-invite-btn").addEventListener("click", () => {
+        const row = document.getElementById("srv-inline-invite-row");
+        row.classList.toggle("hidden");
       });
 
       document.getElementById("lobby-invite-btn").addEventListener("click", async () => {
         const inp = document.getElementById("lobby-invite-user");
         const msg = document.getElementById("lobby-invite-msg");
         const uname = inp.value.trim();
-        if (!uname) return;
+        if (!uname || !srvCode) return;
         try {
-          const r = await api(`/api/servers/${srvCode}/invite`, { method: "POST", body: JSON.stringify({ token: srvToken, username: uname }) });
+          const r = await api(`/api/servers/${srvCode}/invite`, {
+            method: "POST",
+            body: JSON.stringify({ token: srvToken, username: uname }),
+          });
           msg.textContent = (currentLang === "ar" ? "✓ تم إرسال الدعوة إلى " : "✓ Invited ") + r.invited;
           msg.className = "hint-text";
           inp.value = "";
@@ -1335,67 +2012,64 @@
         msg.classList.remove("hidden");
       });
 
-      document.getElementById("lobby-game-select").addEventListener("change", async (e) => {
-        const data = await api(`/api/servers/${srvCode}/config`, { method: "POST", body: JSON.stringify({ token: srvToken, gameType: e.target.value }) }).catch(() => null);
-        if (data) srvData = data.room;
-      });
-      document.getElementById("lobby-host-voice-check").addEventListener("change", async (e) => {
-        const data = await api(`/api/servers/${srvCode}/config`, { method: "POST", body: JSON.stringify({ token: srvToken, voiceEnabled: e.target.checked }) }).catch(() => null);
-        if (data) { srvData = data.room; enterRoomLobby(); }
-      });
+      document.getElementById("srv-host-voice-btn").addEventListener("click", toggleHostRoomVoiceLive);
+      document.getElementById("srv-my-mic-btn").addEventListener("click", toggleMyMicLive);
+      document.getElementById("srv-speaker-btn").addEventListener("click", toggleSpeakerLive);
 
       document.getElementById("host-start-btn").addEventListener("click", async () => {
-        const data = await api(`/api/servers/${srvCode}/start`, {
+        if (!srvCode || !srvToken || !srvData) return;
+        const res = await api(`/api/servers/${srvCode}/start`, {
           method: "POST",
-          body: JSON.stringify({ token: srvToken, gameType: document.getElementById("lobby-game-select").value }),
+          body: JSON.stringify({ token: srvToken, gameType: srvData.gameType }),
         }).catch(() => null);
-        if (data) { srvData = data.room; pollServerRoom(); }
-      });
-
-      document.getElementById("rematch-lobby-btn").addEventListener("click", async () => {
-        if (!srvCode || !srvToken) return;
-        const data = await api(`/api/servers/${srvCode}/rematch-request`, {
-          method: "POST",
-          body: JSON.stringify({ token: srvToken }),
-        }).catch(() => null);
-        if (data && data.room) {
-          srvData = data.room;
-          updateRematchResultUI();
-        }
-      });
-
-      document.getElementById("rematch-accept-btn").addEventListener("click", async () => {
-        if (!srvCode || !srvToken) return;
-        const data = await api(`/api/servers/${srvCode}/rematch-respond`, {
-          method: "POST",
-          body: JSON.stringify({ token: srvToken, accept: true }),
-        }).catch(() => null);
-        if (data && data.room) {
-          srvData = data.room;
-          matchStartedFlag = false;
-          renderedQIdx = -1;
+        if (res && res.room) {
+          srvData = res.room;
           pollServerRoom();
         }
       });
 
-      document.getElementById("rematch-decline-btn").addEventListener("click", async () => {
+      document.getElementById("srv-rematch-same-btn").addEventListener("click", async () => {
         if (!srvCode || !srvToken) return;
-        await api(`/api/servers/${srvCode}/rematch-respond`, {
+        const res = await api(`/api/servers/${srvCode}/rematch-request`, {
           method: "POST",
-          body: JSON.stringify({ token: srvToken, accept: false }),
+          body: JSON.stringify({ token: srvToken }),
         }).catch(() => null);
-        clearInterval(srvTimer);
-        stopVoice();
-        srvCode = "";
-        srvToken = "";
-        matchStartedFlag = false;
-        showScreen(lobbyScreen);
-        refreshServerListAndInvites();
-        listTimer = setInterval(refreshServerListAndInvites, 3500);
+        if (res && res.room) {
+          srvData = res.room;
+          if (res.started) {
+            matchStartedFlag = false;
+            renderedQIdx = -1;
+            pollServerRoom();
+          } else {
+            updatePostRoundUI();
+          }
+        }
       });
 
-      document.getElementById("lobby-mic-btn").addEventListener("click", toggleMicMute);
-      document.getElementById("arena-mic-btn").addEventListener("click", toggleMicMute);
+      document.getElementById("srv-change-game-btn").addEventListener("click", async () => {
+        if (!srvCode || !srvToken) return;
+        if (srvRole === "host") {
+          const res = await api(`/api/servers/${srvCode}/change-game`, {
+            method: "POST",
+            body: JSON.stringify({ token: srvToken }),
+          }).catch(() => null);
+          if (res && res.room) {
+            srvData = res.room;
+            matchStartedFlag = false;
+            renderedQIdx = -1;
+            showScreen(roomLobbyScreen);
+            renderConnectedHeader();
+            renderPickerScreen();
+          }
+        } else {
+          // Guest notifies admin
+          await api(`/api/servers/${srvCode}/rematch-request`, {
+            method: "POST",
+            body: JSON.stringify({ token: srvToken }),
+          }).catch(() => null);
+          updatePostRoundUI();
+        }
+      });
 
       document.addEventListener("keydown", (e) => {
         if (!splitArenaScreen.classList.contains("active")) return;
@@ -1559,25 +2233,34 @@
         const winner = compData.winnerId === p1.id ? p1 : compData.winnerId === p2.id ? p2 : null;
         const p1Sec = (p1.totalMs / 1000).toFixed(1);
         const p2Sec = (p2.totalMs / 1000).toFixed(1);
+        document.getElementById("srv-post-round-actions").classList.add("hidden");
+        document.getElementById("comp-post-actions").classList.remove("hidden");
+        document.getElementById("duel-podium-list").innerHTML = "";
         sound.playRankUp();
         document.getElementById("duel-winner-title").textContent = winner
-          ? isAr ? `🏆 الفائز: ${winner.avatar} ${winner.displayName}!` : `🏆 Winner: ${winner.avatar} ${winner.displayName}!`
-          : isAr ? "🤝 تعادل متكافئ!" : "🤝 Tie Match!";
+          ? isAr
+            ? `🏆 الفائز: ${winner.avatar} ${winner.displayName}!`
+            : `🏆 Winner: ${winner.avatar} ${winner.displayName}!`
+          : isAr
+          ? "🤝 تعادل متكافئ!"
+          : "🤝 Tie Match!";
         document.getElementById("duel-final-scores").textContent =
           `${p1.displayName}: ${formatDigits(p1.score, currentLang)}/${formatDigits(compData.totalRounds, currentLang)} (${formatDigits(p1Sec, currentLang)}${isAr ? "ث" : "s"})   —   ${p2.displayName}: ${formatDigits(p2.score, currentLang)}/${formatDigits(compData.totalRounds, currentLang)} (${formatDigits(p2Sec, currentLang)}${isAr ? "ث" : "s"})`;
         document.getElementById("duel-rounds-summary").innerHTML = (compData.rounds || [])
-          .map((r) => `
+          .map(
+            (r) => `
             <div class="review-item" style="flex-direction:column; align-items:stretch; gap:4px;">
               <div style="display:flex; justify-content:space-between; font-weight:800;">
                 <span>${isAr ? "جولة" : "Round"} ${formatDigits(r.roundIndex + 1, currentLang)}</span>
                 <span dir="ltr" class="num-font">${formatDigits(r.eq, currentLang)}</span>
               </div>
               <div style="display:flex; justify-content:space-between; font-size:0.82rem; color:var(--text-muted);" class="num-font">
-                <span>${p1.displayName}: ${r.p1 ? (r.p1.correct ? "✓" : "✕") + " " + formatDigits((r.p1.elapsedMs / 1000).toFixed(1), currentLang) + "s" : "—"}</span>
-                <span>${p2.displayName}: ${r.p2 ? (r.p2.correct ? "✓" : "✕") + " " + formatDigits((r.p2.elapsedMs / 1000).toFixed(1), currentLang) + "s" : "—"}</span>
+                <span>${escapeHtml(p1.displayName)}: ${r.p1 ? (r.p1.correct ? "✓" : "✕") + " " + formatDigits((r.p1.elapsedMs / 1000).toFixed(1), currentLang) + "s" : "—"}</span>
+                <span>${escapeHtml(p2.displayName)}: ${r.p2 ? (r.p2.correct ? "✓" : "✕") + " " + formatDigits((r.p2.elapsedMs / 1000).toFixed(1), currentLang) + "s" : "—"}</span>
               </div>
             </div>
-          `)
+          `
+          )
           .join("");
         showScreen(resultScreen);
       }
@@ -1588,7 +2271,13 @@
           compData = competition;
           const isAr = currentLang === "ar";
           const isPlayer = cachedUser && (compData.player1.id === cachedUser.id || compData.player2.id === cachedUser.id);
-          const myCompRole = cachedUser ? (compData.player1.id === cachedUser.id ? "p1" : compData.player2.id === cachedUser.id ? "p2" : "sup") : "sup";
+          const myCompRole = cachedUser
+            ? compData.player1.id === cachedUser.id
+              ? "p1"
+              : compData.player2.id === cachedUser.id
+              ? "p2"
+              : "sup"
+            : "sup";
           const p1 = compData.player1;
           const p2 = compData.player2;
           syncCompMeshVoice(myCompRole, Boolean(compData.voiceEnabled));
@@ -1638,19 +2327,20 @@
         } catch {}
       }
 
-      // 3-Way Mesh WebRTC Voice (Parent/Teacher Spectator + Player 1 + Player 2)
+      // 3-Way Mesh WebRTC Voice for Supervised Competitions
       const compPeers = new Map();
       let compStream = null;
       let compMicMuted = false;
       let compVoiceSeq = 0;
       let compVoiceTimer = null;
       let compVoiceBooted = false;
-      let myCompVoiceRole = "";
 
       function stopCompMeshVoice() {
         clearInterval(compVoiceTimer);
         compVoiceTimer = null;
-        compPeers.forEach((p) => { try { p.close(); } catch {} });
+        compPeers.forEach((p) => {
+          try { p.close(); } catch {}
+        });
         compPeers.clear();
         if (compStream) {
           compStream.getTracks().forEach((tr) => tr.stop());
@@ -1728,7 +2418,6 @@
       }
 
       async function syncCompMeshVoice(role, enabled) {
-        myCompVoiceRole = role;
         if (!enabled) {
           if (compVoiceBooted) stopCompMeshVoice();
           return;
@@ -1738,10 +2427,11 @@
         compVoiceBooted = true;
         try {
           compStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-          compStream.getAudioTracks().forEach((tr) => { tr.enabled = !compMicMuted; });
+          compStream.getAudioTracks().forEach((tr) => {
+            tr.enabled = !compMicMuted;
+          });
           const others = ["p1", "p2", "sup"].filter((r) => r !== role);
           for (const other of others) {
-            // Alphabetical tie-breaker so exactly one side initiates Offer per pair!
             await createMeshPeer(other, role < other);
           }
           compVoiceTimer = setInterval(pollCompVoiceSignals, 900);
@@ -1770,9 +2460,15 @@
 
       document.getElementById("comp-ready-btn").addEventListener("click", async () => {
         const { competition } = await api(`/api/competitions/${compCode}/ready`, { method: "POST" }).catch(() => ({}));
-        if (competition) { compData = competition; sound.playPowerUp(); pollCompetition(); }
+        if (competition) {
+          compData = competition;
+          sound.playPowerUp();
+          pollCompetition();
+        }
       });
-      answerInput.addEventListener("input", (e) => { if (compCode) submitCompAnswer(normalizeDigits(e.target.value), false); });
+      answerInput.addEventListener("input", (e) => {
+        if (compCode) submitCompAnswer(normalizeDigits(e.target.value), false);
+      });
 
       document.getElementById("sound-toggle-btn").addEventListener("click", () => {
         sound.toggleMute();

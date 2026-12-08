@@ -469,12 +469,49 @@ function getCompVoiceRoom(code) {
 }
 const serverInvites = new Map(); // username -> [{ code, serverName, hostName, gameType, createdAt }]
 const VALID_LOBBY_GAMES = new Set([
+  // Math (7)
   "multiplication",
   "addition",
+  "raindrops",
   "chalkboard",
   "squares",
-  "raindrops",
   "estimation",
+  "pyramid",
+  // Speed (6)
+  "speedmatch",
+  "lowpop",
+  "crazyfeet",
+  "mustsort",
+  "speedpack",
+  "express",
+  // Memory (6)
+  "memorymatrix",
+  "nback",
+  "pathreverse",
+  "missing",
+  "baggage",
+  "waiter",
+  // Attention (6)
+  "unique",
+  "migration",
+  "flow",
+  "safepath",
+  "ballrush",
+  "traintracks",
+  // Flexibility (6)
+  "colormatch",
+  "brainshift",
+  "ruletiles",
+  "disillusion",
+  "wordflip",
+  "shapesort",
+  // Problem Solving (6)
+  "sudoku",
+  "pinball",
+  "trail",
+  "waterpour",
+  "scales",
+  "patternmatrix",
 ]);
 
 function hashRoomPassword(pw) {
@@ -483,84 +520,894 @@ function hashRoomPassword(pw) {
   return crypto.createHash("sha256").update(`mathgame_room_${clean}`).digest("hex");
 }
 
+function shuffleArr(arr) {
+  const copy = arr.slice();
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
+function makeNumericChoices(correct, spread = 8) {
+  const set = new Set([correct]);
+  let guard = 0;
+  while (set.size < 4 && guard < 60) {
+    guard++;
+    const delta = (1 + Math.floor(Math.random() * spread)) * (Math.random() < 0.5 ? -1 : 1);
+    const cand = correct + delta;
+    if (cand >= 0) set.add(cand);
+  }
+  while (set.size < 4) set.add(correct + set.size);
+  return shuffleArr(Array.from(set));
+}
+
+function generateSingleLobbyQuestion(gameType, roundIdx) {
+  // ===== 1. MATH (7) =====
+  if (gameType === "multiplication") {
+    const isDiv = roundIdx % 3 === 2;
+    const a = 2 + Math.floor(Math.random() * 11);
+    const b = 2 + Math.floor(Math.random() * 11);
+    if (isDiv) {
+      return { type: "eq", prompt: `${a * b} ÷ ${a}`, answer: b };
+    }
+    return { type: "eq", prompt: `${a} × ${b}`, answer: a * b };
+  }
+  if (gameType === "addition") {
+    const a = 6 + Math.floor(Math.random() * 44);
+    const b = 3 + Math.floor(Math.random() * 38);
+    const op = Math.random() < 0.5 ? "+" : "-";
+    const left = op === "-" && a < b ? b : a;
+    const right = op === "-" && a < b ? a : b;
+    const answer = op === "+" ? left + right : left - right;
+    return { type: "eq", prompt: `${left} ${op} ${right}`, answer };
+  }
+  if (gameType === "raindrops") {
+    const ops = ["+", "-", "×"];
+    const op = ops[Math.floor(Math.random() * ops.length)];
+    if (op === "+") {
+      const a = 4 + Math.floor(Math.random() * 25);
+      const b = 4 + Math.floor(Math.random() * 25);
+      return { type: "eq", subtype: "rain", prompt: `${a} + ${b}`, answer: a + b };
+    }
+    if (op === "-") {
+      const b = 3 + Math.floor(Math.random() * 20);
+      const ans = 2 + Math.floor(Math.random() * 24);
+      return { type: "eq", subtype: "rain", prompt: `${b + ans} - ${b}`, answer: ans };
+    }
+    const a = 2 + Math.floor(Math.random() * 9);
+    const b = 2 + Math.floor(Math.random() * 9);
+    return { type: "eq", subtype: "rain", prompt: `${a} × ${b}`, answer: a * b };
+  }
+  if (gameType === "chalkboard") {
+    const makeExpr = (forceVal = null) => {
+      if (forceVal !== null && forceVal >= 4) {
+        const a = 1 + Math.floor(Math.random() * (forceVal - 2));
+        return { text: `${a} + ${forceVal - a}`, val: forceVal };
+      }
+      const kind = Math.random();
+      if (kind < 0.45) {
+        const a = 3 + Math.floor(Math.random() * 22);
+        const b = 3 + Math.floor(Math.random() * 22);
+        return { text: `${a} + ${b}`, val: a + b };
+      }
+      if (kind < 0.75) {
+        const b = 2 + Math.floor(Math.random() * 16);
+        const ans = 4 + Math.floor(Math.random() * 20);
+        return { text: `${b + ans} - ${b}`, val: ans };
+      }
+      const a = 2 + Math.floor(Math.random() * 8);
+      const b = 2 + Math.floor(Math.random() * 8);
+      return { text: `${a} × ${b}`, val: a * b };
+    };
+    const L = makeExpr();
+    const equal = Math.random() < 0.22;
+    let R = equal ? makeExpr(L.val) : makeExpr();
+    if (!equal && R.val === L.val) R = makeExpr(L.val + 2);
+    const expected = L.val > R.val ? "left" : R.val > L.val ? "right" : "equal";
+    return { type: "compare", leftText: L.text, rightText: R.text, expected };
+  }
+  if (gameType === "squares") {
+    const tiles = Array.from({ length: 9 }, () => 2 + Math.floor(Math.random() * 14));
+    const pickCount = Math.random() < 0.55 ? 2 : 3;
+    const picked = shuffleArr([0, 1, 2, 3, 4, 5, 6, 7, 8]).slice(0, pickCount);
+    const targetSum = picked.reduce((s, idx) => s + tiles[idx], 0);
+    return { type: "squares", targetSum, tiles, answer: targetSum };
+  }
+  if (gameType === "estimation") {
+    const nums = Array.from({ length: 5 }, () => 18 + Math.floor(Math.random() * 68));
+    const exactSum = nums.reduce((s, n) => s + n, 0);
+    const minR = Math.max(20, Math.floor((exactSum * 0.58) / 10) * 10);
+    const maxR = Math.ceil((exactSum * 1.42) / 10) * 10;
+    return { type: "estimate", nums, exactSum, minR, maxR };
+  }
+  if (gameType === "pyramid") {
+    const b1 = 2 + Math.floor(Math.random() * 12);
+    const b2 = 2 + Math.floor(Math.random() * 12);
+    const b3 = 2 + Math.floor(Math.random() * 12);
+    const m1 = b1 + b2;
+    const m2 = b2 + b3;
+    const top = m1 + m2;
+    const slots = [
+      { r: 0, c: 0, val: top },
+      { r: 1, c: 0, val: m1 },
+      { r: 1, c: 1, val: m2 },
+      { r: 2, c: 0, val: b1 },
+      { r: 2, c: 1, val: b2 },
+      { r: 2, c: 2, val: b3 },
+    ];
+    const hidden = slots[Math.floor(Math.random() * slots.length)];
+    const rows = [
+      [hidden.r === 0 && hidden.c === 0 ? "?" : top],
+      [hidden.r === 1 && hidden.c === 0 ? "?" : m1, hidden.r === 1 && hidden.c === 1 ? "?" : m2],
+      [
+        hidden.r === 2 && hidden.c === 0 ? "?" : b1,
+        hidden.r === 2 && hidden.c === 1 ? "?" : b2,
+        hidden.r === 2 && hidden.c === 2 ? "?" : b3,
+      ],
+    ];
+    return { type: "pyramid", rows, options: makeNumericChoices(hidden.val, 6), answer: hidden.val };
+  }
+
+  // ===== 2. SPEED (6) =====
+  if (gameType === "speedmatch") {
+    const shapes = ["🔷", "🔶", "🟣", "🟢", "⭐", "🔺", "💎"];
+    const a = shapes[Math.floor(Math.random() * shapes.length)];
+    const same = Math.random() < 0.5;
+    let b = same ? a : shapes[Math.floor(Math.random() * shapes.length)];
+    if (!same && b === a) b = shapes[(shapes.indexOf(a) + 1) % shapes.length];
+    return {
+      type: "visual_choice",
+      ruleAr: "هل الشكل الحالي يطابق الشكل السابق؟",
+      ruleEn: "Does the current symbol match the previous one?",
+      boardKind: "pair",
+      board: { leftLabelAr: "السابق", leftLabelEn: "Previous", leftVal: a, rightLabelAr: "الحالي", rightLabelEn: "Current", rightVal: b },
+      options: [
+        { val: "yes", ar: "✓ متطابق", en: "✓ Match" },
+        { val: "no", ar: "✕ مختلف", en: "✕ Different" },
+      ],
+      answer: same ? "yes" : "no",
+    };
+  }
+  if (gameType === "lowpop") {
+    const pool = new Set();
+    while (pool.size < 6) pool.add(1 + Math.floor(Math.random() * 49));
+    const bubbles = shuffleArr(Array.from(pool));
+    const sorted = bubbles.slice().sort((a, b) => a - b).join(",");
+    return { type: "tap_order", bubbles, answer: sorted };
+  }
+  if (gameType === "crazyfeet") {
+    const targetIdx = Math.floor(Math.random() * 9);
+    const cells = Array.from({ length: 9 }, (_, idx) => (idx === targetIdx ? "🟦" : Math.random() < 0.35 ? "⬜" : "🟥"));
+    return {
+      type: "visual_choice",
+      ruleAr: "اضغط بسرعة على المربع الأزرق الآمن فقط!",
+      ruleEn: "Step quickly on the safe BLUE tile!",
+      boardKind: "click_grid",
+      board: { cols: 3, cells },
+      answer: String(targetIdx),
+    };
+  }
+  if (gameType === "mustsort") {
+    const groups = [
+      { leftAr: "🍎 فواكه", leftEn: "🍎 Fruit", rightAr: "🚗 مركبات", rightEn: "🚗 Vehicle", L: ["🍎", "🍌", "🍇", "🍓"], R: ["🚗", "🚀", "✈️", "🚓"] },
+      { leftAr: "🐾 حيوانات", leftEn: "🐾 Animals", rightAr: "⚽ رياضة", rightEn: "⚽ Sports", L: ["🦁", "🐼", "🦊", "🐯"], R: ["⚽", "🏀", "🎾", "🏐"] },
+    ];
+    const g = groups[roundIdx % groups.length];
+    const isLeft = Math.random() < 0.5;
+    const pool = isLeft ? g.L : g.R;
+    const item = pool[Math.floor(Math.random() * pool.length)];
+    return {
+      type: "visual_choice",
+      ruleAr: `⬅️ ${g.leftAr}   |   ${g.rightAr} ➡️`,
+      ruleEn: `⬅️ ${g.leftEn}   |   ${g.rightEn} ➡️`,
+      boardKind: "hero",
+      board: { hero: item },
+      options: [
+        { val: "left", ar: `⬅️ ${g.leftAr}`, en: `⬅️ ${g.leftEn}` },
+        { val: "right", ar: `${g.rightAr} ➡️`, en: `${g.rightEn} ➡️` },
+      ],
+      answer: isLeft ? "left" : "right",
+    };
+  }
+  if (gameType === "speedpack") {
+    // 2x3 left half occupied at 4 positions, right half mirrors horizontally (col 0 <-> col 2, col 1 <-> col 1)
+    const occupiedLeft = shuffleArr([0, 1, 2, 3, 4, 5]).slice(0, 4);
+    const leftGrid = Array.from({ length: 6 }, (_, i) => (occupiedLeft.includes(i) ? "📦" : "·"));
+    const blockedRight = new Set(
+      occupiedLeft.map((idx) => {
+        const r = Math.floor(idx / 3);
+        const c = idx % 3;
+        return r * 3 + (2 - c);
+      })
+    );
+    const safeSlots = [0, 1, 2, 3, 4, 5].filter((i) => !blockedRight.has(i));
+    const validSet = safeSlots.map(String);
+    return {
+      type: "visual_choice",
+      ruleAr: "اختر خانة فارغة في اليمين لا تصطدم بالصناديق عند طي الحقيبة!",
+      ruleEn: "Tap a safe slot on the right that won't collide when folded!",
+      boardKind: "suitcase",
+      board: { leftGrid },
+      answer: validSet.join("|"),
+      multiValid: true,
+    };
+  }
+  if (gameType === "express") {
+    const isGo = Math.random() < 0.6;
+    const goIcons = ["🟢 ⚡ انطلق!", "🟢 🚀 تحرّك!"];
+    const stopIcons = ["🔴 🛑 فخ توقف!", "🔴 ⚠️ خطر قف!"];
+    const sig = isGo ? goIcons[roundIdx % 2] : stopIcons[roundIdx % 2];
+    return {
+      type: "visual_choice",
+      ruleAr: "أخضر = اضغط انطلاق ⚡ | أحمر = اضغط توقف 🛡️",
+      ruleEn: "Green = Tap GO ⚡ | Red = Tap STOP 🛡️",
+      boardKind: "hero",
+      board: { hero: sig },
+      options: [
+        { val: "go", ar: "⚡ انطلاق!", en: "⚡ GO!" },
+        { val: "stop", ar: "🛡️ توقف!", en: "🛡️ STOP!" },
+      ],
+      answer: isGo ? "go" : "stop",
+    };
+  }
+
+  // ===== 3. MEMORY (6) =====
+  if (gameType === "memorymatrix") {
+    const count = roundIdx >= 6 ? 5 : 4;
+    const targets = shuffleArr(Array.from({ length: 16 }, (_, i) => i)).slice(0, count).sort((a, b) => a - b);
+    return {
+      type: "memory_grid",
+      mode: "set",
+      gridSize: 4,
+      flashMs: 1250,
+      targets,
+      answer: targets.join(","),
+    };
+  }
+  if (gameType === "pathreverse") {
+    const count = roundIdx >= 5 ? 4 : 3;
+    const targets = shuffleArr(Array.from({ length: 9 }, (_, i) => i)).slice(0, count);
+    return {
+      type: "memory_grid",
+      mode: "reverse",
+      gridSize: 3,
+      flashMs: 1650,
+      targets,
+      answer: targets.slice().reverse().join(","),
+    };
+  }
+  if (gameType === "nback") {
+    const pool = ["🦊", "🐼", "🦁", "🐸", "🐨", "🐯"];
+    const seq = shuffleArr(pool).slice(0, 4);
+    // Ask for 2-back from last item (index 1)
+    const target = seq[1];
+    return {
+      type: "memory_choice",
+      flashMs: 1700,
+      flashTitleAr: "احفظ التسلسل (١ ← ٤):",
+      flashTitleEn: "Memorize sequence (1 → 4):",
+      flashItems: seq.map((s, idx) => `${idx + 1}: ${s}`),
+      questionAr: "ما الرمز الذي ظهر في الخطوة رقم ٢ (قبل خطوتين من النهاية)؟",
+      questionEn: "Which symbol appeared at step #2 (2 steps back from the end)?",
+      options: shuffleArr(seq).map((s) => ({ val: s, ar: s, en: s })),
+      answer: target,
+    };
+  }
+  if (gameType === "missing") {
+    const pool = ["🌟", "💎", "🔮", "👑", "🚀", "🧭", "🛡️"];
+    const shown = shuffleArr(pool).slice(0, 4);
+    const missingItem = shown[Math.floor(Math.random() * shown.length)];
+    const remaining = shuffleArr(shown.filter((x) => x !== missingItem));
+    return {
+      type: "memory_choice",
+      flashMs: 1450,
+      flashTitleAr: "احفظ الأشكال الأربعة:",
+      flashTitleEn: "Memorize all 4 symbols:",
+      flashItems: shown,
+      questionAr: `المتبقي الآن: [ ${remaining.join("  ")} ] — أي شكل اختفى؟`,
+      questionEn: `Remaining: [ ${remaining.join("  ")} ] — Which symbol disappeared?`,
+      options: shuffleArr(shown).map((s) => ({ val: s, ar: s, en: s })),
+      answer: missingItem,
+    };
+  }
+  if (gameType === "baggage") {
+    const pool = ["🏆", "🎸", "📷", "🧸", "🔑", "🎒", "⌚", "🎁"];
+    const picked = shuffleArr(pool);
+    const shown = picked.slice(0, 3);
+    const correct = shown[Math.floor(Math.random() * shown.length)];
+    const decoys = picked.slice(3, 6);
+    const opts = shuffleArr([correct, ...decoys]);
+    return {
+      type: "memory_choice",
+      flashMs: 1450,
+      flashTitleAr: "احفظ كنوز الخزنة:",
+      flashTitleEn: "Memorize the vault items:",
+      flashItems: shown,
+      questionAr: "أي عنصر من هذه كان موجوداً داخل الخزنة؟",
+      questionEn: "Which of these items was inside the vault?",
+      options: opts.map((s) => ({ val: s, ar: s, en: s })),
+      answer: correct,
+    };
+  }
+  if (gameType === "waiter") {
+    const guests = ["👦", "👧", "🧔"];
+    const foods = shuffleArr(["🍔", "🍕", "🍣", "🧁", "🥤", "🌮"]).slice(0, 4);
+    const orders = guests.map((g, idx) => ({ guest: g, food: foods[idx] }));
+    const asked = orders[Math.floor(Math.random() * orders.length)];
+    return {
+      type: "memory_choice",
+      flashMs: 1750,
+      flashTitleAr: "احفظ طلب كل ضيف:",
+      flashTitleEn: "Memorize each guest's order:",
+      flashItems: orders.map((o) => `${o.guest} ⬅ ${o.food}`),
+      questionAr: `ماذا طلب الضيف ${asked.guest} ؟`,
+      questionEn: `What did guest ${asked.guest} order?`,
+      options: shuffleArr(foods).map((f) => ({ val: f, ar: f, en: f })),
+      answer: asked.food,
+    };
+  }
+
+  // ===== 4. ATTENTION (6) =====
+  if (gameType === "unique") {
+    const pairs = [
+      ["🔵", "🔷"],
+      ["🟡", "⭐"],
+      ["🟩", "🟢"],
+      ["🔺", "🔻"],
+      ["🟣", "🔮"],
+      ["🧡", "❤️"],
+    ];
+    const [common, odd] = pairs[roundIdx % pairs.length];
+    const oddIdx = Math.floor(Math.random() * 9);
+    const cells = Array.from({ length: 9 }, (_, i) => (i === oddIdx ? odd : common));
+    return {
+      type: "visual_choice",
+      ruleAr: "اضغط على الشكل الفريد المختلف عن البقية!",
+      ruleEn: "Tap the unique odd-one-out symbol!",
+      boardKind: "click_grid",
+      board: { cols: 3, cells },
+      answer: String(oddIdx),
+    };
+  }
+  if (gameType === "migration") {
+    const dirs = [
+      { key: "up", icon: "⬆️", ar: "⬆️ أعلى", en: "⬆️ Up" },
+      { key: "down", icon: "⬇️", ar: "⬇️ أسفل", en: "⬇️ Down" },
+      { key: "right", icon: "➡️", ar: "➡️ يمين", en: "➡️ Right" },
+      { key: "left", icon: "⬅️", ar: "⬅️ يسار", en: "⬅️ Left" },
+    ];
+    const center = dirs[Math.floor(Math.random() * 4)];
+    const flank = dirs[Math.floor(Math.random() * 4)];
+    const row = `${flank.icon} ${flank.icon} 【${center.icon}】 ${flank.icon} ${flank.icon}`;
+    return {
+      type: "visual_choice",
+      ruleAr: "حدد اتجاه السهم الأوسط فقط وتجاهل الأسهم المحيطة!",
+      ruleEn: "Pick the direction of the CENTER arrow only!",
+      boardKind: "hero",
+      board: { hero: row },
+      options: dirs.map((d) => ({ val: d.key, ar: d.ar, en: d.en })),
+      answer: center.key,
+    };
+  }
+  if (gameType === "flow") {
+    const dirs = [
+      { key: "right", sym: "🐟➡️", ar: "➡️ يمين", en: "➡️ Right" },
+      { key: "left", sym: "⬅️🐟", ar: "⬅️ يسار", en: "⬅️ Left" },
+      { key: "up", sym: "⬆️🐠", ar: "⬆️ أعلى", en: "⬆️ Up" },
+      { key: "down", sym: "⬇️🐠", ar: "⬇️ أسفل", en: "⬇️ Down" },
+    ];
+    const askCenter = roundIdx % 2 === 0;
+    const maj = dirs[Math.floor(Math.random() * 4)];
+    const cen = dirs[(dirs.indexOf(maj) + 1 + Math.floor(Math.random() * 3)) % 4];
+    return {
+      type: "visual_choice",
+      ruleAr: askCenter ? "🎯 المطلوب: اتجاه السمكة الوسطى" : "🌊 المطلوب: اتجاه أغلبية السرب",
+      ruleEn: askCenter ? "🎯 Target: CENTER fish direction" : "🌊 Target: MAJORITY school direction",
+      boardKind: "hero",
+      board: { hero: `${maj.sym}   【 ${cen.sym} 】   ${maj.sym}` },
+      options: dirs.map((d) => ({ val: d.key, ar: d.ar, en: d.en })),
+      answer: askCenter ? cen.key : maj.key,
+    };
+  }
+  if (gameType === "safepath") {
+    const routes = [
+      { id: "A", cells: "🚩 ➔ ⬜ ➔ ⬜ ➔ 🏁", safe: true },
+      { id: "B", cells: "🚩 ➔ ⬜ ➔ 💣 ➔ 🏁", safe: false },
+      { id: "C", cells: "🚩 ➔ 💣 ➔ ⬜ ➔ 🏁", safe: false },
+    ];
+    const shuffled = shuffleArr(routes);
+    const labels = ["A", "B", "C"];
+    let ans = "A";
+    const lines = shuffled.map((r, idx) => {
+      if (r.safe) ans = labels[idx];
+      return `${labels[idx]}:  ${r.cells}`;
+    });
+    return {
+      type: "visual_choice",
+      ruleAr: "اختر المسار الآمن الخالي تماماً من الألغام 💣!",
+      ruleEn: "Choose the safe path with ZERO mines 💣!",
+      boardKind: "lines",
+      board: { lines },
+      options: labels.map((l) => ({ val: l, ar: `مسار ${l}`, en: `Path ${l}` })),
+      answer: ans,
+    };
+  }
+  if (gameType === "ballrush") {
+    // 3 cups/slots shuffle: show golden ball in 1 of 4 slots, apply clear swap instruction, ask final slot
+    const startPos = 1 + Math.floor(Math.random() * 4);
+    const swapTarget = ((startPos) % 4) + 1;
+    const row = [1, 2, 3, 4].map((n) => (n === startPos ? `(${n}:🔮)` : `(${n}:⚪)`)).join("  ");
+    return {
+      type: "memory_choice",
+      flashMs: 1400,
+      flashTitleAr: "راقب موقع الكرة البلورية 🔮:",
+      flashTitleEn: "Track the crystal orb 🔮:",
+      flashItems: [row],
+      questionAr: `تبادلت الخانة (${startPos}) مع الخانة (${swapTarget}) — أين الكرة البلورية الآن؟`,
+      questionEn: `Slot (${startPos}) swapped with Slot (${swapTarget}) — Where is the crystal orb now?`,
+      options: [1, 2, 3, 4].map((n) => ({ val: String(n), ar: `خانة ${n}`, en: `Slot ${n}` })),
+      answer: String(swapTarget),
+    };
+  }
+  if (gameType === "traintracks") {
+    const stations = [
+      { key: "red", trainAr: "🚆 قطار أحمر 🔴", trainEn: "🚆 Red Train 🔴", btnAr: "🔴 مسار ١ (أحمر)", btnEn: "🔴 Track 1 (Red)" },
+      { key: "blue", trainAr: "🚆 قطار أزرق 🔵", trainEn: "🚆 Blue Train 🔵", btnAr: "🔵 مسار ٢ (أزرق)", btnEn: "🔵 Track 2 (Blue)" },
+      { key: "green", trainAr: "🚆 قطار أخضر 🟢", trainEn: "🚆 Green Train 🟢", btnAr: "🟢 مسار ٣ (أخضر)", btnEn: "🟢 Track 3 (Green)" },
+      { key: "gold", trainAr: "🚆 قطار ذهبي 🟡", trainEn: "🚆 Gold Train 🟡", btnAr: "🟡 مسار ٤ (ذهبي)", btnEn: "🟡 Track 4 (Gold)" },
+    ];
+    const forbidIdx = Math.floor(Math.random() * 4);
+    const targetIdx = (forbidIdx + 1 + Math.floor(Math.random() * 3)) % 4;
+    const target = stations[targetIdx];
+    const closed = stations[forbidIdx];
+    return {
+      type: "visual_choice",
+      ruleAr: `وجّه القطار لمحطته الصحيحة (تنبيه: ${closed.btnAr} مغلق للصيانة 🚧)`,
+      ruleEn: `Switch train to its matching station (${closed.btnEn} is closed 🚧)`,
+      boardKind: "hero",
+      board: { hero: currentTrainHero(target) },
+      options: stations.map((s) => ({ val: s.key, ar: s.btnAr, en: s.btnEn })),
+      answer: target.key,
+    };
+  }
+
+  // ===== 5. FLEXIBILITY (6) =====
+  if (gameType === "colormatch") {
+    const colors = [
+      { id: "red", wordAr: "أحمر", wordEn: "RED", dot: "🔴" },
+      { id: "blue", wordAr: "أزرق", wordEn: "BLUE", dot: "🔵" },
+      { id: "green", wordAr: "أخضر", wordEn: "GREEN", dot: "🟢" },
+      { id: "yellow", wordAr: "أصفر", wordEn: "YELLOW", dot: "🟡" },
+    ];
+    const meaning = colors[Math.floor(Math.random() * 4)];
+    const match = Math.random() < 0.5;
+    const ink = match ? meaning : colors[(colors.indexOf(meaning) + 1 + Math.floor(Math.random() * 3)) % 4];
+    return {
+      type: "visual_choice",
+      ruleAr: "هل المعنى المكتوب يطابق لون الرمز الفعلي؟",
+      ruleEn: "Does the written word match the actual color dot?",
+      boardKind: "pair",
+      board: {
+        leftLabelAr: "المعنى",
+        leftLabelEn: "Meaning",
+        leftVal: `${meaning.wordAr} / ${meaning.wordEn}`,
+        rightLabelAr: "اللون الفعلي",
+        rightLabelEn: "Ink Color",
+        rightVal: ink.dot,
+      },
+      options: [
+        { val: "yes", ar: "✓ متطابق", en: "✓ Match" },
+        { val: "no", ar: "✕ غير متطابق", en: "✕ No Match" },
+      ],
+      answer: match ? "yes" : "no",
+    };
+  }
+  if (gameType === "brainshift") {
+    const num = 1 + Math.floor(Math.random() * 9);
+    const vowels = ["A", "E", "I", "U"];
+    const cons = ["B", "K", "M", "R"];
+    const isVowel = Math.random() < 0.5;
+    const letter = isVowel ? vowels[Math.floor(Math.random() * 4)] : cons[Math.floor(Math.random() * 4)];
+    const checkEven = roundIdx % 2 === 0;
+    const ans = checkEven ? num % 2 === 0 : isVowel;
+    return {
+      type: "visual_choice",
+      ruleAr: checkEven ? "🔢 القاعدة النشطة: هل الرقم زوجي؟" : "🔤 القاعدة النشطة: هل الحرف حرف علّة (A,E,I,U)؟",
+      ruleEn: checkEven ? "🔢 Active Rule: Is the number EVEN?" : "🔤 Active Rule: Is the letter a VOWEL (A,E,I,U)?",
+      boardKind: "hero",
+      board: { hero: `${num}${letter}` },
+      options: [
+        { val: "yes", ar: "✓ نعم", en: "✓ Yes" },
+        { val: "no", ar: "✕ لا", en: "✕ No" },
+      ],
+      answer: ans ? "yes" : "no",
+    };
+  }
+  if (gameType === "ruletiles") {
+    const items = [
+      { id: "r_tri", label: "🔺 8", color: "red", shape: "tri", num: 8 },
+      { id: "b_cir", label: "🔵 15", color: "blue", shape: "cir", num: 15 },
+      { id: "g_sq", label: "🟩 4", color: "green", shape: "sq", num: 4 },
+      { id: "y_star", label: "⭐ 21", color: "yellow", shape: "star", num: 21 },
+    ];
+    const rules = [
+      { ar: "اضغط البطاقة الزرقاء!", en: "Tap the BLUE tile!", ans: "b_cir" },
+      { ar: "اضغط البطاقة التي تحمل أكبر رقم!", en: "Tap the tile with the LARGEST number!", ans: "y_star" },
+      { ar: "اضغط البطاقة التي تحمل أصغر رقم!", en: "Tap the tile with the SMALLEST number!", ans: "g_sq" },
+      { ar: "اضغط المثلث الأحمر!", en: "Tap the RED triangle!", ans: "r_tri" },
+    ];
+    const r = rules[Math.floor(Math.random() * rules.length)];
+    return {
+      type: "visual_choice",
+      ruleAr: r.ar,
+      ruleEn: r.en,
+      boardKind: "hero",
+      board: { hero: "⚡" },
+      options: shuffleArr(items).map((it) => ({ val: it.id, ar: it.label, en: it.label })),
+      answer: r.ans,
+    };
+  }
+  if (gameType === "disillusion") {
+    const byColor = roundIdx % 2 === 0;
+    const target = "🔴⭐";
+    const opts = [
+      { val: "c_match", label: "🔴🔷" }, // same color (red), diff shape
+      { val: "s_match", label: "🔵⭐" }, // same shape (star), diff color
+      { val: "d1", label: "🟢🟩" },
+      { val: "d2", label: "🟡🔺" },
+    ];
+    return {
+      type: "visual_choice",
+      ruleAr: byColor ? "🎨 طابق اللون فقط وتجاهل الشكل!" : "💠 طابق الشكل فقط وتجاهل اللون!",
+      ruleEn: byColor ? "🎨 Match COLOR only (ignore shape)!" : "💠 Match SHAPE only (ignore color)!",
+      boardKind: "hero",
+      board: { hero: target },
+      options: shuffleArr(opts).map((o) => ({ val: o.val, ar: o.label, en: o.label })),
+      answer: byColor ? "c_match" : "s_match",
+    };
+  }
+  if (gameType === "wordflip") {
+    const dirs = [
+      { key: "up", opp: "down", ar: "فوق ⬆️", en: "UP ⬆️", btnAr: "⬆️ فوق", btnEn: "⬆️ Up" },
+      { key: "down", opp: "up", ar: "تحت ⬇️", en: "DOWN ⬇️", btnAr: "⬇️ تحت", btnEn: "⬇️ Down" },
+      { key: "right", opp: "left", ar: "يمين ➡️", en: "RIGHT ➡️", btnAr: "➡️ يمين", btnEn: "➡️ Right" },
+      { key: "left", opp: "right", ar: "يسار ⬅️", en: "LEFT ⬅️", btnAr: "⬅️ يسار", btnEn: "⬅️ Left" },
+    ];
+    const d = dirs[Math.floor(Math.random() * 4)];
+    const reverse = Math.random() < 0.55;
+    return {
+      type: "visual_choice",
+      ruleAr: reverse ? "🔴 أمر عكسي: اختر عكس الاتجاه تماماً!" : "🟢 أمر مباشر: اختر نفس الاتجاه!",
+      ruleEn: reverse ? "🔴 REVERSE Cue: Tap the OPPOSITE direction!" : "🟢 DIRECT Cue: Tap the SAME direction!",
+      boardKind: "hero",
+      board: { hero: `${reverse ? "🔄" : "✅"}  ${d.ar}` },
+      options: dirs.map((x) => ({ val: x.key, ar: x.btnAr, en: x.btnEn })),
+      answer: reverse ? d.opp : d.key,
+    };
+  }
+  if (gameType === "shapesort") {
+    // Target card: 2 Red Stars ("🔴⭐ ×2")
+    const dims = [
+      { ar: "صنّف البطاقة حسب: العدد", en: "Sort card by: COUNT", ans: "cnt" },
+      { ar: "صنّف البطاقة حسب: اللون", en: "Sort card by: COLOR", ans: "col" },
+      { ar: "صنّف البطاقة حسب: الشكل", en: "Sort card by: SHAPE", ans: "shp" },
+    ];
+    const d = dims[roundIdx % 3];
+    const bins = [
+      { val: "cnt", label: "🔵🔷 ×2" }, // count = 2
+      { val: "col", label: "🔴🔺 ×3" }, // color = red
+      { val: "shp", label: "🟢⭐ ×1" }, // shape = star
+    ];
+    return {
+      type: "visual_choice",
+      ruleAr: d.ar,
+      ruleEn: d.en,
+      boardKind: "hero",
+      board: { hero: "🔴⭐ ×2" },
+      options: shuffleArr(bins).map((b) => ({ val: b.val, ar: b.label, en: b.label })),
+      answer: d.ans,
+    };
+  }
+
+  // ===== 6. PROBLEM SOLVING (6) =====
+  if (gameType === "sudoku") {
+    const syms = shuffleArr(["⭐", "🌙", "☀️", "⚡"]);
+    // Valid 4x4 Latin square / mini-sudoku
+    const base = [
+      [syms[0], syms[1], syms[2], syms[3]],
+      [syms[2], syms[3], syms[0], syms[1]],
+      [syms[1], syms[0], syms[3], syms[2]],
+      [syms[3], syms[2], syms[1], syms[0]],
+    ];
+    const hr = Math.floor(Math.random() * 4);
+    const hc = Math.floor(Math.random() * 4);
+    const ans = base[hr][hc];
+    base[hr][hc] = "❓";
+    return {
+      type: "visual_choice",
+      ruleAr: "أكمل الرمز المفقود ❓ بحيث لا يتكرر الرمز في الصف أو العمود!",
+      ruleEn: "Find the missing symbol ❓ with no repeats in row or column!",
+      boardKind: "static_grid",
+      board: { cols: 4, cells: base.flat() },
+      options: ["⭐", "🌙", "☀️", "⚡"].map((s) => ({ val: s, ar: s, en: s })),
+      answer: ans,
+    };
+  }
+  if (gameType === "pinball") {
+    // 2x2 mirror box with top/bottom/right exits
+    const puzzles = [
+      { lines: ["      [١]     [٢]", "➡️  [ ／ ]   [ · ]  [٣]", "    [ · ]   [ · ]  [٤]"], ans: "١", opt: ["١", "٢", "٣", "٤"] },
+      { lines: ["      [١]     [٢]", "➡️  [ ＼ ]   [ · ]  [٣]", "    [ ＼ ]   [ · ]  [٤]"], ans: "٤", opt: ["١", "٢", "٣", "٤"] },
+      { lines: ["      [١]     [٢]", "➡️  [ · ]   [ ／ ]  [٣]", "    [ · ]   [ · ]  [٤]"], ans: "٢", opt: ["١", "٢", "٣", "٤"] },
+      { lines: ["      [١]     [٢]", "➡️  [ · ]   [ · ]  [٣]", "    [ ／ ]   [ ＼ ]  [٤]"], ans: "٣", opt: ["١", "٢", "٣", "٤"] },
+    ];
+    const p = puzzles[roundIdx % puzzles.length];
+    return {
+      type: "visual_choice",
+      ruleAr: "تتبّع انعكاس شعاع الليزر ➡️ على المرايا (／ و ＼): من أي مخرج يخرج؟",
+      ruleEn: "Trace the laser ➡️ bouncing off mirrors (／ & ＼): Which port does it exit?",
+      boardKind: "lines",
+      board: { lines: p.lines },
+      options: p.opt.map((o, idx) => ({ val: String(idx + 1), ar: `مخرج ${o}`, en: `Exit ${idx + 1}` })),
+      answer: String(p.opt.indexOf(p.ans) + 1),
+    };
+  }
+  if (gameType === "trail") {
+    let r = 1, c = 1; // center of 3x3 (index 4)
+    const moves = [];
+    const dirs = [
+      { dr: -1, dc: 0, icon: "⬆️" },
+      { dr: 1, dc: 0, icon: "⬇️" },
+      { dr: 0, dc: 1, icon: "➡️" },
+      { dr: 0, dc: -1, icon: "⬅️" },
+    ];
+    for (let step = 0; step < 3; step++) {
+      const valid = dirs.filter((d) => r + d.dr >= 0 && r + d.dr < 3 && c + d.dc >= 0 && c + d.dc < 3);
+      const pick = valid[Math.floor(Math.random() * valid.length)];
+      r += pick.dr;
+      c += pick.dc;
+      moves.push(pick.icon);
+    }
+    const finalIdx = r * 3 + c;
+    const cells = Array.from({ length: 9 }, (_, i) => (i === 4 ? "🚩" : "·"));
+    return {
+      type: "visual_choice",
+      ruleAr: `ابدأ من المنتصف 🚩 واتبع الخطوات: ${moves.join(" ➔ ")} — اضغط مربع الوصول!`,
+      ruleEn: `Start at center 🚩 and follow: ${moves.join(" ➔ ")} — Tap the landing cell!`,
+      boardKind: "click_grid",
+      board: { cols: 3, cells },
+      answer: String(finalIdx),
+    };
+  }
+  if (gameType === "waterpour") {
+    const scenarios = [
+      {
+        line: "🏺 الكوب الكبير (٥ لتر): ممتلئ [٥]  |  🥛 الكوب الصغير (٣ لتر): فارغ [٠]",
+        goalAr: "ما الخطوة الواحدة للحصول على ٢ لتر بالضبط في الكوب الكبير؟",
+        goalEn: "Which single step leaves EXACTLY 2L in the 5L jug?",
+        ans: "pour5to3",
+        opts: [
+          { val: "pour5to3", ar: "اسكب من الـ٥ لتر حتى يمتلئ الـ٣ لتر", en: "Pour 5L jug into 3L jug until full" },
+          { val: "empty5", ar: "أفرغ الكوب الكبير تماماً", en: "Empty the 5L jug" },
+          { val: "fill3", ar: "املأ الكوب الصغير من الصنبور", en: "Fill 3L jug from tap" },
+        ],
+      },
+      {
+        line: "🏺 الكوب الكبير (٧ لتر): به [٧]  |  🥛 الكوب الصغير (٤ لتر): فارغ [٠]",
+        goalAr: "ما الخطوة الواحدة للحصول على ٣ لتر بالضبط؟",
+        goalEn: "Which single action leaves EXACTLY 3L?",
+        ans: "pour7to4",
+        opts: [
+          { val: "pour7to4", ar: "اسكب من الـ٧ لتر لملء الـ٤ لتر", en: "Pour 7L into 4L until full" },
+          { val: "fill4", ar: "املأ الـ٤ لتر من الصنبور", en: "Fill 4L from tap" },
+          { val: "empty7", ar: "أفرغ الـ٧ لتر", en: "Empty 7L jug" },
+        ],
+      },
+      {
+        line: "🏺 كوب (٨ لتر): به [٥]  |  🥛 كوب (٣ لتر): به [٣]",
+        goalAr: "كيف تجعل الكوب الكبير يحتوي على ٨ لتر كاملة بخطوة واحدة؟",
+        goalEn: "How do you get 8L in the big jug in one move?",
+        ans: "pour3to8",
+        opts: [
+          { val: "pour3to8", ar: "اسكب الـ٣ لتر في الكوب الكبير (٥+٣)", en: "Pour 3L jug into big jug (5+3)" },
+          { val: "empty3", ar: "أفرغ الكوب الصغير", en: "Empty 3L jug" },
+          { val: "pour8to3", ar: "اسكب من الكبير للصغير", en: "Pour big into small" },
+        ],
+      },
+    ];
+    const s = scenarios[roundIdx % scenarios.length];
+    return {
+      type: "visual_choice",
+      ruleAr: s.goalAr,
+      ruleEn: s.goalEn,
+      boardKind: "lines",
+      board: { lines: [s.line] },
+      options: shuffleArr(s.opts),
+      answer: s.ans,
+    };
+  }
+  if (gameType === "scales") {
+    const unit = 2 + Math.floor(Math.random() * 6);
+    const mult = 2 + Math.floor(Math.random() * 3);
+    const gemVal = unit * mult;
+    const stars = "⭐".repeat(mult);
+    return {
+      type: "visual_choice",
+      ruleAr: "احسب وزن الجوهرة 💎 من معادلة الميزان:",
+      ruleEn: "Find the value of 💎 from the balance scale:",
+      boardKind: "lines",
+      board: { lines: [`⚖️  💎  =  ${stars}`, `⚖️  ⭐  =  ${unit}`] },
+      options: makeNumericChoices(gemVal, 5).map((n) => ({ val: String(n), ar: String(n), en: String(n) })),
+      answer: String(gemVal),
+    };
+  }
+  if (gameType === "patternmatrix") {
+    const shapes = ["🔷", "🟣", "⭐"];
+    const sRow = shuffleArr(shapes);
+    // Row r has shape sRow[r] repeated (c+1) times
+    const cells = [];
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        if (r === 2 && c === 2) cells.push("❓");
+        else cells.push(sRow[r].repeat(c + 1));
+      }
+    }
+    const correct = sRow[2].repeat(3);
+    const opts = shuffleArr([
+      correct,
+      sRow[2].repeat(2),
+      sRow[0].repeat(3),
+      sRow[1].repeat(3),
+    ]);
+    return {
+      type: "visual_choice",
+      ruleAr: "اكتشف النمط في الصفوف والأعمدة واختر الخانة التاسعة ❓:",
+      ruleEn: "Complete the 3×3 IQ Matrix pattern at ❓:",
+      boardKind: "static_grid",
+      board: { cols: 3, cells },
+      options: opts.map((o) => ({ val: o, ar: o, en: o })),
+      answer: correct,
+    };
+  }
+
+  // Fallback
+  const left = 2 + Math.floor(Math.random() * 11);
+  const right = 2 + Math.floor(Math.random() * 11);
+  return { type: "eq", prompt: `${left} × ${right}`, answer: left * right };
+}
+
+function currentTrainHero(station) {
+  return `${station.trainAr}`;
+}
+
 function generateLobbyQuestions(gameType) {
   const list = [];
   for (let i = 0; i < 10; i++) {
-    if (gameType === "addition") {
-      const a = 6 + Math.floor(Math.random() * 44);
-      const b = 3 + Math.floor(Math.random() * 38);
-      const op = Math.random() < 0.5 ? "+" : "-";
-      const left = op === "-" && a < b ? b : a;
-      const right = op === "-" && a < b ? a : b;
-      const answer = op === "+" ? left + right : left - right;
-      list.push({ type: "eq", prompt: `${left} ${op} ${right}`, answer });
-    } else if (gameType === "raindrops") {
-      const ops = ["+", "-", "×"];
-      const op = ops[Math.floor(Math.random() * ops.length)];
-      if (op === "+") {
-        const a = 4 + Math.floor(Math.random() * 25);
-        const b = 4 + Math.floor(Math.random() * 25);
-        list.push({ type: "eq", prompt: `${a} + ${b}`, answer: a + b });
-      } else if (op === "-") {
-        const b = 3 + Math.floor(Math.random() * 20);
-        const ans = 2 + Math.floor(Math.random() * 24);
-        list.push({ type: "eq", prompt: `${b + ans} - ${b}`, answer: ans });
-      } else {
-        const a = 2 + Math.floor(Math.random() * 9);
-        const b = 2 + Math.floor(Math.random() * 9);
-        list.push({ type: "eq", prompt: `${a} × ${b}`, answer: a * b });
-      }
-    } else if (gameType === "chalkboard") {
-      const makeExpr = (forceVal = null) => {
-        if (forceVal !== null && forceVal >= 4) {
-          const a = 1 + Math.floor(Math.random() * (forceVal - 2));
-          return { text: `${a} + ${forceVal - a}`, val: forceVal };
-        }
-        const kind = Math.random();
-        if (kind < 0.45) {
-          const a = 3 + Math.floor(Math.random() * 22);
-          const b = 3 + Math.floor(Math.random() * 22);
-          return { text: `${a} + ${b}`, val: a + b };
-        }
-        if (kind < 0.75) {
-          const b = 2 + Math.floor(Math.random() * 16);
-          const ans = 4 + Math.floor(Math.random() * 20);
-          return { text: `${b + ans} - ${b}`, val: ans };
-        }
-        const a = 2 + Math.floor(Math.random() * 8);
-        const b = 2 + Math.floor(Math.random() * 8);
-        return { text: `${a} × ${b}`, val: a * b };
-      };
-      const L = makeExpr();
-      const equal = Math.random() < 0.22;
-      let R = equal ? makeExpr(L.val) : makeExpr();
-      if (!equal && R.val === L.val) R = makeExpr(L.val + 2);
-      const expected = L.val > R.val ? "left" : R.val > L.val ? "right" : "equal";
-      list.push({
-        type: "compare",
-        leftText: L.text,
-        rightText: R.text,
-        expected,
-      });
-    } else if (gameType === "squares") {
-      const tiles = Array.from({ length: 9 }, () => 2 + Math.floor(Math.random() * 14));
-      const pickCount = Math.random() < 0.55 ? 2 : 3;
-      const picked = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5).slice(0, pickCount);
-      const targetSum = picked.reduce((s, idx) => s + tiles[idx], 0);
-      list.push({ type: "squares", targetSum, tiles, answer: targetSum });
-    } else if (gameType === "estimation") {
-      const nums = Array.from({ length: 5 }, () => 18 + Math.floor(Math.random() * 68));
-      const exactSum = nums.reduce((s, n) => s + n, 0);
-      const minR = Math.max(20, Math.floor((exactSum * 0.58) / 10) * 10);
-      const maxR = Math.ceil((exactSum * 1.42) / 10) * 10;
-      list.push({ type: "estimate", nums, exactSum, minR, maxR });
-    } else {
-      const left = 2 + Math.floor(Math.random() * 11);
-      const right = 2 + Math.floor(Math.random() * 11);
-      list.push({ type: "eq", prompt: `${left} × ${right}`, answer: left * right });
-    }
+    list.push(generateSingleLobbyQuestion(gameType, i));
   }
   return list;
+}
+
+function sanitizeLobbyQuestion(q) {
+  if (q.type === "compare") {
+    return { type: "compare", leftText: q.leftText, rightText: q.rightText };
+  }
+  if (q.type === "squares") {
+    return { type: "squares", targetSum: q.targetSum, tiles: q.tiles };
+  }
+  if (q.type === "estimate") {
+    return { type: "estimate", nums: q.nums, minR: q.minR, maxR: q.maxR };
+  }
+  if (q.type === "pyramid") {
+    return { type: "pyramid", rows: q.rows, options: q.options };
+  }
+  if (q.type === "tap_order") {
+    return { type: "tap_order", bubbles: q.bubbles };
+  }
+  if (q.type === "memory_grid") {
+    return { type: "memory_grid", mode: q.mode, gridSize: q.gridSize, flashMs: q.flashMs, targets: q.targets };
+  }
+  if (q.type === "memory_choice") {
+    return {
+      type: "memory_choice",
+      flashMs: q.flashMs,
+      flashTitleAr: q.flashTitleAr,
+      flashTitleEn: q.flashTitleEn,
+      flashItems: q.flashItems,
+      questionAr: q.questionAr,
+      questionEn: q.questionEn,
+      options: q.options,
+    };
+  }
+  if (q.type === "visual_choice") {
+    return {
+      type: "visual_choice",
+      ruleAr: q.ruleAr,
+      ruleEn: q.ruleEn,
+      boardKind: q.boardKind,
+      board: q.board,
+      options: q.options || [],
+    };
+  }
+  return { type: "eq", subtype: q.subtype || "", prompt: q.prompt, answerLen: String(q.answer).length };
+}
+
+function evaluateLobbyAnswer(q, rawAnswer) {
+  if (q.type === "compare") {
+    const ok = String(rawAnswer) === q.expected;
+    return { isRight: ok, gained: ok ? 10 : 0 };
+  }
+  if (q.type === "estimate") {
+    const guess = Number(rawAnswer);
+    const errRatio = Math.abs(guess - q.exactSum) / Math.max(1, q.exactSum);
+    const acc = Math.max(0, Math.round(100 - errRatio * 150));
+    return { isRight: acc >= 75, gained: acc >= 90 ? 12 : acc >= 75 ? 9 : acc >= 50 ? 4 : 0 };
+  }
+  if (q.type === "pyramid" || q.type === "eq" || q.type === "squares") {
+    const ok = Number(rawAnswer) === Number(q.answer);
+    return { isRight: ok, gained: ok ? 10 : 0 };
+  }
+  if (q.type === "visual_choice" && q.multiValid) {
+    const allowed = String(q.answer).split("|");
+    const ok = allowed.includes(String(rawAnswer));
+    return { isRight: ok, gained: ok ? 10 : 0 };
+  }
+  const ok = String(rawAnswer) === String(q.answer);
+  return { isRight: ok, gained: ok ? 10 : 0 };
+}
+
+function computeRoomRankings(room) {
+  const active = room.players.filter((p) => !p.joinedMidMatch);
+  const pool = active.length > 0 ? active : room.players.slice();
+  return pool
+    .slice()
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return (a.totalMs || 999999) - (b.totalMs || 999999);
+    })
+    .map((p, idx) => ({
+      rank: idx + 1,
+      id: p.id,
+      name: p.name,
+      avatar: p.avatar,
+      score: p.score,
+      totalMs: p.totalMs,
+      finishOrder: p.finishOrder || idx + 1,
+    }));
+}
+
+function finalizeServerMatchIfDone(room) {
+  if (room.status !== "playing") return;
+  if (room.players.length === 0) return;
+  if (!room.players.every((p) => p.finished)) return;
+
+  room.status = "finished";
+  room.finishedAt = Date.now();
+  const rankings = computeRoomRankings(room);
+  room.rankings = rankings;
+
+  if (rankings.length >= 2 && rankings[0].score === rankings[1].score && rankings[0].totalMs === rankings[1].totalMs) {
+    room.winnerId = "tie";
+  } else if (rankings.length >= 1) {
+    room.winnerId = rankings[0].id;
+  } else {
+    room.winnerId = null;
+  }
+
+  if (!room.rewarded) {
+    room.rewarded = true;
+    rankings.forEach((rk) => {
+      const p = room.players.find((x) => x.id === rk.id);
+      if (p && p.userId) {
+        const pts = rk.rank === 1 ? 25 : rk.rank === 2 ? 18 : 12;
+        const gems = rk.rank === 1 ? 4 : rk.rank === 2 ? 2 : 1;
+        db.prepare("UPDATE users SET points = points + ?, gems = gems + ? WHERE id = ?").run(pts, gems, p.userId);
+      }
+    });
+  }
 }
 
 function addRoomInvite(username, room) {
@@ -617,11 +1464,10 @@ function removePlayerFromServerRoom(code, idx) {
     return;
   }
 
-  // At least 1 player remains inside -> ensure players[0] is the active Owner / Host ("p1")
+  // Promote players[0] as the active Admin / Owner if previous host left
   const newHost = room.players[0];
-  newHost.id = "p1";
+  room.hostPlayerId = newHost.id;
   if (wasHost) {
-    room.hostPlayerId = "p1";
     room.hostUserId = newHost.userId || null;
     room.hostUsername = newHost.username || "";
     room.hostName = newHost.name;
@@ -629,30 +1475,38 @@ function removePlayerFromServerRoom(code, idx) {
     updateRoomInvitesHost(room);
   }
 
-  // Return remaining player cleanly to lobby as Owner so they can wait or invite others
-  room.status = "lobby";
-  room.questions = [];
-  room.winnerId = null;
-  room.rewarded = false;
-  room.rematchRequest = null;
-  room.rematchDeclined = false;
-  room.signals = [];
-  room.players.forEach((p) => {
-    p.score = 0;
-    p.combo = 0;
-    p.index = 0;
-    p.totalMs = 0;
-    p.lastResult = null;
-    p.finished = false;
-  });
+  if (room.status === "playing") {
+    if (room.players.length < 2) {
+      // Only 1 player left mid-match -> return cleanly to connected game picker lobby
+      room.status = "lobby";
+      room.questions = [];
+      room.winnerId = null;
+      room.rankings = [];
+      room.rewarded = false;
+      room.finishCounter = 0;
+      room.players.forEach((p) => {
+        p.score = 0;
+        p.combo = 0;
+        p.index = 0;
+        p.totalMs = 0;
+        p.lastResult = null;
+        p.finished = false;
+        p.finishOrder = 0;
+        p.joinedMidMatch = false;
+      });
+    } else {
+      // 2+ players remain -> let active race continue or finalize if all remaining finished
+      finalizeServerMatchIfDone(room);
+    }
+  }
 }
 
 function pruneOldServerRooms() {
   const now = Date.now();
-  const maxAgeCutoff = now - 45 * 60 * 1000;
+  const maxAgeCutoff = now - 60 * 60 * 1000;
   for (const [code, room] of Array.from(serverRooms.entries())) {
-    if (room.pendingRequest && now - room.pendingRequest.requestedAt > 25000) {
-      room.pendingRequest = null;
+    if (Array.isArray(room.pendingRequests)) {
+      room.pendingRequests = room.pendingRequests.filter((reqItem) => now - reqItem.requestedAt <= 45000);
     }
     for (let i = room.players.length - 1; i >= 0; i--) {
       const lastSeen = room.players[i].lastSeenAt || room.createdAt;
@@ -669,60 +1523,61 @@ function pruneOldServerRooms() {
 }
 
 function sanitizeServerRoom(room, viewerToken = "") {
-  const isMember = room.players.some((p) => p.token === viewerToken);
-  const isHost = room.players[0] && room.players[0].token === viewerToken;
-  const pendingState =
-    viewerToken && room.pendingRequest && room.pendingRequest.token === viewerToken
-      ? "pending"
-      : viewerToken && room.rejectedTokens.has(viewerToken)
-      ? "rejected"
-      : isMember
-      ? "joined"
-      : "none";
+  const me = viewerToken ? room.players.find((p) => p.token === viewerToken) : null;
+  const isMember = Boolean(me);
+  const isHost = Boolean(room.players[0] && room.players[0].token === viewerToken);
+  const inPendingQueue =
+    viewerToken && Array.isArray(room.pendingRequests) && room.pendingRequests.some((r) => r.token === viewerToken);
+  const pendingState = inPendingQueue
+    ? "pending"
+    : viewerToken && room.rejectedTokens.has(viewerToken)
+    ? "rejected"
+    : isMember
+    ? "joined"
+    : "none";
 
   const safeQuestions =
     isMember && (room.status === "playing" || room.status === "finished")
-      ? room.questions.map((q) => {
-          if (q.type === "compare") {
-            return { type: "compare", leftText: q.leftText, rightText: q.rightText };
-          }
-          if (q.type === "squares") {
-            return { type: "squares", targetSum: q.targetSum, tiles: q.tiles };
-          }
-          if (q.type === "estimate") {
-            return { type: "estimate", nums: q.nums, minR: q.minR, maxR: q.maxR };
-          }
-          return { type: "eq", prompt: q.prompt, answerLen: String(q.answer).length };
-        })
+      ? room.questions.map(sanitizeLobbyQuestion)
+      : [];
+
+  const pendingList =
+    isHost && Array.isArray(room.pendingRequests)
+      ? room.pendingRequests.map((r) => ({
+          reqId: r.reqId,
+          name: r.name,
+          username: r.username,
+          avatar: r.avatar,
+        }))
       : [];
 
   return {
     code: room.code,
     serverName: room.serverName,
     hasPassword: room.hasPassword,
+    maxPlayers: room.maxPlayers || 4,
     gameType: room.gameType,
+    suggestedGame: room.suggestedGame || null,
     voiceEnabled: room.voiceEnabled,
     status: room.status,
+    hostPlayerId: room.players[0] ? room.players[0].id : room.hostPlayerId,
     hostName: room.hostName,
     hostUsername: room.hostUsername,
     ownerTransferredSeq: room.ownerTransferredSeq || 0,
     winnerId: room.winnerId,
+    rankings: room.rankings || [],
     rematchRequest: room.rematchRequest
       ? { fromId: room.rematchRequest.fromId, fromName: room.rematchRequest.fromName }
       : null,
     rematchDeclined: Boolean(room.rematchDeclined),
+    myPlayerId: me ? me.id : "",
     viewerRole: isHost ? "host" : isMember ? "guest" : "viewer",
     pendingState,
-    pendingRequest: isHost && room.pendingRequest
-      ? {
-          reqId: room.pendingRequest.reqId,
-          name: room.pendingRequest.name,
-          username: room.pendingRequest.username,
-          avatar: room.pendingRequest.avatar,
-        }
-      : null,
-    players: room.players.map((p) => ({
+    pendingRequests: pendingList,
+    pendingRequest: pendingList[0] || null,
+    players: room.players.map((p, idx) => ({
       id: p.id,
+      isHost: idx === 0,
       name: p.name,
       username: p.username,
       avatar: p.avatar,
@@ -731,7 +1586,9 @@ function sanitizeServerRoom(room, viewerToken = "") {
       index: p.index,
       totalMs: p.totalMs,
       lastResult: p.lastResult,
-      finished: p.finished,
+      finished: Boolean(p.finished),
+      finishOrder: p.finishOrder || 0,
+      joinedMidMatch: Boolean(p.joinedMidMatch),
       micMuted: Boolean(p.micMuted),
     })),
     questions: safeQuestions,
@@ -1846,18 +2703,19 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { room });
     }
 
-    // 1v1 Named Server Lobbies, Invites, Split-Screen Match & WebRTC Signaling API
+    // Multiplayer Named Server Lobbies (2-10 Players), Invites, 37-Game Picker, Live Voice & Signaling API
     if (req.method === "GET" && pathname === "/api/servers") {
       pruneOldServerRooms();
       const list = [];
       for (const room of serverRooms.values()) {
-        if (room.status === "lobby" || room.status === "playing") {
+        if (room.status === "lobby" || room.status === "playing" || room.status === "finished") {
           list.push({
             code: room.code,
             serverName: room.serverName,
             hostName: room.hostName,
             hostUsername: room.hostUsername || "",
             hasPassword: room.hasPassword,
+            maxPlayers: room.maxPlayers || 4,
             gameType: room.gameType,
             voiceEnabled: room.voiceEnabled,
             status: room.status,
@@ -1878,7 +2736,7 @@ const server = http.createServer(async (req, res) => {
       const raw = serverInvites.get(uname) || [];
       const active = raw.filter((inv) => {
         const room = serverRooms.get(inv.code);
-        return room && room.status === "lobby" && room.players.length < 2;
+        return room && room.players.length < (room.maxPlayers || 4);
       });
       serverInvites.set(uname, active);
       return sendJson(res, 200, { invites: active });
@@ -1887,22 +2745,30 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && pathname === "/api/servers/create") {
       pruneOldServerRooms();
       const user = getAuthUser(req);
-      if (user) {
-        for (const [c, existingRoom] of Array.from(serverRooms.entries())) {
-          const staleIdx = existingRoom.players.findIndex((p) => p.userId === user.id);
-          if (staleIdx !== -1) removePlayerFromServerRoom(c, staleIdx);
-        }
-      }
       const body = await parseJsonBody(req);
+      const clientToken = String(body.clientToken || "").trim();
+
+      // Only remove a previous seat belonging to this exact clientToken (or stale userId seat >10s old)
+      for (const [c, existingRoom] of Array.from(serverRooms.entries())) {
+        const staleIdx = existingRoom.players.findIndex(
+          (p) =>
+            (clientToken && p.token === clientToken) ||
+            (user && p.userId === user.id && Date.now() - (p.lastSeenAt || 0) > 10000)
+        );
+        if (staleIdx !== -1) removePlayerFromServerRoom(c, staleIdx);
+      }
+
       const serverName = String(body.serverName || "").trim().slice(0, 36);
       if (!serverName) return sendJson(res, 400, { error: "SERVER_NAME_REQUIRED" });
 
+      const maxPlayers = Math.min(10, Math.max(2, Math.round(Number(body.maxPlayers || 4))));
       const gameType = VALID_LOBBY_GAMES.has(body.gameType) ? body.gameType : "multiplication";
       const password = String(body.password || "").trim();
       const voiceEnabled = Boolean(body.voiceEnabled);
-      const hostName = user ? user.display_name : String(body.name || "Host").trim().slice(0, 24) || "Host";
+      const hostName = (String(body.name || "").trim() || (user ? user.display_name : "Host")).slice(0, 24) || "Host";
       const hostAvatar = user ? user.selected_avatar : "🧭";
-      const token = crypto.randomBytes(16).toString("hex");
+      const token = clientToken || crypto.randomBytes(16).toString("hex");
+      const hostId = "p_" + crypto.randomBytes(4).toString("hex");
 
       let code = String(Math.floor(1000 + Math.random() * 9000));
       while (serverRooms.has(code)) {
@@ -1914,19 +2780,21 @@ const server = http.createServer(async (req, res) => {
         serverName,
         passwordHash: hashRoomPassword(password),
         hasPassword: Boolean(password),
+        maxPlayers,
         gameType,
+        suggestedGame: null,
         voiceEnabled,
         status: "lobby",
-        hostPlayerId: "p1",
+        hostPlayerId: hostId,
         hostUserId: user ? user.id : null,
         hostUsername: user ? user.username : "",
         hostName,
         invitedUsernames: new Set(),
-        pendingRequest: null,
+        pendingRequests: [],
         rejectedTokens: new Set(),
         players: [
           {
-            id: "p1",
+            id: hostId,
             token,
             userId: user ? user.id : null,
             username: user ? user.username : "",
@@ -1938,12 +2806,16 @@ const server = http.createServer(async (req, res) => {
             totalMs: 0,
             lastResult: null,
             finished: false,
+            finishOrder: 0,
+            joinedMidMatch: false,
             micMuted: false,
             lastSeenAt: Date.now(),
           },
         ],
         questions: [],
         winnerId: null,
+        rankings: [],
+        finishCounter: 0,
         rewarded: false,
         ownerTransferredSeq: 0,
         signals: [],
@@ -1961,7 +2833,7 @@ const server = http.createServer(async (req, res) => {
       invitedList.forEach((uname) => addRoomInvite(uname, room));
 
       serverRooms.set(code, room);
-      return sendJson(res, 201, { code, playerToken: token, playerId: "p1", room: sanitizeServerRoom(room, token) });
+      return sendJson(res, 201, { code, playerToken: token, playerId: hostId, room: sanitizeServerRoom(room, token) });
     }
 
     if (req.method === "POST" && pathname.startsWith("/api/servers/") && pathname.endsWith("/request-join")) {
@@ -1972,30 +2844,50 @@ const server = http.createServer(async (req, res) => {
 
       const user = getAuthUser(req);
       const body = await parseJsonBody(req);
-      const token = String(body.token || "").trim() || crypto.randomBytes(16).toString("hex");
-      const name = user ? user.display_name : String(body.name || "Player 2").trim().slice(0, 24) || "Player 2";
+      const token = String(body.clientToken || body.token || "").trim() || crypto.randomBytes(16).toString("hex");
+      const fallbackNum = room.players.length + 1;
+      const name =
+        (String(body.name || "").trim() || (user ? user.display_name : `Player ${fallbackNum}`)).slice(0, 24) ||
+        `Player ${fallbackNum}`;
       const uname = user ? user.username.toLowerCase() : "";
       const avatar = user ? user.selected_avatar : "⭐";
 
-      // If this authenticated user is already seated in the room (e.g. re-entering after tab refresh), reclaim seat immediately
+      // 1. Reclaim seat ONLY if this exact clientToken is already seated, OR if this user has a stale disconnected seat (>9s)
+      const exactSeat = room.players.find((p) => p.token === token);
+      if (exactSeat) {
+        exactSeat.name = name;
+        exactSeat.avatar = avatar;
+        exactSeat.lastSeenAt = Date.now();
+        return sendJson(res, 200, {
+          status: "joined",
+          playerToken: token,
+          playerId: exactSeat.id,
+          room: sanitizeServerRoom(room, token),
+        });
+      }
       if (user) {
-        const existingPlayer = room.players.find((p) => p.userId === user.id);
-        if (existingPlayer) {
-          existingPlayer.token = token;
-          existingPlayer.name = name;
-          existingPlayer.avatar = avatar;
-          existingPlayer.lastSeenAt = Date.now();
+        const staleUserSeat = room.players.find(
+          (p) => p.userId === user.id && Date.now() - (p.lastSeenAt || 0) > 9000
+        );
+        if (staleUserSeat) {
+          staleUserSeat.token = token;
+          staleUserSeat.name = name;
+          staleUserSeat.avatar = avatar;
+          staleUserSeat.lastSeenAt = Date.now();
           return sendJson(res, 200, {
             status: "joined",
             playerToken: token,
-            playerId: existingPlayer.id,
+            playerId: staleUserSeat.id,
             room: sanitizeServerRoom(room, token),
           });
         }
       }
 
-      if (room.players.length >= 2) return sendJson(res, 409, { error: "ROOM_FULL" });
-      if (room.status !== "lobby") return sendJson(res, 409, { error: "MATCH_ALREADY_STARTED" });
+      // 2. Clean capacity check — never disturbs active players when room is full
+      const maxP = room.maxPlayers || 4;
+      if (room.players.length >= maxP) {
+        return sendJson(res, 409, { error: "ROOM_FULL", maxPlayers: maxP });
+      }
 
       const isInvited = Boolean(uname && room.invitedUsernames.has(uname)) && Boolean(body.fromInvite);
       if (!isInvited && room.hasPassword) {
@@ -2007,8 +2899,10 @@ const server = http.createServer(async (req, res) => {
       room.rejectedTokens.delete(token);
 
       if (isInvited) {
+        const newId = "p_" + crypto.randomBytes(4).toString("hex");
+        const midMatch = room.status === "playing";
         room.players.push({
-          id: "p2",
+          id: newId,
           token,
           userId: user ? user.id : null,
           username: user ? user.username : "",
@@ -2019,28 +2913,35 @@ const server = http.createServer(async (req, res) => {
           index: 0,
           totalMs: 0,
           lastResult: null,
-          finished: false,
+          finished: midMatch,
+          finishOrder: 0,
+          joinedMidMatch: midMatch,
           micMuted: false,
           lastSeenAt: Date.now(),
         });
-        room.pendingRequest = null;
-        return sendJson(res, 200, { status: "joined", playerToken: token, playerId: "p2", room: sanitizeServerRoom(room, token) });
+        room.pendingRequests = room.pendingRequests.filter((r) => r.token !== token);
+        return sendJson(res, 200, { status: "joined", playerToken: token, playerId: newId, room: sanitizeServerRoom(room, token) });
       }
 
-      if (room.pendingRequest && room.pendingRequest.token !== token && Date.now() - room.pendingRequest.requestedAt < 30000) {
-        return sendJson(res, 409, { error: "ANOTHER_REQUEST_PENDING" });
+      // 3. Queue or refresh in pendingRequests (supports multiple simultaneous requests cleanly)
+      const existingReq = room.pendingRequests.find((r) => r.token === token);
+      if (existingReq) {
+        existingReq.name = name;
+        existingReq.avatar = avatar;
+        existingReq.requestedAt = Date.now();
+      } else {
+        if (room.pendingRequests.length >= 15) room.pendingRequests.shift();
+        room.pendingRequests.push({
+          reqId: crypto.randomBytes(8).toString("hex"),
+          token,
+          userId: user ? user.id : null,
+          username: user ? user.username : "",
+          name,
+          avatar,
+          requestedAt: Date.now(),
+        });
       }
-
-      room.pendingRequest = {
-        reqId: crypto.randomBytes(8).toString("hex"),
-        token,
-        userId: user ? user.id : null,
-        username: user ? user.username : "",
-        name,
-        avatar,
-        requestedAt: Date.now(),
-      };
-      return sendJson(res, 200, { status: "pending_approval", playerToken: token, playerId: "p2", room: sanitizeServerRoom(room, token) });
+      return sendJson(res, 200, { status: "pending_approval", playerToken: token, room: sanitizeServerRoom(room, token) });
     }
 
     if (req.method === "POST" && pathname.startsWith("/api/servers/") && pathname.endsWith("/approve")) {
@@ -2052,16 +2953,25 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 403, { error: "HOST_ONLY" });
       }
       room.players[0].lastSeenAt = Date.now();
-      if (!room.pendingRequest) {
+      if (!room.pendingRequests || room.pendingRequests.length === 0) {
         return sendJson(res, 404, { error: "NO_PENDING_REQUEST" });
       }
 
-      const pending = room.pendingRequest;
-      room.pendingRequest = null;
+      const targetIdx = body.reqId
+        ? room.pendingRequests.findIndex((r) => r.reqId === body.reqId)
+        : 0;
+      if (targetIdx === -1) {
+        return sendJson(res, 404, { error: "NO_PENDING_REQUEST" });
+      }
+      const [pending] = room.pendingRequests.splice(targetIdx, 1);
+
       if (body.approve) {
-        if (room.players.length >= 2) return sendJson(res, 409, { error: "ROOM_FULL" });
+        const maxP = room.maxPlayers || 4;
+        if (room.players.length >= maxP) return sendJson(res, 409, { error: "ROOM_FULL", maxPlayers: maxP });
+        const newId = "p_" + crypto.randomBytes(4).toString("hex");
+        const midMatch = room.status === "playing";
         room.players.push({
-          id: "p2",
+          id: newId,
           token: pending.token,
           userId: pending.userId,
           username: pending.username,
@@ -2072,7 +2982,9 @@ const server = http.createServer(async (req, res) => {
           index: 0,
           totalMs: 0,
           lastResult: null,
-          finished: false,
+          finished: midMatch,
+          finishOrder: 0,
+          joinedMidMatch: midMatch,
           micMuted: false,
           lastSeenAt: Date.now(),
         });
@@ -2104,17 +3016,82 @@ const server = http.createServer(async (req, res) => {
       const room = serverRooms.get(code);
       if (!room) return sendJson(res, 404, { error: "ROOM_NOT_FOUND" });
       const body = await parseJsonBody(req);
+      const actor = room.players.find((p) => p.token === body.token);
+      if (!actor) return sendJson(res, 403, { error: "INVALID_PLAYER" });
+      actor.lastSeenAt = Date.now();
+      const isHost = room.players[0] && room.players[0].token === body.token;
+
+      // Guests may suggest a game to the host
+      if (!isHost && typeof body.suggestedGame === "string" && VALID_LOBBY_GAMES.has(body.suggestedGame)) {
+        room.suggestedGame = { gameType: body.suggestedGame, byName: actor.name };
+        return sendJson(res, 200, { room: sanitizeServerRoom(room, body.token) });
+      }
+      if (!isHost) return sendJson(res, 403, { error: "HOST_ONLY" });
+
+      if (typeof body.gameType === "string" && VALID_LOBBY_GAMES.has(body.gameType) && room.status !== "playing") {
+        room.gameType = body.gameType;
+        if (room.suggestedGame && room.suggestedGame.gameType === body.gameType) {
+          room.suggestedGame = null;
+        }
+      }
+      // Live Voice toggle works at ANY time (lobby, playing, finished)
+      if (typeof body.voiceEnabled === "boolean") {
+        room.voiceEnabled = body.voiceEnabled;
+        if (!room.voiceEnabled) {
+          room.signals = [];
+        }
+      }
+      if (body.maxPlayers !== undefined) {
+        const nextMax = Math.min(10, Math.max(Math.max(2, room.players.length), Math.round(Number(body.maxPlayers || 4))));
+        room.maxPlayers = nextMax;
+      }
+      return sendJson(res, 200, { room: sanitizeServerRoom(room, body.token) });
+    }
+
+    if (req.method === "POST" && pathname.startsWith("/api/servers/") && pathname.endsWith("/change-game")) {
+      const code = pathname.split("/")[3];
+      const room = serverRooms.get(code);
+      if (!room) return sendJson(res, 404, { error: "ROOM_NOT_FOUND" });
+      const body = await parseJsonBody(req);
       if (!room.players[0] || room.players[0].token !== body.token) {
         return sendJson(res, 403, { error: "HOST_ONLY" });
       }
       room.players[0].lastSeenAt = Date.now();
-      if (typeof body.gameType === "string" && VALID_LOBBY_GAMES.has(body.gameType) && room.status === "lobby") {
+      if (typeof body.gameType === "string" && VALID_LOBBY_GAMES.has(body.gameType)) {
         room.gameType = body.gameType;
       }
-      if (typeof body.voiceEnabled === "boolean") {
-        room.voiceEnabled = body.voiceEnabled;
-      }
+      room.status = "lobby";
+      room.questions = [];
+      room.winnerId = null;
+      room.rankings = [];
+      room.finishCounter = 0;
+      room.rewarded = false;
+      room.rematchRequest = null;
+      room.rematchDeclined = false;
+      room.players.forEach((p) => {
+        p.score = 0;
+        p.combo = 0;
+        p.index = 0;
+        p.totalMs = 0;
+        p.lastResult = null;
+        p.finished = false;
+        p.finishOrder = 0;
+        p.joinedMidMatch = false;
+      });
       return sendJson(res, 200, { room: sanitizeServerRoom(room, body.token) });
+    }
+
+    if (req.method === "POST" && pathname.startsWith("/api/servers/") && pathname.endsWith("/close")) {
+      const code = pathname.split("/")[3];
+      const room = serverRooms.get(code);
+      if (!room) return sendJson(res, 200, { ok: true });
+      const body = await parseJsonBody(req).catch(() => ({}));
+      if (!room.players[0] || room.players[0].token !== body.token) {
+        return sendJson(res, 403, { error: "HOST_ONLY" });
+      }
+      serverRooms.delete(code);
+      purgeRoomInvites(code);
+      return sendJson(res, 200, { ok: true, closed: true });
     }
 
     if (req.method === "POST" && pathname.startsWith("/api/servers/") && pathname.endsWith("/start")) {
@@ -2132,10 +3109,15 @@ const server = http.createServer(async (req, res) => {
       if (typeof body.gameType === "string" && VALID_LOBBY_GAMES.has(body.gameType)) {
         room.gameType = body.gameType;
       }
+      room.suggestedGame = null;
       room.questions = generateLobbyQuestions(room.gameType);
       room.status = "playing";
       room.winnerId = null;
+      room.rankings = [];
+      room.finishCounter = 0;
       room.rewarded = false;
+      room.rematchRequest = null;
+      room.rematchDeclined = false;
       room.startedAt = Date.now();
       room.finishedAt = 0;
       room.players.forEach((p) => {
@@ -2145,6 +3127,8 @@ const server = http.createServer(async (req, res) => {
         p.totalMs = 0;
         p.lastResult = null;
         p.finished = false;
+        p.finishOrder = 0;
+        p.joinedMidMatch = false;
       });
       return sendJson(res, 200, { room: sanitizeServerRoom(room, body.token) });
     }
@@ -2161,26 +3145,12 @@ const server = http.createServer(async (req, res) => {
 
       const qIndex = Number(body.qIndex);
       const q = room.questions[qIndex];
-      if (!q || player.index !== qIndex) {
+      if (!q || player.index !== qIndex || player.finished) {
         return sendJson(res, 200, { room: sanitizeServerRoom(room, body.token) });
       }
 
-      const elapsedMs = Math.min(30000, Math.max(100, Math.round(Number(body.elapsedMs || 2000))));
-      let gained = 0;
-      let isRight = false;
-      if (q.type === "compare") {
-        isRight = String(body.answer) === q.expected;
-        gained = isRight ? 10 : 0;
-      } else if (q.type === "estimate") {
-        const guess = Number(body.answer);
-        const errRatio = Math.abs(guess - q.exactSum) / Math.max(1, q.exactSum);
-        const acc = Math.max(0, Math.round(100 - errRatio * 150));
-        isRight = acc >= 75;
-        gained = acc >= 90 ? 12 : acc >= 75 ? 9 : acc >= 50 ? 4 : 0;
-      } else {
-        isRight = Number(body.answer) === q.answer;
-        gained = isRight ? 10 : 0;
-      }
+      const elapsedMs = Math.min(45000, Math.max(80, Math.round(Number(body.elapsedMs || 2000))));
+      const { isRight, gained } = evaluateLobbyAnswer(q, body.answer);
 
       if (isRight) {
         player.combo += 1;
@@ -2196,30 +3166,12 @@ const server = http.createServer(async (req, res) => {
       player.index += 1;
       if (player.index >= room.questions.length) {
         player.finished = true;
+        room.finishCounter = (room.finishCounter || 0) + 1;
+        player.finishOrder = room.finishCounter;
       }
 
-      if (room.players.length === 2 && room.players.every((p) => p.finished)) {
-        room.status = "finished";
-        room.finishedAt = Date.now();
-        const [p1, p2] = room.players;
-        if (p1.score > p2.score) room.winnerId = "p1";
-        else if (p2.score > p1.score) room.winnerId = "p2";
-        else if (p1.totalMs < p2.totalMs) room.winnerId = "p1";
-        else if (p2.totalMs < p1.totalMs) room.winnerId = "p2";
-        else room.winnerId = "tie";
+      finalizeServerMatchIfDone(room);
 
-        if (!room.rewarded) {
-          room.rewarded = true;
-          room.players.forEach((p) => {
-            if (p.userId) {
-              const isWin = room.winnerId === p.id;
-              const pts = isWin ? 25 : room.winnerId === "tie" ? 15 : 10;
-              const gems = isWin ? 4 : 1;
-              db.prepare("UPDATE users SET points = points + ?, gems = gems + ? WHERE id = ?").run(pts, gems, p.userId);
-            }
-          });
-        }
-      }
       return sendJson(res, 200, {
         lastCorrect: isRight,
         room: sanitizeServerRoom(room, body.token),
@@ -2242,10 +3194,11 @@ const server = http.createServer(async (req, res) => {
         room.signals.push({
           seq: room.signalSeq,
           from: sender.id,
+          to: body.to ? String(body.to) : "",
           type: String(body.type).slice(0, 24),
           payload: body.payload,
         });
-        if (room.signals.length > 60) room.signals = room.signals.slice(-60);
+        if (room.signals.length > 180) room.signals = room.signals.slice(-180);
       }
       return sendJson(res, 200, { ok: true, seq: room.signalSeq });
     }
@@ -2259,7 +3212,7 @@ const server = http.createServer(async (req, res) => {
       const me = room.players.find((p) => p.token === token);
       if (!me) return sendJson(res, 403, { error: "INVALID_PLAYER" });
       me.lastSeenAt = Date.now();
-      const items = room.signals.filter((s) => s.seq > after && s.from !== me.id);
+      const items = room.signals.filter((s) => s.seq > after && s.from !== me.id && (!s.to || s.to === me.id));
       return sendJson(res, 200, { signals: items, latestSeq: room.signalSeq });
     }
 
@@ -2272,6 +3225,31 @@ const server = http.createServer(async (req, res) => {
       if (!player) return sendJson(res, 403, { error: "INVALID_PLAYER" });
       player.lastSeenAt = Date.now();
       if (room.players.length < 2) return sendJson(res, 409, { error: "NEED_TWO_PLAYERS" });
+      const isHost = room.players[0] && room.players[0].token === body.token;
+      if (isHost) {
+        // Admin clicking Rematch immediately launches a new round in the same game for all connected players
+        room.rematchRequest = null;
+        room.rematchDeclined = false;
+        room.questions = generateLobbyQuestions(room.gameType);
+        room.status = "playing";
+        room.winnerId = null;
+        room.rankings = [];
+        room.finishCounter = 0;
+        room.rewarded = false;
+        room.startedAt = Date.now();
+        room.finishedAt = 0;
+        room.players.forEach((p) => {
+          p.score = 0;
+          p.combo = 0;
+          p.index = 0;
+          p.totalMs = 0;
+          p.lastResult = null;
+          p.finished = false;
+          p.finishOrder = 0;
+          p.joinedMidMatch = false;
+        });
+        return sendJson(res, 200, { started: true, room: sanitizeServerRoom(room, body.token) });
+      }
       if (body.cancel) {
         if (room.rematchRequest && room.rematchRequest.fromId === player.id) {
           room.rematchRequest = null;
@@ -2302,6 +3280,8 @@ const server = http.createServer(async (req, res) => {
         room.questions = generateLobbyQuestions(room.gameType);
         room.status = "playing";
         room.winnerId = null;
+        room.rankings = [];
+        room.finishCounter = 0;
         room.rewarded = false;
         room.startedAt = Date.now();
         room.finishedAt = 0;
@@ -2312,18 +3292,13 @@ const server = http.createServer(async (req, res) => {
           p.totalMs = 0;
           p.lastResult = null;
           p.finished = false;
+          p.finishOrder = 0;
+          p.joinedMidMatch = false;
         });
         return sendJson(res, 200, { accepted: true, room: sanitizeServerRoom(room, body.token) });
-      } else {
-        room.rematchRequest = null;
-        room.rematchDeclined = true;
-        room.status = "declined";
-        setTimeout(() => {
-          const r = serverRooms.get(code);
-          if (r && r.status === "declined") serverRooms.delete(code);
-        }, 12000);
-        return sendJson(res, 200, { accepted: false, exited: true });
       }
+      room.rematchRequest = null;
+      return sendJson(res, 200, { accepted: false, room: sanitizeServerRoom(room, body.token) });
     }
 
     if (req.method === "POST" && pathname.startsWith("/api/servers/") && pathname.endsWith("/leave")) {
@@ -2335,8 +3310,8 @@ const server = http.createServer(async (req, res) => {
       const idx = room.players.findIndex((p) => p.token === token);
       if (idx !== -1) {
         removePlayerFromServerRoom(code, idx);
-      } else if (room.pendingRequest && room.pendingRequest.token === token) {
-        room.pendingRequest = null;
+      } else if (Array.isArray(room.pendingRequests)) {
+        room.pendingRequests = room.pendingRequests.filter((r) => r.token !== token);
       }
       return sendJson(res, 200, { ok: true, deleted: !serverRooms.has(code) });
     }
@@ -2348,8 +3323,9 @@ const server = http.createServer(async (req, res) => {
       if (roomBefore && token) {
         const viewer = roomBefore.players.find((p) => p.token === token);
         if (viewer) viewer.lastSeenAt = Date.now();
-        else if (roomBefore.pendingRequest && roomBefore.pendingRequest.token === token) {
-          roomBefore.pendingRequest.requestedAt = Date.now();
+        else if (Array.isArray(roomBefore.pendingRequests)) {
+          const pend = roomBefore.pendingRequests.find((r) => r.token === token);
+          if (pend) pend.requestedAt = Date.now();
         }
       }
       pruneOldServerRooms();
