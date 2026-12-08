@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0284c7" />
+  <title>Mathgame — ألعاب الحساب (Math)</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">🧮</span>
+          <div>
+            <h1 data-i18n="mathHubTitle">Mathgame — ألعاب الحساب</h1>
+            <p class="subtitle" data-i18n="mathHubSub">٦ ألعاب تفاعلية للحساب الذهني السريع مع النجوم والكومبو</p>
+          </div>
+        </div>
+
+        <div class="header-actions-row">
+          <a href="dashboard.html" id="back-dash-link" class="back-home-link" data-i18n="backDash">→ لوحتي</a>
+          <button type="button" id="sound-toggle-btn" class="chip-btn">🔊</button>
+          <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn" title="ملء الشاشة">⛶</button>
+
+          <div class="lang-switcher" id="lang-switcher">
+            <button type="button" class="lang-btn active" data-lang="ar">عربي</button>
+            <button type="button" class="lang-btn" data-lang="en">English</button>
+          </div>
+
+          <div class="theme-switcher" id="theme-switcher">
+            <button type="button" class="theme-dot active" data-theme="midnight">
+              <span class="dot-swatch" style="background: linear-gradient(135deg, #38bdf8, #4f46e5)"></span>
+              <span class="dot-label" data-i18n="themeMidnight">سماوي</span>
+            </button>
+            <button type="button" class="theme-dot" data-theme="daylight">
+              <span class="dot-swatch" style="background: linear-gradient(135deg, #f8fafc, #2563eb)"></span>
+              <span class="dot-label" data-i18n="themeDaylight">نهاري</span>
+            </button>
+            <button type="button" class="theme-dot" data-theme="emerald">
+              <span class="dot-swatch" style="background: linear-gradient(135deg, #10b981, #065f46)"></span>
+              <span class="dot-label" data-i18n="themeEmerald">زمردي</span>
+            </button>
+            <button type="button" class="theme-dot" data-theme="sunset">
+              <span class="dot-swatch" style="background: linear-gradient(135deg, #fb7185, #f59e0b)"></span>
+              <span class="dot-label" data-i18n="themeSunset">غروب</span>
+            </button>
+            <button type="button" class="theme-dot" data-theme="violet">
+              <span class="dot-swatch" style="background: linear-gradient(135deg, #a855f7, #06b6d4)"></span>
+              <span class="dot-label" data-i18n="themeViolet">نيون</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="card home-main">
+      <div class="home-intro">
+        <h2 data-i18n="pickMathGame">اختر لعبة الحساب التي تريد البدء بها</h2>
+        <p class="subtitle" data-i18n="pickMathSub">جميع الألعاب تحفظ نقاطك وجواهرك في حسابك وتؤهلك للقب التالي</p>
+      </div>
+
+      <div class="tests-grid">
+        <a href="multiplication.html" class="test-card available">
+          <div class="test-card-top">
+            <span class="test-icon">×÷</span>
+            <span class="test-badge ready" data-i18n="badgeReady">متاح</span>
+          </div>
+          <h3 data-i18n="mulTitle">جدول الضرب والقسمة</h3>
+          <p data-i18n="mulDesc">اختبار سرعة في الجداول من ١ إلى ١٢ مع القسمة، الساعة الدائرية، والكومبو.</p>
+          <div class="test-card-footer">
+            <span class="test-meta" data-i18n="earnPts">+٥ إلى +١٨ نقطة</span>
+            <span class="test-go" data-i18n="goArrow">العب ←</span>
+          </div>
+        </a>
+
+        <a href="addition.html" class="test-card available">
+          <div class="test-card-top">
+            <span class="test-icon">+−</span>
+            <span class="test-badge ready" data-i18n="badgeReady">متاح</span>
+          </div>
+          <h3 data-i18n="addTitle">الجمع والطرح السريع</h3>
+          <p data-i18n="addDesc">مسائل بـ ٣ طرق صعوبة وتدرج ذكي مع أسلوب أكمل العدد الناقص.</p>
+          <div class="test-card-footer">
+            <span class="test-meta" data-i18n="earnPtsAdd">+٥ إلى +٢٦ نقطة</span>
+            <span class="test-go" data-i18n="goArrow">العب ←</span>
+          </div>
+        </a>
+
+        <a href="raindrops.html" class="test-card available">
+          <div class="test-card-top">
+            <span class="test-icon">🌧️</span>
+            <span class="test-badge ready" data-i18n="badgeNew">جديد ✨</span>
+          </div>
+          <h3 data-i18n="rainTitle">مطر المعادلات (Raindrops)</h3>
+          <p data-i18n="rainDesc">تتساقط قطرات المطر بمعادلات حسابية — اكتب الناتج بسرعة قبل وصولها للبحر!</p>
+          <div class="test-card-footer">
+            <span class="test-meta" data-i18n="rainMeta">سرعة + حساب ذهني</span>
+            <span class="test-go" data-i18n="goArrow">العب ←</span>
+          </div>
+        </a>
+
+        <a href="chalkboard.html" class="test-card available">
+          <div class="test-card-top">
+            <span class="test-icon">⚖️</span>
+            <span class="test-badge ready" data-i18n="badgeNew">جديد ✨</span>
+          </div>
+          <h3 data-i18n="chalkTitle">مقارنة اللوح (أيهما أكبر؟)</h3>
+          <p data-i18n="chalkDesc">قارن بين معادلتين واختر الأكبر أو متساويان — كل ٥ كومبو تعطيك +١٠ ثوانٍ!</p>
+          <div class="test-card-footer">
+            <span class="test-meta" data-i18n="chalkMeta">مكافأة +١٠ث كل ٥ صح</span>
+            <span class="test-go" data-i18n="goArrow">العب ←</span>
+          </div>
+        </a>
+
+        <a href="squares.html" class="test-card available">
+          <div class="test-card-top">
+            <span class="test-icon">🟦</span>
+            <span class="test-badge ready" data-i18n="badgeNew">جديد ✨</span>
+          </div>
+          <h3 data-i18n="sqTitle">مربعات المجموع (Sum Squares)</h3>
+          <p data-i18n="sqDesc">اختر المربعات التي يساوي مجموع أرقامها الرقم الهدف بأعلى سرعة!</p>
+          <div class="test-card-footer">
+            <span class="test-meta" data-i18n="sqMeta">تفكيك وجمع الأعداد</span>
+            <span class="test-go" data-i18n="goArrow">العب ←</span>
+          </div>
+        </a>
+
+        <a href="estimation.html" class="test-card available">
+          <div class="test-card-top">
+            <span class="test-icon">🎯</span>
+            <span class="test-badge ready" data-i18n="badgeNew">جديد ✨</span>
+          </div>
+          <h3 data-i18n="estTitle">التقدير الذكي (Estimation)</h3>
+          <p data-i18n="estDesc">قدّر مجموع الأرقام بسرعة وحرّك المؤشر لأقرب قيمة تقديرية!</p>
+          <div class="test-card-footer">
+            <span class="test-meta" data-i18n="estMeta">تقدير سريع للجمع</span>
+            <span class="test-go" data-i18n="goArrow">العب ←</span>
+          </div>
+        </a>
+      </div>
+    </main>
+  </div>
+
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { sound, getAuthToken, registerPWA, bindFullscreenButton } = window.QuizPlatform;
+      const THEME_KEY = "mul_quiz_theme_v1";
+      const LANG_KEY = "mul_quiz_lang_v1";
+
+      const I18N = {
+        ar: {
+          pageTitle: "Mathgame — ألعاب الحساب (Math)",
+          mathHubTitle: "Mathgame — ألعاب الحساب",
+          mathHubSub: "٦ ألعاب تفاعلية للحساب الذهني السريع مع النجوم والكومبو",
+          backDash: "→ لوحتي",
+          themeMidnight: "سماوي",
+          themeDaylight: "نهاري",
+          themeEmerald: "زمردي",
+          themeSunset: "غروب",
+          themeViolet: "نيون",
+          pickMathGame: "اختر لعبة الحساب التي تريد البدء بها",
+          pickMathSub: "جميع الألعاب تحفظ نقاطك وجواهرك في حسابك وتؤهلك للقب التالي",
+          badgeReady: "متاح",
+          badgeNew: "جديد ✨",
+          mulTitle: "جدول الضرب والقسمة",
+          mulDesc: "اختبار سرعة في الجداول من ١ إلى ١٢ مع القسمة، الساعة الدائرية، والكومبو.",
+          addTitle: "الجمع والطرح السريع",
+          addDesc: "مسائل بـ ٣ طرق صعوبة وتدرج ذكي مع أسلوب أكمل العدد الناقص.",
+          rainTitle: "مطر المعادلات (Raindrops)",
+          rainDesc: "تتساقط قطرات المطر بمعادلات حسابية — اكتب الناتج بسرعة قبل وصولها للبحر!",
+          chalkTitle: "مقارنة اللوح (أيهما أكبر؟)",
+          chalkDesc: "قارن بين معادلتين واختر الأكبر أو متساويان — كل ٥ كومبو تعطيك +١٠ ثوانٍ!",
+          sqTitle: "مربعات المجموع (Sum Squares)",
+          sqDesc: "اختر المربعات التي يساوي مجموع أرقامها الرقم الهدف بأعلى سرعة!",
+          estTitle: "التقدير الذكي (Estimation)",
+          estDesc: "قدّر مجموع الأرقام بسرعة وحرّك المؤشر لأقرب قيمة تقديرية!",
+          earnPts: "+٥ إلى +١٨ نقطة",
+          earnPtsAdd: "+٥ إلى +٢٦ نقطة",
+          rainMeta: "سرعة + حساب ذهني",
+          chalkMeta: "مكافأة +١٠ث كل ٥ صح",
+          sqMeta: "تفكيك وجمع الأعداد",
+          estMeta: "تقدير سريع للجمع",
+          goArrow: "العب ←",
+        },
+        en: {
+          pageTitle: "Mathgame — Math Games",
+          mathHubTitle: "Mathgame — Math Games",
+          mathHubSub: "6 interactive mental math games with combo sounds, 3-star ratings & confetti",
+          backDash: "← My Dashboard",
+          themeMidnight: "Ocean",
+          themeDaylight: "Daylight",
+          themeEmerald: "Emerald",
+          themeSunset: "Sunset",
+          themeViolet: "Neon",
+          pickMathGame: "Choose a Math Game",
+          pickMathSub: "All games save points and gems to your profile and advance your rank",
+          badgeReady: "Available",
+          badgeNew: "New ✨",
+          mulTitle: "Multiplication & Division",
+          mulDesc: "Speed quiz for tables 1–12 with division, circular clock, and combo audio.",
+          addTitle: "Fast Addition & Subtraction",
+          addDesc: "3 difficulty modes, smart auto-leveling, and missing-number puzzles.",
+          rainTitle: "Math Raindrops",
+          rainDesc: "Raindrops fall carrying math equations — solve them before they hit the sea!",
+          chalkTitle: "Equation Battle (Chalkboard)",
+          chalkDesc: "Pick the larger equation or Equal — every 5 streak adds +10 bonus seconds!",
+          sqTitle: "Sum Squares",
+          sqDesc: "Tap the number tiles whose sum matches the target number as fast as you can!",
+          estTitle: "Smart Estimation",
+          estDesc: "Estimate the sum of numbers quickly using the interactive slider!",
+          earnPts: "+5 to +18 pts",
+          earnPtsAdd: "+5 to +26 pts",
+          rainMeta: "Speed + Mental Math",
+          chalkMeta: "+10s Bonus / 5 Streak",
+          sqMeta: "Number Combination",
+          estMeta: "Fast Sum Estimation",
+          goArrow: "Play →",
+        },
+      };
+
+      let currentLang = localStorage.getItem(LANG_KEY) || "ar";
+
+      function applyTheme(name) {
+        document.documentElement.dataset.theme = name;
+        localStorage.setItem(THEME_KEY, name);
+        document.querySelectorAll("#theme-switcher .theme-dot").forEach((b) => {
+          b.classList.toggle("active", b.dataset.theme === name);
+        });
+      }
+
+      function applyLanguage(lang) {
+        currentLang = lang === "en" ? "en" : "ar";
+        const dict = I18N[currentLang];
+        document.documentElement.lang = currentLang;
+        document.documentElement.dir = currentLang === "ar" ? "rtl" : "ltr";
+        document.title = dict.pageTitle;
+        localStorage.setItem(LANG_KEY, currentLang);
+
+        document.querySelectorAll("#lang-switcher .lang-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.lang === currentLang);
+        });
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          if (dict[el.dataset.i18n]) el.textContent = dict[el.dataset.i18n];
+        });
+      }
+
+      document.getElementById("sound-toggle-btn").addEventListener("click", () => {
+        sound.toggleMute();
+        document.getElementById("sound-toggle-btn").textContent = sound.isMuted() ? "🔇" : "🔊";
+      });
+
+      document.getElementById("theme-switcher").addEventListener("click", (e) => {
+        const btn = e.target.closest(".theme-dot");
+        if (btn) applyTheme(btn.dataset.theme);
+      });
+
+      document.getElementById("lang-switcher").addEventListener("click", (e) => {
+        const btn = e.target.closest(".lang-btn");
+        if (btn) applyLanguage(btn.dataset.lang);
+      });
+
+      registerPWA();
+      bindFullscreenButton();
+      document.getElementById("sound-toggle-btn").textContent = sound.isMuted() ? "🔇" : "🔊";
+      if (!getAuthToken()) {
+        document.getElementById("back-dash-link").href = "index.html";
+      }
+      applyTheme(localStorage.getItem(THEME_KEY) || "midnight");
+      applyLanguage(currentLang);
+    })();
+  </script>
+</body>
+</html>

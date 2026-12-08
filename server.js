@@ -51,6 +51,7 @@ db.exec(`
     daily_questions_today INTEGER NOT NULL DEFAULT 0,
     daily_date TEXT NOT NULL DEFAULT '',
     daily_quest_claimed INTEGER NOT NULL DEFAULT 0,
+    role TEXT NOT NULL DEFAULT 'student',
     created_at TEXT NOT NULL
   );
 
@@ -97,9 +98,48 @@ db.exec(`
     UNIQUE(user_id, item_id),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
+
+  CREATE TABLE IF NOT EXISTS competitions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT NOT NULL UNIQUE,
+    creator_id INTEGER NOT NULL,
+    player1_id INTEGER NOT NULL,
+    player2_id INTEGER NOT NULL,
+    quiz_type TEXT NOT NULL,
+    settings_json TEXT NOT NULL,
+    questions_json TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'waiting',
+    p1_ready INTEGER NOT NULL DEFAULT 0,
+    p2_ready INTEGER NOT NULL DEFAULT 0,
+    p1_score INTEGER NOT NULL DEFAULT 0,
+    p2_score INTEGER NOT NULL DEFAULT 0,
+    p1_index INTEGER NOT NULL DEFAULT 0,
+    p2_index INTEGER NOT NULL DEFAULT 0,
+    p1_total_ms INTEGER NOT NULL DEFAULT 0,
+    p2_total_ms INTEGER NOT NULL DEFAULT 0,
+    winner_id INTEGER,
+    created_at TEXT NOT NULL,
+    finished_at TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (creator_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (player1_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (player2_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS competition_rounds (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    competition_id INTEGER NOT NULL,
+    round_index INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    user_answer INTEGER,
+    is_correct INTEGER NOT NULL DEFAULT 0,
+    elapsed_ms INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(competition_id, round_index, user_id),
+    FOREIGN KEY (competition_id) REFERENCES competitions(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
 `);
 
-// Safe migrations for existing DBs created before streak columns
+// Safe migrations for existing DBs created before streak/role columns
 const userCols = db.prepare("PRAGMA table_info(users)").all().map((c) => c.name);
 const migrations = [
   ["streak_days", "INTEGER NOT NULL DEFAULT 0"],
@@ -107,6 +147,7 @@ const migrations = [
   ["daily_questions_today", "INTEGER NOT NULL DEFAULT 0"],
   ["daily_date", "TEXT NOT NULL DEFAULT ''"],
   ["daily_quest_claimed", "INTEGER NOT NULL DEFAULT 0"],
+  ["role", "TEXT NOT NULL DEFAULT 'student'"],
 ];
 for (const [col, def] of migrations) {
   if (!userCols.includes(col)) {
@@ -242,6 +283,7 @@ function buildPublicUser(u) {
     id: u.id,
     username: u.username,
     displayName: u.display_name,
+    role: u.role || "student",
     points: u.points,
     gems: u.gems,
     selectedAvatar: u.selected_avatar,
@@ -255,6 +297,103 @@ function buildPublicUser(u) {
       target: DAILY_QUEST_TARGET,
       claimed: dailyClaimed,
     },
+  };
+}
+
+function generateCompetitionQuestions(quizType, settings) {
+  const rounds = Math.min(25, Math.max(5, Number(settings.rounds || 10)));
+  const questions = [];
+  if (quizType === "addition") {
+    const level = Math.min(3, Math.max(1, Number(settings.level || 1)));
+    const maxVal = level === 1 ? 12 : level === 2 ? 60 : 250;
+    const minVal = level === 1 ? 1 : level === 2 ? 10 : 40;
+    const opMode = settings.operation || "mix";
+    for (let i = 0; i < rounds; i++) {
+      let a = Math.floor(Math.random() * (maxVal - minVal + 1)) + minVal;
+      let b = Math.floor(Math.random() * (maxVal - minVal + 1)) + minVal;
+      const op = opMode === "add" ? "+" : opMode === "sub" ? "-" : Math.random() < 0.5 ? "+" : "-";
+      if (op === "-" && a < b) [a, b] = [b, a];
+      questions.push({ left: a, op, right: b, answer: op === "+" ? a + b : a - b });
+    }
+  } else {
+    const tables = Array.isArray(settings.tables) && settings.tables.length
+      ? settings.tables.map(Number).filter((n) => n >= 1 && n <= 12)
+      : [2, 3, 4, 5, 6, 7, 8, 9];
+    const opMode = settings.operation || "mul";
+    for (let i = 0; i < rounds; i++) {
+      const a = tables[Math.floor(Math.random() * tables.length)];
+      const b = Math.floor(Math.random() * 12) + 1;
+      const useDiv = opMode === "div" || (opMode === "mix" && Math.random() < 0.5);
+      if (useDiv) {
+        questions.push({ left: a * b, op: "÷", right: a, answer: b });
+      } else {
+        questions.push({ left: a, op: "×", right: b, answer: a * b });
+      }
+    }
+  }
+  return questions;
+}
+
+function formatCompetitionRow(row, includeQuestions = false) {
+  const getUserBrief = db.prepare("SELECT id, username, display_name, selected_avatar, points FROM users WHERE id = ?");
+  const creator = getUserBrief.get(row.creator_id);
+  const p1 = getUserBrief.get(row.player1_id);
+  const p2 = getUserBrief.get(row.player2_id);
+  const settings = JSON.parse(row.settings_json || "{}");
+  const questions = JSON.parse(row.questions_json || "[]");
+
+  const roundRows = db
+    .prepare("SELECT round_index, user_id, user_answer, is_correct, elapsed_ms FROM competition_rounds WHERE competition_id = ? ORDER BY round_index ASC")
+    .all(row.id);
+
+  const roundsDetail = questions.map((q, idx) => {
+    const r1 = roundRows.find((r) => r.round_index === idx && r.user_id === row.player1_id);
+    const r2 = roundRows.find((r) => r.round_index === idx && r.user_id === row.player2_id);
+    return {
+      roundIndex: idx,
+      eq: `${q.left} ${q.op} ${q.right} = ${q.answer}`,
+      p1: r1 ? { answer: r1.user_answer, correct: Boolean(r1.is_correct), elapsedMs: r1.elapsed_ms } : null,
+      p2: r2 ? { answer: r2.user_answer, correct: Boolean(r2.is_correct), elapsedMs: r2.elapsed_ms } : null,
+    };
+  });
+
+  return {
+    id: row.id,
+    code: row.code,
+    quizType: row.quiz_type,
+    settings,
+    status: row.status,
+    creator: creator ? { id: creator.id, username: creator.username, displayName: creator.display_name } : null,
+    player1: p1
+      ? {
+          id: p1.id,
+          username: p1.username,
+          displayName: p1.display_name,
+          avatar: p1.selected_avatar,
+          ready: Boolean(row.p1_ready),
+          score: row.p1_score,
+          index: row.p1_index,
+          totalMs: row.p1_total_ms,
+        }
+      : null,
+    player2: p2
+      ? {
+          id: p2.id,
+          username: p2.username,
+          displayName: p2.display_name,
+          avatar: p2.selected_avatar,
+          ready: Boolean(row.p2_ready),
+          score: row.p2_score,
+          index: row.p2_index,
+          totalMs: row.p2_total_ms,
+        }
+      : null,
+    totalRounds: questions.length,
+    winnerId: row.winner_id || null,
+    createdAt: row.created_at,
+    finishedAt: row.finished_at,
+    rounds: roundsDetail,
+    ...(includeQuestions ? { questions } : {}),
   };
 }
 
@@ -281,6 +420,201 @@ function generateDuelQuestions(type) {
   return questions;
 }
 
+// 1v1 Named Server Lobbies + Invites + WebRTC Signaling (In-memory)
+const serverRooms = new Map();
+const serverInvites = new Map(); // username -> [{ code, serverName, hostName, gameType, createdAt }]
+const VALID_LOBBY_GAMES = new Set([
+  "multiplication",
+  "addition",
+  "chalkboard",
+  "squares",
+  "raindrops",
+  "estimation",
+]);
+
+function hashRoomPassword(pw) {
+  const clean = String(pw || "").trim();
+  if (!clean) return "";
+  return crypto.createHash("sha256").update(`mathgame_room_${clean}`).digest("hex");
+}
+
+function generateLobbyQuestions(gameType) {
+  const list = [];
+  for (let i = 0; i < 10; i++) {
+    if (gameType === "addition") {
+      const a = 6 + Math.floor(Math.random() * 44);
+      const b = 3 + Math.floor(Math.random() * 38);
+      const op = Math.random() < 0.5 ? "+" : "-";
+      const left = op === "-" && a < b ? b : a;
+      const right = op === "-" && a < b ? a : b;
+      const answer = op === "+" ? left + right : left - right;
+      list.push({ type: "eq", prompt: `${left} ${op} ${right}`, answer });
+    } else if (gameType === "raindrops") {
+      const ops = ["+", "-", "×"];
+      const op = ops[Math.floor(Math.random() * ops.length)];
+      if (op === "+") {
+        const a = 4 + Math.floor(Math.random() * 25);
+        const b = 4 + Math.floor(Math.random() * 25);
+        list.push({ type: "eq", prompt: `${a} + ${b}`, answer: a + b });
+      } else if (op === "-") {
+        const b = 3 + Math.floor(Math.random() * 20);
+        const ans = 2 + Math.floor(Math.random() * 24);
+        list.push({ type: "eq", prompt: `${b + ans} - ${b}`, answer: ans });
+      } else {
+        const a = 2 + Math.floor(Math.random() * 9);
+        const b = 2 + Math.floor(Math.random() * 9);
+        list.push({ type: "eq", prompt: `${a} × ${b}`, answer: a * b });
+      }
+    } else if (gameType === "chalkboard") {
+      const makeExpr = (forceVal = null) => {
+        if (forceVal !== null && forceVal >= 4) {
+          const a = 1 + Math.floor(Math.random() * (forceVal - 2));
+          return { text: `${a} + ${forceVal - a}`, val: forceVal };
+        }
+        const kind = Math.random();
+        if (kind < 0.45) {
+          const a = 3 + Math.floor(Math.random() * 22);
+          const b = 3 + Math.floor(Math.random() * 22);
+          return { text: `${a} + ${b}`, val: a + b };
+        }
+        if (kind < 0.75) {
+          const b = 2 + Math.floor(Math.random() * 16);
+          const ans = 4 + Math.floor(Math.random() * 20);
+          return { text: `${b + ans} - ${b}`, val: ans };
+        }
+        const a = 2 + Math.floor(Math.random() * 8);
+        const b = 2 + Math.floor(Math.random() * 8);
+        return { text: `${a} × ${b}`, val: a * b };
+      };
+      const L = makeExpr();
+      const equal = Math.random() < 0.22;
+      let R = equal ? makeExpr(L.val) : makeExpr();
+      if (!equal && R.val === L.val) R = makeExpr(L.val + 2);
+      const expected = L.val > R.val ? "left" : R.val > L.val ? "right" : "equal";
+      list.push({
+        type: "compare",
+        leftText: L.text,
+        rightText: R.text,
+        expected,
+      });
+    } else if (gameType === "squares") {
+      const tiles = Array.from({ length: 9 }, () => 2 + Math.floor(Math.random() * 14));
+      const pickCount = Math.random() < 0.55 ? 2 : 3;
+      const picked = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5).slice(0, pickCount);
+      const targetSum = picked.reduce((s, idx) => s + tiles[idx], 0);
+      list.push({ type: "squares", targetSum, tiles, answer: targetSum });
+    } else if (gameType === "estimation") {
+      const nums = Array.from({ length: 5 }, () => 18 + Math.floor(Math.random() * 68));
+      const exactSum = nums.reduce((s, n) => s + n, 0);
+      const minR = Math.max(20, Math.floor((exactSum * 0.58) / 10) * 10);
+      const maxR = Math.ceil((exactSum * 1.42) / 10) * 10;
+      list.push({ type: "estimate", nums, exactSum, minR, maxR });
+    } else {
+      const left = 2 + Math.floor(Math.random() * 11);
+      const right = 2 + Math.floor(Math.random() * 11);
+      list.push({ type: "eq", prompt: `${left} × ${right}`, answer: left * right });
+    }
+  }
+  return list;
+}
+
+function addRoomInvite(username, room) {
+  const uname = String(username || "").trim().toLowerCase();
+  if (!uname) return;
+  room.invitedUsernames.add(uname);
+  const existing = (serverInvites.get(uname) || []).filter((it) => it.code !== room.code);
+  existing.unshift({
+    code: room.code,
+    serverName: room.serverName,
+    hostName: room.hostName,
+    hostUsername: room.hostUsername || "",
+    gameType: room.gameType,
+    voiceEnabled: room.voiceEnabled,
+    createdAt: Date.now(),
+  });
+  serverInvites.set(uname, existing.slice(0, 10));
+}
+
+function pruneOldServerRooms() {
+  const cutoff = Date.now() - 45 * 60 * 1000;
+  for (const [code, room] of serverRooms.entries()) {
+    if (room.createdAt < cutoff && room.status !== "playing") {
+      serverRooms.delete(code);
+    }
+  }
+}
+
+function sanitizeServerRoom(room, viewerToken = "") {
+  const isMember = room.players.some((p) => p.token === viewerToken);
+  const isHost = room.players[0] && room.players[0].token === viewerToken;
+  const pendingState =
+    viewerToken && room.pendingRequest && room.pendingRequest.token === viewerToken
+      ? "pending"
+      : viewerToken && room.rejectedTokens.has(viewerToken)
+      ? "rejected"
+      : isMember
+      ? "joined"
+      : "none";
+
+  const safeQuestions =
+    isMember && (room.status === "playing" || room.status === "finished")
+      ? room.questions.map((q) => {
+          if (q.type === "compare") {
+            return { type: "compare", leftText: q.leftText, rightText: q.rightText };
+          }
+          if (q.type === "squares") {
+            return { type: "squares", targetSum: q.targetSum, tiles: q.tiles };
+          }
+          if (q.type === "estimate") {
+            return { type: "estimate", nums: q.nums, minR: q.minR, maxR: q.maxR };
+          }
+          return { type: "eq", prompt: q.prompt, answerLen: String(q.answer).length };
+        })
+      : [];
+
+  return {
+    code: room.code,
+    serverName: room.serverName,
+    hasPassword: room.hasPassword,
+    gameType: room.gameType,
+    voiceEnabled: room.voiceEnabled,
+    status: room.status,
+    hostName: room.hostName,
+    hostUsername: room.hostUsername,
+    winnerId: room.winnerId,
+    rematchRequest: room.rematchRequest
+      ? { fromId: room.rematchRequest.fromId, fromName: room.rematchRequest.fromName }
+      : null,
+    rematchDeclined: Boolean(room.rematchDeclined),
+    viewerRole: isHost ? "host" : isMember ? "guest" : "viewer",
+    pendingState,
+    pendingRequest: isHost && room.pendingRequest
+      ? {
+          reqId: room.pendingRequest.reqId,
+          name: room.pendingRequest.name,
+          username: room.pendingRequest.username,
+          avatar: room.pendingRequest.avatar,
+        }
+      : null,
+    players: room.players.map((p) => ({
+      id: p.id,
+      name: p.name,
+      username: p.username,
+      avatar: p.avatar,
+      score: p.score,
+      combo: p.combo,
+      index: p.index,
+      totalMs: p.totalMs,
+      lastResult: p.lastResult,
+      finished: p.finished,
+      micMuted: Boolean(p.micMuted),
+    })),
+    questions: safeQuestions,
+    totalQuestions: room.questions.length || 10,
+    startedAt: room.startedAt,
+  };
+}
+
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -288,6 +622,8 @@ const MIME_TYPES = {
   ".json": "application/manifest+json; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
   ".ico": "image/x-icon",
 };
 
@@ -385,7 +721,7 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
-      const existing = db.prepare("SELECT id FROM users WHERE username = ?").get(username);
+      const existing = db.prepare("SELECT id FROM users WHERE LOWER(username) = LOWER(?)").get(username);
       if (existing) {
         return sendJson(res, 409, {
           error: "USERNAME_EXISTS",
@@ -398,12 +734,13 @@ const server = http.createServer(async (req, res) => {
       const passwordHash = hashPassword(password, salt);
       const now = new Date().toISOString();
 
+      const role = body.role === "supervisor" ? "supervisor" : "student";
       const info = db
         .prepare(
-          `INSERT INTO users (username, display_name, password_hash, salt, points, gems, selected_avatar, created_at)
-           VALUES (?, ?, ?, ?, 0, 0, '🧭', ?)`
+          `INSERT INTO users (username, display_name, password_hash, salt, points, gems, selected_avatar, role, created_at)
+           VALUES (?, ?, ?, ?, 0, 0, '🧭', ?, ?)`
         )
-        .run(username.toLowerCase(), displayName || username, passwordHash, salt, now);
+        .run(username.toLowerCase(), displayName || username, passwordHash, salt, role, now);
 
       const userId = Number(info.lastInsertRowid);
       const token = crypto.randomBytes(32).toString("hex");
@@ -420,10 +757,10 @@ const server = http.createServer(async (req, res) => {
     // POST /api/login
     if (req.method === "POST" && pathname === "/api/login") {
       const body = await parseJsonBody(req);
-      const username = String(body.username || "").trim();
+      const username = String(body.username || "").trim().toLowerCase();
       const password = String(body.password || "");
 
-      const userRow = db.prepare("SELECT * FROM users WHERE username = ?").get(username);
+      const userRow = db.prepare("SELECT * FROM users WHERE LOWER(username) = ?").get(username);
       if (!userRow || hashPassword(password, userRow.salt) !== userRow.password_hash) {
         return sendJson(res, 401, {
           error: "INVALID_CREDENTIALS",
@@ -709,8 +1046,13 @@ const server = http.createServer(async (req, res) => {
       const provisionalPoints = user.points + pointsEarned;
       const nextRankObj = getRankForPoints(provisionalPoints).current;
       const rankedUp = nextRankObj.id > prevRank.id;
+      const prevMilestones = Math.floor(user.points / 100);
+      const nextMilestones = Math.floor(provisionalPoints / 100);
+      if (nextMilestones > prevMilestones) {
+        gemsEarned += (nextMilestones - prevMilestones) * 5;
+      }
       if (rankedUp) {
-        gemsEarned += 2;
+        gemsEarned += nextRankObj.id * 2 + 2;
       }
 
       db.prepare(
@@ -850,6 +1192,227 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { room });
     }
 
+    // Supervised Parent / Teacher Competitions API
+    if (req.method === "GET" && pathname === "/api/students") {
+      const user = getAuthUser(req);
+      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
+
+      const rows = db
+        .prepare("SELECT id, username, display_name, selected_avatar, points, role FROM users ORDER BY display_name ASC")
+        .all();
+      return sendJson(res, 200, {
+        students: rows.map((r) => ({
+          id: r.id,
+          username: r.username,
+          displayName: r.display_name,
+          avatar: r.selected_avatar,
+          points: r.points,
+          role: r.role || "student",
+        })),
+      });
+    }
+
+    if (req.method === "POST" && pathname === "/api/competitions") {
+      const user = getAuthUser(req);
+      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
+
+      const body = await parseJsonBody(req);
+      const p1Username = String(body.player1Username || "").trim();
+      const p2Username = String(body.player2Username || "").trim();
+      const p1 = db.prepare("SELECT id, username FROM users WHERE username = ?").get(p1Username);
+      const p2 = db.prepare("SELECT id, username FROM users WHERE username = ?").get(p2Username);
+
+      if (!p1 || !p2) {
+        return sendJson(res, 404, {
+          error: "PLAYER_NOT_FOUND",
+          messageAr: "تأكد من اختيار حسابين مسجلين صحيحين.",
+          messageEn: "Both competitors must be valid registered accounts.",
+        });
+      }
+      if (p1.id === p2.id) {
+        return sendJson(res, 400, {
+          error: "SAME_PLAYER",
+          messageAr: "لا يمكن اختيار نفس المتسابق مرتين!",
+          messageEn: "Cannot select the same competitor twice!",
+        });
+      }
+
+      const quizType = body.quizType === "addition" ? "addition" : "multiplication";
+      const settings = {
+        rounds: Math.min(25, Math.max(5, Number(body.rounds || 10))),
+        secondsPerQuestion: Math.min(15, Math.max(2, Number(body.secondsPerQuestion || 4))),
+        operation: String(body.operation || (quizType === "addition" ? "mix" : "mul")),
+        tables: Array.isArray(body.tables) ? body.tables : [2, 3, 4, 5, 6, 7, 8, 9],
+        level: Number(body.level || 1),
+      };
+      const questions = generateCompetitionQuestions(quizType, settings);
+
+      let code = String(Math.floor(1000 + Math.random() * 9000));
+      while (db.prepare("SELECT id FROM competitions WHERE code = ?").get(code)) {
+        code = String(Math.floor(1000 + Math.random() * 9000));
+      }
+
+      const now = new Date().toISOString();
+      const info = db
+        .prepare(
+          `INSERT INTO competitions (code, creator_id, player1_id, player2_id, quiz_type, settings_json, questions_json, status, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'waiting', ?)`
+        )
+        .run(code, user.id, p1.id, p2.id, quizType, JSON.stringify(settings), JSON.stringify(questions), now);
+
+      const created = db.prepare("SELECT * FROM competitions WHERE id = ?").get(Number(info.lastInsertRowid));
+      return sendJson(res, 201, { competition: formatCompetitionRow(created, false) });
+    }
+
+    if (req.method === "GET" && pathname === "/api/competitions/my") {
+      const user = getAuthUser(req);
+      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
+
+      const pendingRows = db
+        .prepare(
+          `SELECT * FROM competitions
+           WHERE status IN ('waiting', 'playing') AND (player1_id = ? OR player2_id = ?)
+           ORDER BY id DESC`
+        )
+        .all(user.id, user.id);
+
+      const supervisedRows = db
+        .prepare("SELECT * FROM competitions WHERE creator_id = ? ORDER BY id DESC LIMIT 30")
+        .all(user.id);
+
+      const myFinishedRows = db
+        .prepare(
+          `SELECT * FROM competitions
+           WHERE status = 'finished' AND (player1_id = ? OR player2_id = ?)
+           ORDER BY id DESC LIMIT 30`
+        )
+        .all(user.id, user.id);
+
+      return sendJson(res, 200, {
+        pendingInvites: pendingRows.map((r) => formatCompetitionRow(r, false)),
+        supervisedMatches: supervisedRows.map((r) => formatCompetitionRow(r, false)),
+        myMatches: myFinishedRows.map((r) => formatCompetitionRow(r, false)),
+      });
+    }
+
+    if (req.method === "GET" && pathname.startsWith("/api/competitions/")) {
+      const user = getAuthUser(req);
+      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
+
+      const code = pathname.split("/")[3];
+      const row = db.prepare("SELECT * FROM competitions WHERE code = ?").get(code);
+      if (!row) return sendJson(res, 404, { error: "COMPETITION_NOT_FOUND" });
+      if (![row.creator_id, row.player1_id, row.player2_id].includes(user.id)) {
+        return sendJson(res, 403, { error: "FORBIDDEN" });
+      }
+      const isPlayer = row.player1_id === user.id || row.player2_id === user.id;
+      return sendJson(res, 200, { competition: formatCompetitionRow(row, isPlayer) });
+    }
+
+    if (req.method === "POST" && pathname.endsWith("/ready") && pathname.startsWith("/api/competitions/")) {
+      const user = getAuthUser(req);
+      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
+
+      const code = pathname.split("/")[3];
+      const row = db.prepare("SELECT * FROM competitions WHERE code = ?").get(code);
+      if (!row) return sendJson(res, 404, { error: "COMPETITION_NOT_FOUND" });
+
+      if (row.player1_id === user.id) {
+        db.prepare("UPDATE competitions SET p1_ready = 1 WHERE id = ?").run(row.id);
+      } else if (row.player2_id === user.id) {
+        db.prepare("UPDATE competitions SET p2_ready = 1 WHERE id = ?").run(row.id);
+      } else {
+        return sendJson(res, 403, { error: "FORBIDDEN" });
+      }
+
+      const updated = db.prepare("SELECT * FROM competitions WHERE id = ?").get(row.id);
+      if (updated.p1_ready === 1 && updated.p2_ready === 1 && updated.status === "waiting") {
+        db.prepare("UPDATE competitions SET status = 'playing' WHERE id = ?").run(row.id);
+      }
+      const finalRow = db.prepare("SELECT * FROM competitions WHERE id = ?").get(row.id);
+      return sendJson(res, 200, { competition: formatCompetitionRow(finalRow, true) });
+    }
+
+    if (req.method === "POST" && pathname.endsWith("/answer") && pathname.startsWith("/api/competitions/")) {
+      const user = getAuthUser(req);
+      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
+
+      const code = pathname.split("/")[3];
+      const row = db.prepare("SELECT * FROM competitions WHERE code = ?").get(code);
+      if (!row) return sendJson(res, 404, { error: "COMPETITION_NOT_FOUND" });
+      if (row.status !== "playing") {
+        return sendJson(res, 400, { error: "NOT_PLAYING" });
+      }
+
+      const isP1 = row.player1_id === user.id;
+      const isP2 = row.player2_id === user.id;
+      if (!isP1 && !isP2) return sendJson(res, 403, { error: "FORBIDDEN" });
+
+      const body = await parseJsonBody(req);
+      const roundIndex = Number(body.roundIndex);
+      const currentIdx = isP1 ? row.p1_index : row.p2_index;
+      const questions = JSON.parse(row.questions_json || "[]");
+      const settings = JSON.parse(row.settings_json || "{}");
+
+      if (roundIndex !== currentIdx || roundIndex >= questions.length) {
+        return sendJson(res, 200, { competition: formatCompetitionRow(row, true) });
+      }
+
+      const q = questions[roundIndex];
+      const userAnswer = body.userAnswer === null || body.userAnswer === undefined ? null : Number(body.userAnswer);
+      const isCorrect = userAnswer !== null && userAnswer === q.answer ? 1 : 0;
+      const maxMs = Number(settings.secondsPerQuestion || 4) * 1000;
+      const elapsedMs = Math.min(maxMs, Math.max(50, Math.round(Number(body.elapsedMs || maxMs))));
+
+      db.prepare(
+        `INSERT OR IGNORE INTO competition_rounds (competition_id, round_index, user_id, user_answer, is_correct, elapsed_ms)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      ).run(row.id, roundIndex, user.id, userAnswer, isCorrect, elapsedMs);
+
+      if (isP1) {
+        db.prepare(
+          "UPDATE competitions SET p1_score = p1_score + ?, p1_index = p1_index + 1, p1_total_ms = p1_total_ms + ? WHERE id = ?"
+        ).run(isCorrect, elapsedMs, row.id);
+      } else {
+        db.prepare(
+          "UPDATE competitions SET p2_score = p2_score + ?, p2_index = p2_index + 1, p2_total_ms = p2_total_ms + ? WHERE id = ?"
+        ).run(isCorrect, elapsedMs, row.id);
+      }
+
+      let updated = db.prepare("SELECT * FROM competitions WHERE id = ?").get(row.id);
+      if (updated.p1_index >= questions.length && updated.p2_index >= questions.length && updated.status !== "finished") {
+        let winnerId = null;
+        if (updated.p1_score > updated.p2_score) {
+          winnerId = updated.player1_id;
+        } else if (updated.p2_score > updated.p1_score) {
+          winnerId = updated.player2_id;
+        } else if (updated.p1_total_ms < updated.p2_total_ms) {
+          winnerId = updated.player1_id;
+        } else if (updated.p2_total_ms < updated.p1_total_ms) {
+          winnerId = updated.player2_id;
+        }
+
+        const finishedAt = new Date().toISOString();
+        db.prepare("UPDATE competitions SET status = 'finished', winner_id = ?, finished_at = ? WHERE id = ?").run(
+          winnerId,
+          finishedAt,
+          row.id
+        );
+
+        // Award points & gems to both competitors
+        const p1Pts = winnerId === updated.player1_id ? 40 : 15;
+        const p1Gems = winnerId === updated.player1_id ? 3 : 1;
+        const p2Pts = winnerId === updated.player2_id ? 40 : 15;
+        const p2Gems = winnerId === updated.player2_id ? 3 : 1;
+        db.prepare("UPDATE users SET points = points + ?, gems = gems + ? WHERE id = ?").run(p1Pts, p1Gems, updated.player1_id);
+        db.prepare("UPDATE users SET points = points + ?, gems = gems + ? WHERE id = ?").run(p2Pts, p2Gems, updated.player2_id);
+
+        updated = db.prepare("SELECT * FROM competitions WHERE id = ?").get(row.id);
+      }
+
+      return sendJson(res, 200, { competition: formatCompetitionRow(updated, true) });
+    }
+
     if (req.method === "POST" && pathname.endsWith("/answer") && pathname.startsWith("/api/duel/")) {
       const parts = pathname.split("/");
       const code = parts[3];
@@ -875,6 +1438,695 @@ const server = http.createServer(async (req, res) => {
         }
       }
       return sendJson(res, 200, { room });
+    }
+
+    // Supervised Parent / Teacher Competitions API
+    if (req.method === "GET" && pathname === "/api/students") {
+      const user = getAuthUser(req);
+      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
+
+      const rows = db
+        .prepare("SELECT id, username, display_name, selected_avatar, points, role FROM users ORDER BY display_name ASC")
+        .all();
+      return sendJson(res, 200, {
+        students: rows.map((r) => ({
+          id: r.id,
+          username: r.username,
+          displayName: r.display_name,
+          avatar: r.selected_avatar,
+          points: r.points,
+          role: r.role || "student",
+        })),
+      });
+    }
+
+    if (req.method === "POST" && pathname === "/api/competitions") {
+      const user = getAuthUser(req);
+      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
+
+      const body = await parseJsonBody(req);
+      const p1Username = String(body.player1Username || "").trim();
+      const p2Username = String(body.player2Username || "").trim();
+      const p1 = db.prepare("SELECT id, username FROM users WHERE username = ?").get(p1Username);
+      const p2 = db.prepare("SELECT id, username FROM users WHERE username = ?").get(p2Username);
+
+      if (!p1 || !p2) {
+        return sendJson(res, 404, {
+          error: "PLAYER_NOT_FOUND",
+          messageAr: "تأكد من اختيار حسابين مسجلين صحيحين.",
+          messageEn: "Both competitors must be valid registered accounts.",
+        });
+      }
+      if (p1.id === p2.id) {
+        return sendJson(res, 400, {
+          error: "SAME_PLAYER",
+          messageAr: "لا يمكن اختيار نفس المتسابق مرتين!",
+          messageEn: "Cannot select the same competitor twice!",
+        });
+      }
+
+      const quizType = body.quizType === "addition" ? "addition" : "multiplication";
+      const settings = {
+        rounds: Math.min(25, Math.max(5, Number(body.rounds || 10))),
+        secondsPerQuestion: Math.min(15, Math.max(2, Number(body.secondsPerQuestion || 4))),
+        operation: String(body.operation || (quizType === "addition" ? "mix" : "mul")),
+        tables: Array.isArray(body.tables) ? body.tables : [2, 3, 4, 5, 6, 7, 8, 9],
+        level: Number(body.level || 1),
+      };
+      const questions = generateCompetitionQuestions(quizType, settings);
+
+      let code = String(Math.floor(1000 + Math.random() * 9000));
+      while (db.prepare("SELECT id FROM competitions WHERE code = ?").get(code)) {
+        code = String(Math.floor(1000 + Math.random() * 9000));
+      }
+
+      const now = new Date().toISOString();
+      const info = db
+        .prepare(
+          `INSERT INTO competitions (code, creator_id, player1_id, player2_id, quiz_type, settings_json, questions_json, status, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'waiting', ?)`
+        )
+        .run(code, user.id, p1.id, p2.id, quizType, JSON.stringify(settings), JSON.stringify(questions), now);
+
+      const created = db.prepare("SELECT * FROM competitions WHERE id = ?").get(Number(info.lastInsertRowid));
+      return sendJson(res, 201, { competition: formatCompetitionRow(created, false) });
+    }
+
+    if (req.method === "GET" && pathname === "/api/competitions/my") {
+      const user = getAuthUser(req);
+      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
+
+      const pendingRows = db
+        .prepare(
+          `SELECT * FROM competitions
+           WHERE status IN ('waiting', 'playing') AND (player1_id = ? OR player2_id = ?)
+           ORDER BY id DESC`
+        )
+        .all(user.id, user.id);
+
+      const supervisedRows = db
+        .prepare("SELECT * FROM competitions WHERE creator_id = ? ORDER BY id DESC LIMIT 30")
+        .all(user.id);
+
+      const myFinishedRows = db
+        .prepare(
+          `SELECT * FROM competitions
+           WHERE status = 'finished' AND (player1_id = ? OR player2_id = ?)
+           ORDER BY id DESC LIMIT 30`
+        )
+        .all(user.id, user.id);
+
+      return sendJson(res, 200, {
+        pendingInvites: pendingRows.map((r) => formatCompetitionRow(r, false)),
+        supervisedMatches: supervisedRows.map((r) => formatCompetitionRow(r, false)),
+        myMatches: myFinishedRows.map((r) => formatCompetitionRow(r, false)),
+      });
+    }
+
+    if (req.method === "GET" && pathname.startsWith("/api/competitions/")) {
+      const user = getAuthUser(req);
+      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
+
+      const code = pathname.split("/")[3];
+      const row = db.prepare("SELECT * FROM competitions WHERE code = ?").get(code);
+      if (!row) return sendJson(res, 404, { error: "COMPETITION_NOT_FOUND" });
+      if (![row.creator_id, row.player1_id, row.player2_id].includes(user.id)) {
+        return sendJson(res, 403, { error: "FORBIDDEN" });
+      }
+      const isPlayer = row.player1_id === user.id || row.player2_id === user.id;
+      return sendJson(res, 200, { competition: formatCompetitionRow(row, isPlayer) });
+    }
+
+    if (req.method === "POST" && pathname.endsWith("/ready") && pathname.startsWith("/api/competitions/")) {
+      const user = getAuthUser(req);
+      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
+
+      const code = pathname.split("/")[3];
+      const row = db.prepare("SELECT * FROM competitions WHERE code = ?").get(code);
+      if (!row) return sendJson(res, 404, { error: "COMPETITION_NOT_FOUND" });
+
+      if (row.player1_id === user.id) {
+        db.prepare("UPDATE competitions SET p1_ready = 1 WHERE id = ?").run(row.id);
+      } else if (row.player2_id === user.id) {
+        db.prepare("UPDATE competitions SET p2_ready = 1 WHERE id = ?").run(row.id);
+      } else {
+        return sendJson(res, 403, { error: "FORBIDDEN" });
+      }
+
+      const updated = db.prepare("SELECT * FROM competitions WHERE id = ?").get(row.id);
+      if (updated.p1_ready === 1 && updated.p2_ready === 1 && updated.status === "waiting") {
+        db.prepare("UPDATE competitions SET status = 'playing' WHERE id = ?").run(row.id);
+      }
+      const finalRow = db.prepare("SELECT * FROM competitions WHERE id = ?").get(row.id);
+      return sendJson(res, 200, { competition: formatCompetitionRow(finalRow, true) });
+    }
+
+    if (req.method === "POST" && pathname.endsWith("/answer") && pathname.startsWith("/api/competitions/")) {
+      const user = getAuthUser(req);
+      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
+
+      const code = pathname.split("/")[3];
+      const row = db.prepare("SELECT * FROM competitions WHERE code = ?").get(code);
+      if (!row) return sendJson(res, 404, { error: "COMPETITION_NOT_FOUND" });
+      if (row.status !== "playing") {
+        return sendJson(res, 400, { error: "NOT_PLAYING" });
+      }
+
+      const isP1 = row.player1_id === user.id;
+      const isP2 = row.player2_id === user.id;
+      if (!isP1 && !isP2) return sendJson(res, 403, { error: "FORBIDDEN" });
+
+      const body = await parseJsonBody(req);
+      const roundIndex = Number(body.roundIndex);
+      const currentIdx = isP1 ? row.p1_index : row.p2_index;
+      const questions = JSON.parse(row.questions_json || "[]");
+      const settings = JSON.parse(row.settings_json || "{}");
+
+      if (roundIndex !== currentIdx || roundIndex >= questions.length) {
+        return sendJson(res, 200, { competition: formatCompetitionRow(row, true) });
+      }
+
+      const q = questions[roundIndex];
+      const userAnswer = body.userAnswer === null || body.userAnswer === undefined ? null : Number(body.userAnswer);
+      const isCorrect = userAnswer !== null && userAnswer === q.answer ? 1 : 0;
+      const maxMs = Number(settings.secondsPerQuestion || 4) * 1000;
+      const elapsedMs = Math.min(maxMs, Math.max(50, Math.round(Number(body.elapsedMs || maxMs))));
+
+      db.prepare(
+        `INSERT OR IGNORE INTO competition_rounds (competition_id, round_index, user_id, user_answer, is_correct, elapsed_ms)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      ).run(row.id, roundIndex, user.id, userAnswer, isCorrect, elapsedMs);
+
+      if (isP1) {
+        db.prepare(
+          "UPDATE competitions SET p1_score = p1_score + ?, p1_index = p1_index + 1, p1_total_ms = p1_total_ms + ? WHERE id = ?"
+        ).run(isCorrect, elapsedMs, row.id);
+      } else {
+        db.prepare(
+          "UPDATE competitions SET p2_score = p2_score + ?, p2_index = p2_index + 1, p2_total_ms = p2_total_ms + ? WHERE id = ?"
+        ).run(isCorrect, elapsedMs, row.id);
+      }
+
+      let updated = db.prepare("SELECT * FROM competitions WHERE id = ?").get(row.id);
+      if (updated.p1_index >= questions.length && updated.p2_index >= questions.length && updated.status !== "finished") {
+        let winnerId = null;
+        if (updated.p1_score > updated.p2_score) {
+          winnerId = updated.player1_id;
+        } else if (updated.p2_score > updated.p1_score) {
+          winnerId = updated.player2_id;
+        } else if (updated.p1_total_ms < updated.p2_total_ms) {
+          winnerId = updated.player1_id;
+        } else if (updated.p2_total_ms < updated.p1_total_ms) {
+          winnerId = updated.player2_id;
+        }
+
+        const finishedAt = new Date().toISOString();
+        db.prepare("UPDATE competitions SET status = 'finished', winner_id = ?, finished_at = ? WHERE id = ?").run(
+          winnerId,
+          finishedAt,
+          row.id
+        );
+
+        // Award points & gems to both competitors
+        const p1Pts = winnerId === updated.player1_id ? 40 : 15;
+        const p1Gems = winnerId === updated.player1_id ? 3 : 1;
+        const p2Pts = winnerId === updated.player2_id ? 40 : 15;
+        const p2Gems = winnerId === updated.player2_id ? 3 : 1;
+        db.prepare("UPDATE users SET points = points + ?, gems = gems + ? WHERE id = ?").run(p1Pts, p1Gems, updated.player1_id);
+        db.prepare("UPDATE users SET points = points + ?, gems = gems + ? WHERE id = ?").run(p2Pts, p2Gems, updated.player2_id);
+
+        updated = db.prepare("SELECT * FROM competitions WHERE id = ?").get(row.id);
+      }
+
+      return sendJson(res, 200, { competition: formatCompetitionRow(updated, true) });
+    }
+
+    // 1v1 Named Server Lobbies, Invites, Split-Screen Match & WebRTC Signaling API
+    if (req.method === "GET" && pathname === "/api/servers") {
+      pruneOldServerRooms();
+      const list = [];
+      for (const room of serverRooms.values()) {
+        if (room.status === "lobby" || room.status === "playing") {
+          list.push({
+            code: room.code,
+            serverName: room.serverName,
+            hostName: room.hostName,
+            hostUsername: room.hostUsername || "",
+            hasPassword: room.hasPassword,
+            gameType: room.gameType,
+            voiceEnabled: room.voiceEnabled,
+            status: room.status,
+            playerCount: room.players.length,
+            createdAt: room.createdAt,
+          });
+        }
+      }
+      list.sort((a, b) => b.createdAt - a.createdAt);
+      return sendJson(res, 200, { servers: list });
+    }
+
+    if (req.method === "GET" && pathname === "/api/servers/invites") {
+      const user = getAuthUser(req);
+      if (!user) return sendJson(res, 200, { invites: [] });
+      const uname = user.username.toLowerCase();
+      const raw = serverInvites.get(uname) || [];
+      const active = raw.filter((inv) => {
+        const room = serverRooms.get(inv.code);
+        return room && room.status === "lobby" && room.players.length < 2;
+      });
+      serverInvites.set(uname, active);
+      return sendJson(res, 200, { invites: active });
+    }
+
+    if (req.method === "POST" && pathname === "/api/servers/create") {
+      pruneOldServerRooms();
+      const user = getAuthUser(req);
+      const body = await parseJsonBody(req);
+      const serverName = String(body.serverName || "").trim().slice(0, 36);
+      if (!serverName) return sendJson(res, 400, { error: "SERVER_NAME_REQUIRED" });
+
+      const gameType = VALID_LOBBY_GAMES.has(body.gameType) ? body.gameType : "multiplication";
+      const password = String(body.password || "").trim();
+      const voiceEnabled = Boolean(body.voiceEnabled);
+      const hostName = user ? user.display_name : String(body.name || "Host").trim().slice(0, 24) || "Host";
+      const hostAvatar = user ? user.selected_avatar : "🧭";
+      const token = crypto.randomBytes(16).toString("hex");
+
+      let code = String(Math.floor(1000 + Math.random() * 9000));
+      while (serverRooms.has(code)) {
+        code = String(Math.floor(1000 + Math.random() * 9000));
+      }
+
+      const room = {
+        code,
+        serverName,
+        passwordHash: hashRoomPassword(password),
+        hasPassword: Boolean(password),
+        gameType,
+        voiceEnabled,
+        status: "lobby",
+        hostPlayerId: "p1",
+        hostUserId: user ? user.id : null,
+        hostUsername: user ? user.username : "",
+        hostName,
+        invitedUsernames: new Set(),
+        pendingRequest: null,
+        rejectedTokens: new Set(),
+        players: [
+          {
+            id: "p1",
+            token,
+            userId: user ? user.id : null,
+            username: user ? user.username : "",
+            name: hostName,
+            avatar: hostAvatar,
+            score: 0,
+            combo: 0,
+            index: 0,
+            totalMs: 0,
+            lastResult: null,
+            finished: false,
+            micMuted: false,
+          },
+        ],
+        questions: [],
+        winnerId: null,
+        rewarded: false,
+        signals: [],
+        signalSeq: 0,
+        createdAt: Date.now(),
+        startedAt: 0,
+        finishedAt: 0,
+      };
+
+      const invitedList = Array.isArray(body.invitedUsernames)
+        ? body.invitedUsernames
+        : String(body.invitedUsernames || "")
+            .split(/[,،\s]+/)
+            .filter(Boolean);
+      invitedList.forEach((uname) => addRoomInvite(uname, room));
+
+      serverRooms.set(code, room);
+      return sendJson(res, 201, { code, playerToken: token, playerId: "p1", room: sanitizeServerRoom(room, token) });
+    }
+
+    if (req.method === "POST" && pathname.startsWith("/api/servers/") && pathname.endsWith("/request-join")) {
+      const code = pathname.split("/")[3];
+      const room = serverRooms.get(code);
+      if (!room) return sendJson(res, 404, { error: "ROOM_NOT_FOUND" });
+      if (room.players.length >= 2) return sendJson(res, 409, { error: "ROOM_FULL" });
+      if (room.status !== "lobby") return sendJson(res, 409, { error: "MATCH_ALREADY_STARTED" });
+
+      const user = getAuthUser(req);
+      const body = await parseJsonBody(req);
+      const token = String(body.token || "").trim() || crypto.randomBytes(16).toString("hex");
+      const name = user ? user.display_name : String(body.name || "Player 2").trim().slice(0, 24) || "Player 2";
+      const uname = user ? user.username.toLowerCase() : "";
+      const avatar = user ? user.selected_avatar : "⭐";
+
+      const isInvited = Boolean(uname && room.invitedUsernames.has(uname)) && Boolean(body.fromInvite);
+      if (!isInvited && room.hasPassword) {
+        if (hashRoomPassword(body.password) !== room.passwordHash) {
+          return sendJson(res, 403, { error: "INVALID_ROOM_PASSWORD" });
+        }
+      }
+
+      room.rejectedTokens.delete(token);
+
+      if (isInvited) {
+        room.players.push({
+          id: "p2",
+          token,
+          userId: user ? user.id : null,
+          username: user ? user.username : "",
+          name,
+          avatar,
+          score: 0,
+          combo: 0,
+          index: 0,
+          totalMs: 0,
+          lastResult: null,
+          finished: false,
+          micMuted: false,
+        });
+        room.pendingRequest = null;
+        return sendJson(res, 200, { status: "joined", playerToken: token, playerId: "p2", room: sanitizeServerRoom(room, token) });
+      }
+
+      if (room.pendingRequest && room.pendingRequest.token !== token && Date.now() - room.pendingRequest.requestedAt < 30000) {
+        return sendJson(res, 409, { error: "ANOTHER_REQUEST_PENDING" });
+      }
+
+      room.pendingRequest = {
+        reqId: crypto.randomBytes(8).toString("hex"),
+        token,
+        userId: user ? user.id : null,
+        username: user ? user.username : "",
+        name,
+        avatar,
+        requestedAt: Date.now(),
+      };
+      return sendJson(res, 200, { status: "pending_approval", playerToken: token, playerId: "p2", room: sanitizeServerRoom(room, token) });
+    }
+
+    if (req.method === "POST" && pathname.startsWith("/api/servers/") && pathname.endsWith("/approve")) {
+      const code = pathname.split("/")[3];
+      const room = serverRooms.get(code);
+      if (!room) return sendJson(res, 404, { error: "ROOM_NOT_FOUND" });
+      const body = await parseJsonBody(req);
+      if (!room.players[0] || room.players[0].token !== body.token) {
+        return sendJson(res, 403, { error: "HOST_ONLY" });
+      }
+      if (!room.pendingRequest) {
+        return sendJson(res, 404, { error: "NO_PENDING_REQUEST" });
+      }
+
+      const pending = room.pendingRequest;
+      room.pendingRequest = null;
+      if (body.approve) {
+        if (room.players.length >= 2) return sendJson(res, 409, { error: "ROOM_FULL" });
+        room.players.push({
+          id: "p2",
+          token: pending.token,
+          userId: pending.userId,
+          username: pending.username,
+          name: pending.name,
+          avatar: pending.avatar,
+          score: 0,
+          combo: 0,
+          index: 0,
+          totalMs: 0,
+          lastResult: null,
+          finished: false,
+          micMuted: false,
+        });
+      } else {
+        room.rejectedTokens.add(pending.token);
+      }
+      return sendJson(res, 200, { room: sanitizeServerRoom(room, body.token) });
+    }
+
+    if (req.method === "POST" && pathname.startsWith("/api/servers/") && pathname.endsWith("/invite")) {
+      const code = pathname.split("/")[3];
+      const room = serverRooms.get(code);
+      if (!room) return sendJson(res, 404, { error: "ROOM_NOT_FOUND" });
+      const body = await parseJsonBody(req);
+      if (!room.players[0] || room.players[0].token !== body.token) {
+        return sendJson(res, 403, { error: "HOST_ONLY" });
+      }
+      const targetUsername = String(body.username || "").trim().toLowerCase();
+      if (!targetUsername) return sendJson(res, 400, { error: "USERNAME_REQUIRED" });
+      const targetUser = db.prepare("SELECT id, username, display_name FROM users WHERE LOWER(username) = ?").get(targetUsername);
+      if (!targetUser) return sendJson(res, 404, { error: "USER_NOT_FOUND" });
+      addRoomInvite(targetUser.username, room);
+      return sendJson(res, 200, { ok: true, invited: targetUser.display_name, room: sanitizeServerRoom(room, body.token) });
+    }
+
+    if (req.method === "POST" && pathname.startsWith("/api/servers/") && pathname.endsWith("/config")) {
+      const code = pathname.split("/")[3];
+      const room = serverRooms.get(code);
+      if (!room) return sendJson(res, 404, { error: "ROOM_NOT_FOUND" });
+      const body = await parseJsonBody(req);
+      if (!room.players[0] || room.players[0].token !== body.token) {
+        return sendJson(res, 403, { error: "HOST_ONLY" });
+      }
+      if (typeof body.gameType === "string" && VALID_LOBBY_GAMES.has(body.gameType) && room.status === "lobby") {
+        room.gameType = body.gameType;
+      }
+      if (typeof body.voiceEnabled === "boolean") {
+        room.voiceEnabled = body.voiceEnabled;
+      }
+      return sendJson(res, 200, { room: sanitizeServerRoom(room, body.token) });
+    }
+
+    if (req.method === "POST" && pathname.startsWith("/api/servers/") && pathname.endsWith("/start")) {
+      const code = pathname.split("/")[3];
+      const room = serverRooms.get(code);
+      if (!room) return sendJson(res, 404, { error: "ROOM_NOT_FOUND" });
+      const body = await parseJsonBody(req);
+      if (!room.players[0] || room.players[0].token !== body.token) {
+        return sendJson(res, 403, { error: "HOST_ONLY" });
+      }
+      if (room.players.length < 2) {
+        return sendJson(res, 409, { error: "NEED_TWO_PLAYERS" });
+      }
+      if (typeof body.gameType === "string" && VALID_LOBBY_GAMES.has(body.gameType)) {
+        room.gameType = body.gameType;
+      }
+      room.questions = generateLobbyQuestions(room.gameType);
+      room.status = "playing";
+      room.winnerId = null;
+      room.rewarded = false;
+      room.startedAt = Date.now();
+      room.finishedAt = 0;
+      room.players.forEach((p) => {
+        p.score = 0;
+        p.combo = 0;
+        p.index = 0;
+        p.totalMs = 0;
+        p.lastResult = null;
+        p.finished = false;
+      });
+      return sendJson(res, 200, { room: sanitizeServerRoom(room, body.token) });
+    }
+
+    if (req.method === "POST" && pathname.startsWith("/api/servers/") && pathname.endsWith("/answer")) {
+      const code = pathname.split("/")[3];
+      const room = serverRooms.get(code);
+      if (!room) return sendJson(res, 404, { error: "ROOM_NOT_FOUND" });
+      const body = await parseJsonBody(req);
+      const player = room.players.find((p) => p.token === body.token);
+      if (!player) return sendJson(res, 403, { error: "INVALID_PLAYER" });
+      if (room.status !== "playing") return sendJson(res, 409, { error: "NOT_PLAYING" });
+
+      const qIndex = Number(body.qIndex);
+      const q = room.questions[qIndex];
+      if (!q || player.index !== qIndex) {
+        return sendJson(res, 200, { room: sanitizeServerRoom(room, body.token) });
+      }
+
+      const elapsedMs = Math.min(30000, Math.max(100, Math.round(Number(body.elapsedMs || 2000))));
+      let gained = 0;
+      let isRight = false;
+      if (q.type === "compare") {
+        isRight = String(body.answer) === q.expected;
+        gained = isRight ? 10 : 0;
+      } else if (q.type === "estimate") {
+        const guess = Number(body.answer);
+        const errRatio = Math.abs(guess - q.exactSum) / Math.max(1, q.exactSum);
+        const acc = Math.max(0, Math.round(100 - errRatio * 150));
+        isRight = acc >= 75;
+        gained = acc >= 90 ? 12 : acc >= 75 ? 9 : acc >= 50 ? 4 : 0;
+      } else {
+        isRight = Number(body.answer) === q.answer;
+        gained = isRight ? 10 : 0;
+      }
+
+      if (isRight) {
+        player.combo += 1;
+        player.score += gained + Math.min(5, Math.max(0, player.combo - 1));
+        player.lastResult = "correct";
+      } else {
+        player.combo = 0;
+        player.score += gained;
+        player.lastResult = gained > 0 ? "correct" : "wrong";
+      }
+
+      player.totalMs += elapsedMs;
+      player.index += 1;
+      if (player.index >= room.questions.length) {
+        player.finished = true;
+      }
+
+      if (room.players.length === 2 && room.players.every((p) => p.finished)) {
+        room.status = "finished";
+        room.finishedAt = Date.now();
+        const [p1, p2] = room.players;
+        if (p1.score > p2.score) room.winnerId = "p1";
+        else if (p2.score > p1.score) room.winnerId = "p2";
+        else if (p1.totalMs < p2.totalMs) room.winnerId = "p1";
+        else if (p2.totalMs < p1.totalMs) room.winnerId = "p2";
+        else room.winnerId = "tie";
+
+        if (!room.rewarded) {
+          room.rewarded = true;
+          room.players.forEach((p) => {
+            if (p.userId) {
+              const isWin = room.winnerId === p.id;
+              const pts = isWin ? 25 : room.winnerId === "tie" ? 15 : 10;
+              const gems = isWin ? 4 : 1;
+              db.prepare("UPDATE users SET points = points + ?, gems = gems + ? WHERE id = ?").run(pts, gems, p.userId);
+            }
+          });
+        }
+      }
+      return sendJson(res, 200, {
+        lastCorrect: isRight,
+        room: sanitizeServerRoom(room, body.token),
+      });
+    }
+
+    if (req.method === "POST" && pathname.startsWith("/api/servers/") && pathname.endsWith("/signal")) {
+      const code = pathname.split("/")[3];
+      const room = serverRooms.get(code);
+      if (!room) return sendJson(res, 404, { error: "ROOM_NOT_FOUND" });
+      const body = await parseJsonBody(req);
+      const sender = room.players.find((p) => p.token === body.token);
+      if (!sender) return sendJson(res, 403, { error: "INVALID_PLAYER" });
+      if (typeof body.micMuted === "boolean") {
+        sender.micMuted = body.micMuted;
+      }
+      if (body.type && body.payload) {
+        room.signalSeq += 1;
+        room.signals.push({
+          seq: room.signalSeq,
+          from: sender.id,
+          type: String(body.type).slice(0, 24),
+          payload: body.payload,
+        });
+        if (room.signals.length > 60) room.signals = room.signals.slice(-60);
+      }
+      return sendJson(res, 200, { ok: true, seq: room.signalSeq });
+    }
+
+    if (req.method === "GET" && pathname.startsWith("/api/servers/") && pathname.endsWith("/signal")) {
+      const code = pathname.split("/")[3];
+      const room = serverRooms.get(code);
+      if (!room) return sendJson(res, 404, { error: "ROOM_NOT_FOUND" });
+      const token = url.searchParams.get("token") || "";
+      const after = Number(url.searchParams.get("after") || 0);
+      const me = room.players.find((p) => p.token === token);
+      if (!me) return sendJson(res, 403, { error: "INVALID_PLAYER" });
+      const items = room.signals.filter((s) => s.seq > after && s.from !== me.id);
+      return sendJson(res, 200, { signals: items, latestSeq: room.signalSeq });
+    }
+
+    if (req.method === "POST" && pathname.startsWith("/api/servers/") && pathname.endsWith("/rematch-request")) {
+      const code = pathname.split("/")[3];
+      const room = serverRooms.get(code);
+      if (!room) return sendJson(res, 404, { error: "ROOM_NOT_FOUND" });
+      const body = await parseJsonBody(req);
+      const player = room.players.find((p) => p.token === body.token);
+      if (!player) return sendJson(res, 403, { error: "INVALID_PLAYER" });
+      if (room.players.length < 2) return sendJson(res, 409, { error: "NEED_TWO_PLAYERS" });
+      if (body.cancel) {
+        if (room.rematchRequest && room.rematchRequest.fromId === player.id) {
+          room.rematchRequest = null;
+        }
+      } else {
+        room.rematchDeclined = false;
+        room.rematchRequest = {
+          fromId: player.id,
+          fromName: player.name,
+          requestedAt: Date.now(),
+        };
+      }
+      return sendJson(res, 200, { room: sanitizeServerRoom(room, body.token) });
+    }
+
+    if (req.method === "POST" && pathname.startsWith("/api/servers/") && pathname.endsWith("/rematch-respond")) {
+      const code = pathname.split("/")[3];
+      const room = serverRooms.get(code);
+      if (!room) return sendJson(res, 404, { error: "ROOM_NOT_FOUND" });
+      const body = await parseJsonBody(req);
+      const player = room.players.find((p) => p.token === body.token);
+      if (!player) return sendJson(res, 403, { error: "INVALID_PLAYER" });
+
+      if (body.accept) {
+        room.rematchRequest = null;
+        room.rematchDeclined = false;
+        room.questions = generateLobbyQuestions(room.gameType);
+        room.status = "playing";
+        room.winnerId = null;
+        room.rewarded = false;
+        room.startedAt = Date.now();
+        room.finishedAt = 0;
+        room.players.forEach((p) => {
+          p.score = 0;
+          p.combo = 0;
+          p.index = 0;
+          p.totalMs = 0;
+          p.lastResult = null;
+          p.finished = false;
+        });
+        return sendJson(res, 200, { accepted: true, room: sanitizeServerRoom(room, body.token) });
+      } else {
+        room.rematchRequest = null;
+        room.rematchDeclined = true;
+        room.status = "declined";
+        setTimeout(() => {
+          const r = serverRooms.get(code);
+          if (r && r.status === "declined") serverRooms.delete(code);
+        }, 12000);
+        return sendJson(res, 200, { accepted: false, exited: true });
+      }
+    }
+
+    if (req.method === "POST" && pathname.startsWith("/api/servers/") && pathname.endsWith("/leave")) {
+      const code = pathname.split("/")[3];
+      const room = serverRooms.get(code);
+      if (!room) return sendJson(res, 200, { ok: true });
+      const body = await parseJsonBody(req);
+      const idx = room.players.findIndex((p) => p.token === body.token);
+      if (idx === 0) {
+        serverRooms.delete(code);
+      } else if (idx === 1) {
+        room.players.splice(1, 1);
+        room.status = "lobby";
+        room.questions = [];
+        room.signals = [];
+      } else if (room.pendingRequest && room.pendingRequest.token === body.token) {
+        room.pendingRequest = null;
+      }
+      return sendJson(res, 200, { ok: true });
+    }
+
+    if (req.method === "GET" && pathname.startsWith("/api/servers/")) {
+      const code = pathname.split("/")[3];
+      const room = serverRooms.get(code);
+      if (!room) return sendJson(res, 404, { error: "ROOM_NOT_FOUND" });
+      const token = url.searchParams.get("token") || "";
+      return sendJson(res, 200, { room: sanitizeServerRoom(room, token) });
     }
 
     if (req.method === "GET") {

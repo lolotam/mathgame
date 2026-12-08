@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0284c7" />
+  <title>Mathgame — الفرز السريع (Must Sort)</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">⚡</span>
+          <div>
+            <h1 data-i18n="gameTitle">الفرز السريع</h1>
+            <p class="subtitle" data-i18n="gameSub">فرّز كل عنصر يظهر بالمنتصف إلى اليمين أو اليسار بسرعة البرق!</p>
+          </div>
+        </div>
+
+        <div class="header-actions-row">
+          <a href="speed.html" class="back-home-link" data-i18n="backSpeed">→ ألعاب السرعة</a>
+          <button type="button" id="help-tut-btn" class="chip-btn" title="شرح">❓</button>
+          <button type="button" id="sound-toggle-btn" class="chip-btn">🔊</button>
+          <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn">⛶</button>
+          <div class="lang-switcher" id="lang-switcher">
+            <button type="button" class="lang-btn active" data-lang="ar">عربي</button>
+            <button type="button" class="lang-btn" data-lang="en">English</button>
+          </div>
+          <div class="theme-switcher" id="theme-switcher">
+            <button type="button" class="theme-dot active" data-theme="midnight"><span class="dot-swatch" style="background: linear-gradient(135deg, #38bdf8, #4f46e5)"></span></button>
+            <button type="button" class="theme-dot" data-theme="daylight"><span class="dot-swatch" style="background: linear-gradient(135deg, #f8fafc, #2563eb)"></span></button>
+            <button type="button" class="theme-dot" data-theme="emerald"><span class="dot-swatch" style="background: linear-gradient(135deg, #10b981, #065f46)"></span></button>
+            <button type="button" class="theme-dot" data-theme="sunset"><span class="dot-swatch" style="background: linear-gradient(135deg, #fb7185, #f59e0b)"></span></button>
+            <button type="button" class="theme-dot" data-theme="violet"><span class="dot-swatch" style="background: linear-gradient(135deg, #a855f7, #06b6d4)"></span></button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="setup-view" class="card">
+      <div class="controls-grid">
+        <div class="control-block">
+          <span class="control-label" data-i18n="diffLabel">المستوى</span>
+          <div class="seg-group" id="diff-group">
+            <button type="button" class="seg-btn active" data-diff="easy" data-i18n="diffEasy">المرحلة ١ (فواكه 🆚 مركبات)</button>
+            <button type="button" class="seg-btn" data-diff="medium" data-i18n="diffMed">المرحلة ٢ (زوجي 🆚 فردي)</button>
+            <button type="button" class="seg-btn" data-diff="hard" data-i18n="diffHard">المرحلة ٣ (قواعد متبدلة)</button>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:16px">
+        <button type="button" id="start-btn" class="primary-btn" data-i18n="startBtn">ابدأ الفرز ⚡</button>
+      </div>
+    </main>
+
+    <main id="play-view" class="card hidden">
+      <div class="quiz-topbar">
+        <div class="hud-stats">
+          <span class="stat-pill"><span data-i18n="timeLabel">الوقت:</span> <strong id="hud-time">45</strong></span>
+          <span class="stat-pill"><span data-i18n="correctLabel">صحيح:</span> <strong id="hud-correct">0</strong></span>
+          <span class="combo-pill" id="hud-combo">🔥 ×0</span>
+        </div>
+        <button type="button" id="quit-btn" class="ghost-btn compact-btn" data-i18n="quitBtn">إنهاء</button>
+      </div>
+
+      <p id="rule-banner" class="feedback-banner info" style="margin-bottom:12px;text-align:center;">—</p>
+
+      <div class="speed-card-stage" id="sort-stage">
+        <div id="sort-item-box" style="font-size:clamp(3.2rem,10vw,4.8rem);font-weight:900;">—</div>
+        <div id="sort-queue-preview" class="subtitle" style="margin-top:8px;">—</div>
+      </div>
+
+      <div class="sort-bins-row" dir="ltr">
+        <button type="button" id="bin-left" class="sort-bin-btn">
+          <span>⬅️</span>
+          <strong id="bin-left-lbl">—</strong>
+        </button>
+        <button type="button" id="bin-right" class="sort-bin-btn">
+          <span>➡️</span>
+          <strong id="bin-right-lbl">—</strong>
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <div id="countdown-overlay" class="countdown-overlay hidden">
+    <div class="countdown-card">
+      <div class="countdown-label" data-i18n="readyMsg">استعد...</div>
+      <div class="countdown-number" id="countdown-num">1</div>
+    </div>
+  </div>
+
+  <div id="result-dialog-overlay" class="dialog-overlay hidden">
+    <div class="dialog-card">
+      <h2 id="res-title" style="text-align:center;margin-bottom:6px" data-i18n="doneTitle">نتيجة الفرز السريع</h2>
+      <div id="res-stars"></div>
+      <div class="results-summary-grid" id="res-summary" style="margin-bottom:14px"></div>
+      <div id="res-reward" class="reward-banner hidden"></div>
+      <div class="dialog-actions" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+        <button type="button" id="retry-btn" class="primary-btn compact-btn" data-i18n="retryBtn">العب مجدداً</button>
+        <a href="speed.html" class="ghost-btn compact-btn" data-i18n="backSpeed">→ ألعاب السرعة</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { sound, formatDigits, api, getAuthToken, registerPWA, bindFullscreenButton, getStarCount, renderStarsHtml, launchConfetti, showTutorial } = window.QuizPlatform;
+      const THEME_KEY = "mul_quiz_theme_v1";
+      const LANG_KEY = "mul_quiz_lang_v1";
+
+      const I18N = {
+        ar: {
+          pageTitle: "Mathgame — الفرز السريع",
+          gameTitle: "الفرز السريع",
+          gameSub: "فرّز كل عنصر يظهر بالمنتصف إلى اليمين أو اليسار بسرعة البرق!",
+          backSpeed: "→ ألعاب السرعة",
+          diffLabel: "المستوى",
+          diffEasy: "المرحلة ١ (فواكه 🆚 مركبات)",
+          diffMed: "المرحلة ٢ (زوجي 🆚 فردي)",
+          diffHard: "المرحلة ٣ (قواعد متبدلة)",
+          startBtn: "ابدأ الفرز ⚡",
+          timeLabel: "الوقت:",
+          correctLabel: "صحيح:",
+          quitBtn: "إنهاء",
+          readyMsg: "استعد...",
+          doneTitle: "نتيجة الفرز السريع",
+          retryBtn: "العب مجدداً",
+          statCorrect: "صحيح",
+          statWrong: "خطأ",
+          statCombo: "أعلى كومبو",
+          statAcc: "الدقة",
+          rewardFmt: "+{pts} نقطة • +{gems} 💎"
+        },
+        en: {
+          pageTitle: "Mathgame — Must Sort",
+          gameTitle: "Must Sort",
+          gameSub: "Sort each incoming item Left or Right at lightning speed!",
+          backSpeed: "← Speed Games",
+          diffLabel: "Level",
+          diffEasy: "Stage 1 (Fruits vs Vehicles)",
+          diffMed: "Stage 2 (Even vs Odd)",
+          diffHard: "Stage 3 (Switching Rules)",
+          startBtn: "Start Sorting ⚡",
+          timeLabel: "Time:",
+          correctLabel: "Correct:",
+          quitBtn: "Finish",
+          readyMsg: "Get Ready...",
+          doneTitle: "Must Sort Results",
+          retryBtn: "Play Again",
+          statCorrect: "Sorted",
+          statWrong: "Errors",
+          statCombo: "Max Combo",
+          statAcc: "Accuracy",
+          rewardFmt: "+{pts} pts • +{gems} 💎"
+        }
+      };
+
+      const TUTORIAL_STEPS = [
+        { icon: "🍎", titleAr: "اقرأ القاعدة سريعاً", titleEn: "Check Rule", descAr: "في اليسار تصنيف وفي اليمين تصنيف آخر.", descEn: "Left and Right bins represent two categories." },
+        { icon: "⬅️", titleAr: "اضغط يسار أو يمين", titleEn: "Tap Left or Right", descAr: "وجّه العنصر الظاهر في الوسط إلى صندوقه الصحيح.", descEn: "Send the center item to its matching bin quickly." },
+        { icon: "🔄", titleAr: "انتبه لتغير القاعدة", titleEn: "Watch Rule Shifts", descAr: "في المرحلة ٣ تتغير القاعدة كل ٨ عناصر!", descEn: "In Stage 3 the sorting rule flips every 8 items!" }
+      ];
+
+      const RULES = {
+        fruits_vehicles: {
+          titleAr: "القاعدة: الفواكه يسار ⬅️ — المركبات يمين ➡️",
+          titleEn: "Rule: Fruits Left ⬅️ — Vehicles Right ➡️",
+          leftAr: "فواكه 🍎", leftEn: "Fruits 🍎",
+          rightAr: "مركبات 🚗", rightEn: "Vehicles 🚗",
+          gen: () => {
+            const lefts = ["🍎", "🍌", "🍇", "🍓", "🍉", "🍊"];
+            const rights = ["🚗", "🚀", "✈️", "🚲", "🚕", "⛵"];
+            const isL = Math.random() < 0.5;
+            const list = isL ? lefts : rights;
+            return { display: list[Math.floor(Math.random() * list.length)], side: isL ? "left" : "right" };
+          }
+        },
+        even_odd: {
+          titleAr: "القاعدة: عدد زوجي يسار ⬅️ — عدد فردي يمين ➡️",
+          titleEn: "Rule: Even Left ⬅️ — Odd Right ➡️",
+          leftAr: "زوجي (٢،٤،٦)", leftEn: "Even (2,4,6)",
+          rightAr: "فردي (١،٣،٥)", rightEn: "Odd (1,3,5)",
+          gen: () => {
+            const n = 1 + Math.floor(Math.random() * 98);
+            return { display: n, isNumber: true, side: n % 2 === 0 ? "left" : "right" };
+          }
+        },
+        animals_nature: {
+          titleAr: "القاعدة: حيوانات يسار ⬅️ — نجوم وظواهر يمين ➡️",
+          titleEn: "Rule: Animals Left ⬅️ — Sky/Nature Right ➡️",
+          leftAr: "حيوانات 🦁", leftEn: "Animals 🦁",
+          rightAr: "طبيعة 🌟", rightEn: "Nature 🌟",
+          gen: () => {
+            const lefts = ["🦁", "🐼", "🦊", "🐸", "🦋", "🐳"];
+            const rights = ["🌟", "🌙", "☀️", "⚡", "🌈", "🔥"];
+            const isL = Math.random() < 0.5;
+            const list = isL ? lefts : rights;
+            return { display: list[Math.floor(Math.random() * list.length)], side: isL ? "left" : "right" };
+          }
+        }
+      };
+
+      let lang = localStorage.getItem(LANG_KEY) === "en" ? "en" : "ar";
+      let diff = "easy";
+      let running = false;
+      let timeLeft = 45;
+      let correct = 0;
+      let wrong = 0;
+      let combo = 0;
+      let maxCombo = 0;
+      let currentRuleKey = "fruits_vehicles";
+      let queue = [];
+      let secTimer = null;
+
+      function t(k) { return I18N[lang][k] || k; }
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        localStorage.setItem(THEME_KEY, theme);
+        document.querySelectorAll("#theme-switcher .theme-dot").forEach((b) => b.classList.toggle("active", b.dataset.theme === theme));
+      }
+
+      function applyLanguage(newLang) {
+        lang = newLang === "en" ? "en" : "ar";
+        localStorage.setItem(LANG_KEY, lang);
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+        document.title = t("pageTitle");
+        document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+        document.querySelectorAll("#lang-switcher .lang-btn").forEach((b) => b.classList.toggle("active", b.dataset.lang === lang));
+        renderItem();
+        updateHud();
+      }
+
+      function setRule(key) {
+        currentRuleKey = key;
+        const r = RULES[key];
+        document.getElementById("rule-banner").textContent = lang === "ar" ? r.titleAr : r.titleEn;
+        document.getElementById("bin-left-lbl").textContent = lang === "ar" ? r.leftAr : r.leftEn;
+        document.getElementById("bin-right-lbl").textContent = lang === "ar" ? r.rightAr : r.rightEn;
+      }
+
+      function refillQueue() {
+        while (queue.length < 3) queue.push(RULES[currentRuleKey].gen());
+      }
+
+      function renderItem() {
+        if (!queue.length) return;
+        const r = RULES[currentRuleKey];
+        document.getElementById("rule-banner").textContent = lang === "ar" ? r.titleAr : r.titleEn;
+        document.getElementById("bin-left-lbl").textContent = lang === "ar" ? r.leftAr : r.leftEn;
+        document.getElementById("bin-right-lbl").textContent = lang === "ar" ? r.rightAr : r.rightEn;
+
+        const cur = queue[0];
+        const nxt = queue[1];
+        document.getElementById("sort-item-box").textContent = cur.isNumber ? formatDigits(cur.display, lang) : cur.display;
+        document.getElementById("sort-queue-preview").textContent =
+          (lang === "ar" ? "التالي: " : "Next: ") + (nxt.isNumber ? formatDigits(nxt.display, lang) : nxt.display);
+      }
+
+      function choose(side) {
+        if (!running || !queue.length) return;
+        const cur = queue.shift();
+        const stage = document.getElementById("sort-stage");
+        if (side === cur.side) {
+          correct += 1;
+          combo += 1;
+          if (combo > maxCombo) maxCombo = combo;
+          sound.playCombo(combo);
+          stage.style.borderColor = "var(--success)";
+          if (diff === "hard" && correct % 8 === 0) {
+            const keys = Object.keys(RULES);
+            const nextKey = keys[(keys.indexOf(currentRuleKey) + 1) % keys.length];
+            queue = [];
+            setRule(nextKey);
+            sound.playPowerUp();
+          }
+        } else {
+          wrong += 1;
+          combo = 0;
+          sound.playWrong();
+          stage.style.borderColor = "var(--danger)";
+        }
+        refillQueue();
+        renderItem();
+        updateHud();
+        setTimeout(() => { stage.style.borderColor = ""; }, 160);
+      }
+
+      function updateHud() {
+        document.getElementById("hud-time").textContent = formatDigits(timeLeft, lang);
+        document.getElementById("hud-correct").textContent = formatDigits(correct, lang);
+        document.getElementById("hud-combo").textContent = `🔥 ×${formatDigits(combo, lang)}`;
+      }
+
+      async function endGame() {
+        running = false;
+        clearInterval(secTimer);
+        const total = Math.max(1, correct + wrong);
+        const percent = Math.round((correct / total) * 100);
+        const stars = getStarCount(percent);
+
+        document.getElementById("play-view").classList.add("hidden");
+        document.getElementById("res-stars").innerHTML = renderStarsHtml(stars);
+        document.getElementById("res-summary").innerHTML = `
+          <div class="stat-box"><span class="stat-label">${t("statCorrect")}</span><strong class="stat-value">${formatDigits(correct, lang)}</strong></div>
+          <div class="stat-box"><span class="stat-label">${t("statWrong")}</span><strong class="stat-value">${formatDigits(wrong, lang)}</strong></div>
+          <div class="stat-box"><span class="stat-label">${t("statCombo")}</span><strong class="stat-value">🔥 ${formatDigits(maxCombo, lang)}</strong></div>
+          <div class="stat-box"><span class="stat-label">${t("statAcc")}</span><strong class="stat-value">${formatDigits(percent, lang)}%</strong></div>
+        `;
+        document.getElementById("result-dialog-overlay").classList.remove("hidden");
+        sound.playStars(stars);
+        if (percent >= 80 || stars === 3) launchConfetti();
+
+        const rewardEl = document.getElementById("res-reward");
+        rewardEl.classList.add("hidden");
+        if (getAuthToken() && correct > 0) {
+          try {
+            const pts = Math.max(4, correct + Math.floor(maxCombo / 2));
+            const gems = Math.max(1, Math.floor(correct / 7) + (stars === 3 ? 2 : 0));
+            const res = await api("/api/attempts", {
+              method: "POST",
+              body: {
+                quizType: "speed_mustsort",
+                modeLabel: diff,
+                total,
+                correct,
+                wrong,
+                timeout: 0,
+                percent,
+                avgSec: Number((45 / total).toFixed(2)),
+                secondsPerQuestion: 45,
+                pointsEarned: pts,
+                gemsEarned: gems,
+                details: []
+              }
+            });
+            rewardEl.textContent = formatDigits(t("rewardFmt").replace("{pts}", res.pointsEarned).replace("{gems}", res.gemsEarned), lang);
+            rewardEl.classList.remove("hidden");
+          } catch {}
+        }
+      }
+
+      function startNow() {
+        document.getElementById("setup-view").classList.add("hidden");
+        document.getElementById("result-dialog-overlay").classList.add("hidden");
+        document.getElementById("play-view").classList.remove("hidden");
+        timeLeft = 45;
+        correct = 0;
+        wrong = 0;
+        combo = 0;
+        maxCombo = 0;
+        queue = [];
+        setRule(diff === "easy" ? "fruits_vehicles" : diff === "medium" ? "even_odd" : "animals_nature");
+        refillQueue();
+        renderItem();
+        running = true;
+        updateHud();
+        secTimer = setInterval(() => {
+          timeLeft -= 1;
+          updateHud();
+          if (timeLeft <= 0) endGame();
+        }, 1000);
+      }
+
+      function runCountdownAndStart() {
+        const overlay = document.getElementById("countdown-overlay");
+        const numEl = document.getElementById("countdown-num");
+        overlay.classList.remove("hidden");
+        let step = 1;
+        const tick = () => {
+          numEl.textContent = formatDigits(step, lang);
+          numEl.classList.remove("pop");
+          void numEl.offsetWidth;
+          numEl.classList.add("pop");
+          sound.playCountdownStep(4 - step);
+          if (step >= 3) {
+            setTimeout(() => {
+              overlay.classList.add("hidden");
+              startNow();
+            }, 650);
+          } else {
+            step += 1;
+            setTimeout(tick, 750);
+          }
+        };
+        tick();
+      }
+
+      document.getElementById("bin-left").addEventListener("click", () => choose("left"));
+      document.getElementById("bin-right").addEventListener("click", () => choose("right"));
+      document.addEventListener("keydown", (e) => {
+        if (!running) return;
+        if (e.key === "ArrowLeft") choose("left");
+        else if (e.key === "ArrowRight") choose("right");
+      });
+
+      document.querySelectorAll("#diff-group .seg-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          diff = b.dataset.diff;
+          document.querySelectorAll("#diff-group .seg-btn").forEach((x) => x.classList.toggle("active", x === b));
+        });
+      });
+
+      document.getElementById("start-btn").addEventListener("click", () => {
+        showTutorial("mustsort", TUTORIAL_STEPS, lang, runCountdownAndStart, false);
+      });
+      document.getElementById("help-tut-btn").addEventListener("click", () => {
+        showTutorial("mustsort", TUTORIAL_STEPS, lang, () => {}, true);
+      });
+      document.getElementById("quit-btn").addEventListener("click", endGame);
+      document.getElementById("retry-btn").addEventListener("click", () => {
+        document.getElementById("result-dialog-overlay").classList.add("hidden");
+        runCountdownAndStart();
+      });
+
+      document.querySelectorAll("#theme-switcher .theme-dot").forEach((b) => b.addEventListener("click", () => applyTheme(b.dataset.theme)));
+      document.querySelectorAll("#lang-switcher .lang-btn").forEach((b) => b.addEventListener("click", () => applyLanguage(b.dataset.lang)));
+      const soundBtn = document.getElementById("sound-toggle-btn");
+      soundBtn.textContent = sound.isMuted() ? "🔇" : "🔊";
+      soundBtn.addEventListener("click", () => { soundBtn.textContent = sound.toggleMute() ? "🔇" : "🔊"; });
+
+      applyTheme(localStorage.getItem(THEME_KEY) || "midnight");
+      applyLanguage(lang);
+      bindFullscreenButton("fullscreen-toggle-btn");
+      registerPWA();
+    })();
+  </script>
+</body>
+</html>

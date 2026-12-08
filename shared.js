@@ -83,6 +83,24 @@ window.QuizPlatform = (() => {
       playTone(587.33, 0.1, "triangle", 0, 0.14);
       playTone(880, 0.16, "triangle", 0.07, 0.14);
     },
+    playCombo(streak = 1) {
+      // Ascending combo pitch (multip1 -> multip6+ style)
+      const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
+      const idx = Math.min(scale.length - 1, Math.max(0, Number(streak) - 1));
+      const base = scale[idx];
+      playTone(base, 0.11, "triangle", 0, 0.14);
+      playTone(base * 1.25, 0.16, "triangle", 0.06, 0.13);
+    },
+    playCountdownStep(step = 1) {
+      const freq = step >= 3 ? 880 : step === 2 ? 660 : 520;
+      playTone(freq, 0.14, "sine", 0, 0.14);
+    },
+    playStars(stars = 3) {
+      const notes = [587.33, 783.99, 1046.5];
+      for (let i = 0; i < Math.min(3, Math.max(0, stars)); i++) {
+        playTone(notes[i], 0.18, "triangle", i * 0.14, 0.15);
+      }
+    },
     playWrong() {
       playTone(220, 0.15, "sawtooth", 0, 0.08);
       playTone(175, 0.2, "sawtooth", 0.1, 0.08);
@@ -617,6 +635,33 @@ window.QuizPlatform = (() => {
     initDesktopTopBar();
   }
 
+  function getStage3DSvg(idx, color) {
+    const uid = `st3d-${idx}`;
+    const icons = [
+      // 1: Compass
+      `<defs><radialGradient id="${uid}" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#e0f2fe"/><stop offset="65%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0369a1"/></radialGradient></defs><circle cx="32" cy="32" r="24" fill="url(#${uid})" stroke="#fff" stroke-width="2.5"/><polygon points="32,14 39,32 32,30 25,32" fill="#ef4444"/><polygon points="32,50 39,32 32,34 25,32" fill="#f8fafc"/><circle cx="32" cy="32" r="4" fill="#fde047"/>`,
+      // 2: Gold Star
+      `<defs><linearGradient id="${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="55%" stop-color="#facc15"/><stop offset="100%" stop-color="#ca8a04"/></linearGradient></defs><polygon points="32,6 39,23 58,24 43,36 48,55 32,45 16,55 21,36 6,24 25,23" fill="url(#${uid})" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><polygon points="32,12 36,24 49,25 39,33 42,46 32,39" fill="#ffffff" opacity="0.28"/>`,
+      // 3: Lightning Bolt
+      `<defs><linearGradient id="${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="55%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#ea580c"/></linearGradient></defs><polygon points="36,6 14,35 29,35 23,58 50,27 34,27" fill="url(#${uid})" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>`,
+      // 4: 3D Gem Diamond
+      `<defs><linearGradient id="${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a5f3fc"/><stop offset="50%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#0284c7"/></linearGradient></defs><polygon points="18,16 46,16 56,28 32,54 8,28" fill="url(#${uid})" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><polygon points="18,16 46,16 32,28" fill="#ffffff" opacity="0.45"/><polygon points="8,28 32,28 32,54" fill="#0369a1" opacity="0.35"/>`,
+      // 5: Knight Shield
+      `<defs><linearGradient id="${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#6ee7b7"/><stop offset="60%" stop-color="#10b981"/><stop offset="100%" stop-color="#047857"/></linearGradient></defs><path d="M32 8 L52 15 V31 C52 44 43 52 32 57 C21 52 12 44 12 31 V15 Z" fill="url(#${uid})" stroke="#fff" stroke-width="2.4"/><path d="M32 13 V51 M17 28 H47" stroke="#fef08a" stroke-width="4" stroke-linecap="round"/>`,
+      // 6: Wizard Hat
+      `<defs><linearGradient id="${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e9d5ff"/><stop offset="50%" stop-color="#a855f7"/><stop offset="100%" stop-color="#581c87"/></linearGradient></defs><path d="M32 8 L48 44 H16 Z" fill="url(#${uid})" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><ellipse cx="32" cy="46" rx="24" ry="7" fill="#7e22ce" stroke="#fde047" stroke-width="2.5"/><polygon points="32,22 34,27 39,27 35,30 36,35 32,32 28,35 29,30 25,27 30,27" fill="#fde047"/>`,
+      // 7: Tiger Emblem
+      `<defs><radialGradient id="${uid}" cx="40%" cy="35%" r="65%"><stop offset="0%" stop-color="#fed7aa"/><stop offset="60%" stop-color="#fb923c"/><stop offset="100%" stop-color="#c2410c"/></radialGradient></defs><circle cx="32" cy="34" r="21" fill="url(#${uid})" stroke="#fff" stroke-width="2.2"/><circle cx="17" cy="18" r="6" fill="#fb923c" stroke="#fff" stroke-width="2"/><circle cx="47" cy="18" r="6" fill="#fb923c" stroke="#fff" stroke-width="2"/><circle cx="25" cy="31" r="3" fill="#0f172a"/><circle cx="39" cy="31" r="3" fill="#0f172a"/><polygon points="28,39 36,39 32,44" fill="#0f172a"/>`,
+      // 8: Rocket Ship
+      `<defs><linearGradient id="${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fda4af"/><stop offset="55%" stop-color="#f43f5e"/><stop offset="100%" stop-color="#9f1239"/></linearGradient></defs><path d="M32 6 C42 16 44 30 40 42 H24 C20 30 22 16 32 6 Z" fill="url(#${uid})" stroke="#fff" stroke-width="2.2"/><circle cx="32" cy="24" r="5" fill="#bae6fd" stroke="#fff" stroke-width="2"/><polygon points="24,36 14,46 24,42" fill="#facc15"/><polygon points="40,36 50,46 40,42" fill="#facc15"/><polygon points="28,43 36,43 32,56" fill="#fb923c"/>`,
+      // 9: Dragon / Flame Orb
+      `<defs><radialGradient id="${uid}" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#f97316"/><stop offset="100%" stop-color="#991b1b"/></radialGradient></defs><circle cx="32" cy="32" r="23" fill="url(#${uid})" stroke="#fde047" stroke-width="2.5"/><path d="M32 13 C42 23 43 35 32 49 C21 35 22 23 32 13 Z" fill="#fef08a" opacity="0.9"/><path d="M32 23 C37 29 37 36 32 43 C27 36 27 29 32 23 Z" fill="#ef4444"/>`,
+      // 10: Golden Crown
+      `<defs><linearGradient id="${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fef9c3"/><stop offset="50%" stop-color="#facc15"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs><path d="M10 44 L14 18 L25 30 L32 14 L39 30 L50 18 L54 44 Z" fill="url(#${uid})" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><rect x="10" y="44" width="44" height="8" rx="3" fill="#ca8a04" stroke="#fff" stroke-width="1.8"/><circle cx="32" cy="14" r="3.5" fill="#38bdf8"/><circle cx="14" cy="18" r="3" fill="#f43f5e"/><circle cx="50" cy="18" r="3" fill="#10b981"/>`,
+    ];
+    return `<svg class="node-3d-svg" viewBox="0 0 64 64" width="38" height="38" aria-hidden="true">${icons[idx % icons.length]}</svg>`;
+  }
+
   function renderVillageMap(containerId, user, lang = "ar") {
     const container = document.getElementById(containerId);
     if (!container) return;
@@ -776,11 +821,12 @@ window.QuizPlatform = (() => {
               <div
                 class="map-node ${unlocked ? "unlocked" : "locked"} ${isCurrent ? "current" : ""}"
                 style="left: ${leftPct}%; top: ${topPct}%; --node-color: ${r.color};"
+                data-node-idx="${idx}"
                 title="${isAr ? r.ar : r.en} — ${formatDigits(r.minPoints, lang)} ${isAr ? "نقطة" : "pts"}"
               >
                 <div class="node-pedestal">
                   <span class="node-num num-font">${formatDigits(r.id, lang)}</span>
-                  <span class="node-avatar">${r.avatar}</span>
+                  <span class="node-avatar">${getStage3DSvg(idx, r.color)}</span>
                 </div>
                 <div class="node-label-card">
                   <strong style="color:${unlocked ? r.color : 'var(--text-muted)'}">${isAr ? r.ar : r.en}</strong>
@@ -827,6 +873,19 @@ window.QuizPlatform = (() => {
         heroEl.style.left = `${(pt.x / 1200) * 100}%`;
         heroEl.style.top = `${(pt.y / 440) * 100}%`;
       });
+
+      // Tap any village stage node on mobile/desktop to reveal its points tooltip cleanly
+      container.querySelectorAll(".map-node").forEach((node) => {
+        node.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          const already = node.classList.contains("active-label");
+          container.querySelectorAll(".map-node.active-label").forEach((n) => n.classList.remove("active-label"));
+          if (!already) node.classList.add("active-label");
+        });
+      });
+      container.addEventListener("click", () => {
+        container.querySelectorAll(".map-node.active-label").forEach((n) => n.classList.remove("active-label"));
+      });
     });
   }
 
@@ -839,6 +898,98 @@ window.QuizPlatform = (() => {
       if (diff !== 0) return diff > 0 ? 1 : -1;
     }
     return 0;
+  }
+
+  function getStarCount(percent) {
+    const p = Number(percent || 0);
+    if (p >= 85) return 3;
+    if (p >= 60) return 2;
+    if (p >= 30) return 1;
+    return 0;
+  }
+
+  function renderStarsHtml(stars) {
+    let out = '<div class="stars-rating-row" aria-label="Rating">';
+    for (let i = 1; i <= 3; i++) {
+      out += `<span class="star-icon ${i <= stars ? "earned" : "empty"}" style="animation-delay:${(i - 1) * 0.12}s">★</span>`;
+    }
+    out += "</div>";
+    return out;
+  }
+
+  function launchConfetti() {
+    const existing = document.getElementById("confetti-burst-layer");
+    if (existing) existing.remove();
+    const layer = document.createElement("div");
+    layer.id = "confetti-burst-layer";
+    layer.className = "confetti-layer";
+    const colors = ["#38bdf8", "#facc15", "#22c55e", "#fb7185", "#a855f7", "#f97316"];
+    for (let i = 0; i < 48; i++) {
+      const p = document.createElement("span");
+      p.className = "confetti-piece";
+      p.style.left = `${Math.random() * 100}%`;
+      p.style.background = colors[i % colors.length];
+      p.style.animationDelay = `${Math.random() * 0.35}s`;
+      p.style.animationDuration = `${1.4 + Math.random() * 1.1}s`;
+      p.style.setProperty("--drift", `${(Math.random() - 0.5) * 160}px`);
+      layer.appendChild(p);
+    }
+    document.body.appendChild(layer);
+    setTimeout(() => layer.remove(), 2900);
+  }
+
+  function showTutorial(gameKey, steps, lang = "ar", onStart = null, force = false) {
+    const skipKey = `quiz_tut_skip_${gameKey}`;
+    if (!force && localStorage.getItem(skipKey) === "1") {
+      if (onStart) onStart();
+      return;
+    }
+
+    const old = document.getElementById("tutorial-modal-overlay");
+    if (old) old.remove();
+
+    const isAr = lang === "ar";
+    const overlay = document.createElement("div");
+    overlay.id = "tutorial-modal-overlay";
+    overlay.className = "dialog-overlay";
+    overlay.innerHTML = `
+      <div class="dialog-card tutorial-card">
+        <div class="dialog-header">
+          <span class="dialog-kicker">${isAr ? "كيف تلعب؟ (٥ ثوانٍ)" : "How to Play (5s)"}</span>
+          <h2 class="dialog-player-name">${isAr ? "خطوات سريعة قبل البدء" : "Quick Steps Before Starting"}</h2>
+        </div>
+        <div class="tutorial-steps-grid">
+          ${steps
+            .map(
+              (s, idx) => `
+            <div class="tutorial-step-box">
+              <span class="tut-step-num num-font">${formatDigits(idx + 1, lang)}</span>
+              <span class="tut-step-icon">${s.icon}</span>
+              <strong>${isAr ? s.titleAr : s.titleEn}</strong>
+              <p>${isAr ? s.descAr : s.descEn}</p>
+            </div>
+          `
+            )
+            .join("")}
+        </div>
+        <label class="tut-skip-label">
+          <input type="checkbox" id="tut-dont-show" />
+          <span>${isAr ? "لا تظهر هذا الشرح مرة أخرى" : "Don't show this tutorial again"}</span>
+        </label>
+        <button type="button" id="tut-start-btn" class="primary-btn">
+          ${isAr ? "فهمت — ابدأ الآن! 🚀" : "Got it — Start Now! 🚀"}
+        </button>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    document.getElementById("tut-start-btn").addEventListener("click", () => {
+      if (document.getElementById("tut-dont-show").checked) {
+        localStorage.setItem(skipKey, "1");
+      }
+      overlay.remove();
+      if (onStart) onStart();
+    });
   }
 
   return {
@@ -856,6 +1007,10 @@ window.QuizPlatform = (() => {
     getApiBase,
     isCapacitorApp,
     compareVersions,
+    getStarCount,
+    renderStarsHtml,
+    launchConfetti,
+    showTutorial,
     api,
     registerPWA,
     isFullscreen,

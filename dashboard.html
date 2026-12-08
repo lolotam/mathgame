@@ -22,13 +22,17 @@
   </div>
 
   <div class="app-shell">
-    <header class="app-header">
+    <header class="app-header dash-header">
       <div class="header-top">
-        <div class="brand">
-          <span class="brand-icon" id="header-avatar-icon" aria-hidden="true">🧭</span>
-          <div>
-            <h1 data-i18n="dashTitle">Mathgame — لوحة البطل</h1>
-            <p class="subtitle" data-i18n="dashSubtitle">إنجازاتك، ألقابك، وجوائزك في مكان واحد</p>
+        <div class="brand dash-hero-brand">
+          <span class="brand-icon hero-avatar-box" id="header-avatar-icon" aria-hidden="true">🧭</span>
+          <div class="dash-hero-info">
+            <h1 id="profile-name" class="dash-hero-name">—</h1>
+            <p id="profile-username" class="dash-hero-handle" dir="ltr">@—</p>
+            <div class="hero-nicheen-row">
+              <span id="profile-rank-badge" class="hero-nicheen-pill">—</span>
+              <span id="hero-badges-pill" class="hero-nicheen-pill num-font">🏅 ٠</span>
+            </div>
           </div>
         </div>
 
@@ -47,6 +51,21 @@
 
           <button type="button" id="sound-toggle-btn" class="chip-btn" title="الصوت">🔊</button>
           <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn" title="ملء الشاشة">⛶</button>
+
+          <!-- Mobile Compact Language Toggle (ع/A) -->
+          <button type="button" id="lang-compact-btn" class="chip-btn lang-compact-btn" title="Language">ع/A</button>
+
+          <!-- Mobile Compact Theme Dropdown List -->
+          <div class="theme-dd-wrap" id="theme-dd-wrap">
+            <button type="button" id="theme-dd-btn" class="chip-btn" title="المظهر">🎨 ▾</button>
+            <div id="theme-dd-menu" class="theme-dd-menu hidden">
+              <button type="button" class="theme-dd-item" data-theme="midnight"><span class="dot-swatch" style="background: linear-gradient(135deg, #38bdf8, #4f46e5)"></span><span data-i18n="themeMidnight">سماوي</span></button>
+              <button type="button" class="theme-dd-item" data-theme="daylight"><span class="dot-swatch" style="background: linear-gradient(135deg, #f8fafc, #2563eb)"></span><span data-i18n="themeDaylight">نهاري</span></button>
+              <button type="button" class="theme-dd-item" data-theme="emerald"><span class="dot-swatch" style="background: linear-gradient(135deg, #10b981, #065f46)"></span><span data-i18n="themeEmerald">زمردي</span></button>
+              <button type="button" class="theme-dd-item" data-theme="sunset"><span class="dot-swatch" style="background: linear-gradient(135deg, #fb7185, #f59e0b)"></span><span data-i18n="themeSunset">غروب</span></button>
+              <button type="button" class="theme-dd-item" data-theme="violet"><span class="dot-swatch" style="background: linear-gradient(135deg, #a855f7, #06b6d4)"></span><span data-i18n="themeViolet">نيون</span></button>
+            </div>
+          </div>
 
           <div class="lang-switcher" id="lang-switcher" role="group" aria-label="Language">
             <button type="button" class="lang-btn active" data-lang="ar">عربي</button>
@@ -81,19 +100,12 @@
       </div>
     </header>
 
-    <!-- بطاقة الملف الشخصي والتقدم والسلسلة اليومية -->
-    <section class="card profile-hero-card">
-      <div class="profile-top">
-        <div class="profile-identity">
-          <div id="profile-avatar" class="profile-avatar-lg">🧭</div>
-          <div>
-            <h2 id="profile-name" class="profile-name">—</h2>
-            <p id="profile-username" class="profile-handle">@—</p>
-            <span id="profile-rank-badge" class="rank-pill large">—</span>
-          </div>
-        </div>
+    <!-- إشعارات دعوات التحدي المباشر ١ ضد ١ -->
+    <div id="server-invites-banner" class="invite-toast-bar hidden"></div>
 
-        <div class="profile-currencies num-font">
+    <!-- بطاقة الإحصائيات والتقدم والسلسلة اليومية -->
+    <section class="card profile-hero-card">
+      <div class="profile-currencies num-font" style="margin-bottom: 12px;">
           <div class="currency-box pts">
             <span class="cur-val" id="profile-points">٠</span>
             <span class="cur-lbl" data-i18n="pointsLabel">نقطة</span>
@@ -107,7 +119,6 @@
             <span class="cur-lbl" data-i18n="streakLabel">يوم متواصل</span>
           </div>
         </div>
-      </div>
 
       <div class="rank-progress-wrap">
         <div class="rank-progress-head num-font">
@@ -129,6 +140,71 @@
           <div id="daily-quest-fill" class="progress-fill"></div>
         </div>
       </div>
+
+      <div style="margin-top: 12px; display: flex; justify-content: flex-end;">
+        <button type="button" id="toggle-supervisor-btn" class="chip-btn" data-i18n="openSupervisorBtn">👨‍🏫 إنشاء مسابقة بين طالبين (للمعلم/ولي الأمر)</button>
+      </div>
+    </section>
+
+    <!-- دعوة مسابقة مباشرة -->
+    <section id="comp-invite-banner" class="card duel-invite-banner hidden">
+      <div id="comp-invite-list" class="history-list"></div>
+    </section>
+
+    <!-- لوحة المعلم / ولي الأمر لإدارة المسابقات -->
+    <section id="supervisor-card" class="card hidden">
+      <div class="group-header">
+        <div>
+          <h2 data-i18n="supTitle">👨‍🏫 إنشاء وإدارة المسابقات المباشرة</h2>
+          <p class="subtitle" data-i18n="supSub">اختر متسابقين اثنين في نفس الوقت وتابع النتيجة والزمن لحظياً</p>
+        </div>
+      </div>
+
+      <form id="create-comp-form" class="comp-create-grid">
+        <div class="form-field">
+          <label for="comp-p1" data-i18n="compP1Label">المتسابق الأول</label>
+          <select id="comp-p1" class="text-input" required></select>
+        </div>
+        <div class="form-field">
+          <label for="comp-p2" data-i18n="compP2Label">المتسابق الثاني</label>
+          <select id="comp-p2" class="text-input" required></select>
+        </div>
+        <div class="form-field">
+          <label for="comp-type" data-i18n="compTypeLabel">نوع الأسئلة</label>
+          <select id="comp-type" class="text-input">
+            <option value="multiplication" data-i18n="typeMulOpt">جدول الضرب والقسمة (× ÷)</option>
+            <option value="addition" data-i18n="typeAddOpt">الجمع والطرح السريع (+ −)</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="comp-rounds" data-i18n="compRoundsLabel">عدد الجولات</label>
+          <select id="comp-rounds" class="text-input num-font">
+            <option value="5">5</option>
+            <option value="10" selected>10</option>
+            <option value="15">15</option>
+            <option value="20">20</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="comp-sec" data-i18n="compSecLabel">ثواني كل جولة</label>
+          <select id="comp-sec" class="text-input num-font">
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4" selected>4</option>
+            <option value="6">6</option>
+            <option value="8">8</option>
+          </select>
+        </div>
+        <div class="form-field" style="display:flex; align-items:flex-end;">
+          <button type="submit" class="primary-btn" data-i18n="createCompBtn">⚔️ إنشاء المسابقة وإرسال الدعوة</button>
+        </div>
+      </form>
+      <p id="comp-create-msg" class="hint-text hidden" style="margin-top: 8px;"></p>
+
+      <div class="history-section" style="margin-top: 18px;">
+        <h3 style="margin-bottom: 10px;" data-i18n="supMatchesTitle">🏆 نتائج المسابقات المُنشأة</h3>
+        <div id="supervised-matches-list" class="history-list"></div>
+      </div>
     </section>
 
     <!-- خريطة رحلة البطل في القرية (3D Village Map) -->
@@ -142,40 +218,110 @@
       <div id="dash-village-map"></div>
     </section>
 
-    <!-- اختبارات الذكاء المتاحة + المبارزة -->
+    <!-- أقسام المهارات الـ ٦ (مستوحاة من شعلة) -->
     <section class="card">
       <div class="home-intro">
-        <h2 data-i18n="chooseTest">اختر الاختبار واجمع النقاط والجواهر</h2>
-        <p class="subtitle" data-i18n="chooseTestSub">كل إجابة صحيحة تزيد نقاطك وتفتح لك ألقاباً وجوائز جديدة</p>
+        <h2 data-i18n="chooseTest">أقسام تدريب العقل الـ ٦</h2>
+        <p class="subtitle" data-i18n="chooseTestSub">اختر القسم للانتقال إلى ألعابه — اجمع النقاط والجواهر والنجوم</p>
       </div>
 
-      <div class="tests-grid">
-        <a href="multiplication.html" class="test-card available">
-          <div class="test-card-top">
-            <span class="test-icon">×÷</span>
-            <span class="test-badge ready" data-i18n="badgeReady">متاح الآن</span>
+      <div class="domain-cards-grid">
+        <!-- ١. الحساب (Math) -->
+        <a href="math.html" class="domain-card available">
+          <div class="domain-card-media">
+            <img src="icons/categories/math.jpg" alt="الحساب - Math" loading="lazy" />
+            <span class="domain-card-badge ready" data-i18n="mathBadge">متاح الآن (٦ ألعاب)</span>
           </div>
-          <h3 data-i18n="mulTitle">جدول الضرب والقسمة</h3>
-          <p data-i18n="mulDesc">اختبار سرعة في الجداول من ١ إلى ١٢ مع القسمة ومؤقت الساعة الدائرية.</p>
-          <div class="test-card-footer">
-            <span class="test-meta" data-i18n="earnPts">+٥ إلى +١٨ نقطة/سؤال</span>
-            <span class="test-go" data-i18n="goArrow">ابدأ ←</span>
-          </div>
-        </a>
-
-        <a href="addition.html" class="test-card available">
-          <div class="test-card-top">
-            <span class="test-icon">+−</span>
-            <span class="test-badge ready" data-i18n="badgeReady">متاح الآن</span>
-          </div>
-          <h3 data-i18n="addTitle">الجمع والطرح السريع</h3>
-          <p data-i18n="addDesc">مسائل بدرجات صعوبة متعددة، تدرج تلقائي، وأكمل العدد الناقص.</p>
-          <div class="test-card-footer">
-            <span class="test-meta" data-i18n="earnPtsAdd">+٥ إلى +٢٦ نقطة/سؤال</span>
-            <span class="test-go" data-i18n="goArrow">ابدأ ←</span>
+          <div class="domain-card-body">
+            <h3 data-i18n="catMathTitle">🧮 الحساب (Math)</h3>
+            <p data-i18n="catMathDesc">جدول الضرب والقسمة، الجمع والطرح السريع، مطر المعادلات، مقارنة البطاقات، مربعات المجموع، والتقدير الذكي.</p>
+            <div class="domain-card-footer">
+              <span class="test-meta" data-i18n="catMathMeta">٦ ألعاب حساب ذهني</span>
+              <span class="test-go" data-i18n="goArrow">ادخل ←</span>
+            </div>
           </div>
         </a>
 
+        <!-- ٢. السرعة (Speed) -->
+        <a href="speed.html" class="domain-card available">
+          <div class="domain-card-media">
+            <img src="icons/categories/speed.jpg" alt="السرعة - Speed" loading="lazy" />
+            <span class="domain-card-badge ready" data-i18n="speedBadge">متاح الآن (٥ ألعاب)</span>
+          </div>
+          <div class="domain-card-body">
+            <h3 data-i18n="catSpeedTitle">⚡ السرعة (Speed)</h3>
+            <p data-i18n="catSpeedDesc">تطابق الأشكال السريع، الأصغر للأكبر، الخطوات السريعة، الفرز السريع، والحقيبة السريعة.</p>
+            <div class="domain-card-footer">
+              <span class="test-meta" data-i18n="catSpeedMeta">٥ ألعاب سرعة وتركيز</span>
+              <span class="test-go" data-i18n="goArrow">ادخل ←</span>
+            </div>
+          </div>
+        </a>
+
+        <!-- ٣. الذاكرة (Memory) -->
+        <a href="memory.html" class="domain-card available">
+          <div class="domain-card-media">
+            <img src="icons/categories/memory.jpg" alt="الذاكرة - Memory" loading="lazy" />
+            <span class="domain-card-badge ready" data-i18n="memBadge">متاح الآن (٥ ألعاب)</span>
+          </div>
+          <div class="domain-card-body">
+            <h3 data-i18n="catMemTitle">🧠 الذاكرة (Memory)</h3>
+            <p data-i18n="catMemDesc">مصفوفة الذاكرة، N-Back، عكس المسار، الشكل المفقود، وتذكر الكنوز.</p>
+            <div class="domain-card-footer">
+              <span class="test-meta" data-i18n="catMemMeta">٥ ألعاب للذاكرة</span>
+              <span class="test-go" data-i18n="goArrow">ادخل ←</span>
+            </div>
+          </div>
+        </a>
+
+        <!-- ٤. الانتباه (Attention) -->
+        <div class="domain-card soon" aria-disabled="true">
+          <div class="domain-card-media">
+            <img src="icons/categories/attention.jpg" alt="الانتباه - Attention" loading="lazy" />
+            <span class="domain-card-badge upcoming" data-i18n="badgeSoon">قريباً</span>
+          </div>
+          <div class="domain-card-body">
+            <h3 data-i18n="catAttTitle">🎯 الانتباه (Attention)</h3>
+            <p data-i18n="catAttDesc">ألعاب التركيز البصري، الشكل الفريد، وكشف الأخطاء الدقيقة.</p>
+            <div class="domain-card-footer">
+              <span class="test-meta" data-i18n="comingSoonMeta">المرحلة القادمة</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ٥. المرونة (Flexibility) -->
+        <div class="domain-card soon" aria-disabled="true">
+          <div class="domain-card-media">
+            <img src="icons/categories/flexibility.jpg" alt="المرونة - Flexibility" loading="lazy" />
+            <span class="domain-card-badge upcoming" data-i18n="badgeSoon">قريباً</span>
+          </div>
+          <div class="domain-card-body">
+            <h3 data-i18n="catFlexTitle">🔄 المرونة (Flexibility)</h3>
+            <p data-i18n="catFlexDesc">تبديل المهام الذهنية وتطابق الألوان والكلمات لتطوير المرونة الإدراكية.</p>
+            <div class="domain-card-footer">
+              <span class="test-meta" data-i18n="comingSoonMeta">المرحلة القادمة</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ٦. حل المشكلات (Problem Solving) -->
+        <div class="domain-card soon" aria-disabled="true">
+          <div class="domain-card-media">
+            <img src="icons/categories/problem_solving.jpg" alt="حل المشكلات - Problem Solving" loading="lazy" />
+            <span class="domain-card-badge upcoming" data-i18n="badgeSoon">قريباً</span>
+          </div>
+          <div class="domain-card-body">
+            <h3 data-i18n="catProbTitle">💡 حل المشكلات (Problem Solving)</h3>
+            <p data-i18n="catProbDesc">الألغاز المنطقية، توصيل النقاط، وترتيب الأرقام بأذكى مسار.</p>
+            <div class="domain-card-footer">
+              <span class="test-meta" data-i18n="comingSoonMeta">المرحلة القادمة</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- كارت المبارزة ١ ضد ١ -->
+      <div style="margin-top: 16px;">
         <a href="duel.html" class="test-card available duel-card-accent">
           <div class="test-card-top">
             <span class="test-icon">⚔️</span>
@@ -200,7 +346,15 @@
         </div>
         <span class="rank-pill num-font">💎 <b id="shop-gems-badge">٠</b></span>
       </div>
-      <div id="shop-grid" class="shop-grid"></div>
+      <p id="shop-milestone-hint" class="subtitle" style="margin-bottom:8px;font-weight:700;"></p>
+      <div class="shop-carousel-wrap">
+        <div class="shop-carousel-nav">
+          <button type="button" id="shop-prev-btn" class="chip-btn">◀</button>
+          <span class="subtitle" data-i18n="swipeShopHint">اسحب يميناً أو يساراً للتصفح</span>
+          <button type="button" id="shop-next-btn" class="chip-btn">▶</button>
+        </div>
+        <div id="shop-grid" class="shop-grid"></div>
+      </div>
       <p id="shop-msg" class="hint-text hidden"></p>
     </section>
 
@@ -235,6 +389,18 @@
         </div>
       </div>
       <div id="insights-content" class="insights-wrap"></div>
+    </section>
+
+    <!-- سجل مسابقات الطالب ومواجهاته المباشرة -->
+    <section class="card">
+      <div class="group-header">
+        <div>
+          <h2 data-i18n="myMatchesTitle">⚔️ سجل مسابقاتي ومواجهاتي</h2>
+          <p class="subtitle" data-i18n="myMatchesSub">نتائجك ضد المنافسين، عدد الجولات، وزمن الفوز</p>
+        </div>
+        <div id="my-matches-summary" class="mini-stats num-font"></div>
+      </div>
+      <div id="my-matches-list" class="history-list"></div>
     </section>
 
     <!-- سجل محاولات الطالب -->
@@ -285,20 +451,34 @@
           streakLabel: "يوم متواصل",
           villageTitle: "🗺️ رحلتك في قرية الأبطال",
           villageSub: "شخصيتك تتحرك تلقائياً عبر القرية كلما زادت نقاطك!",
-          chooseTest: "اختر الاختبار واجمع النقاط والجواهر",
-          chooseTestSub: "كل إجابة صحيحة تزيد نقاطك وتفتح لك ألقاباً وجوائز جديدة",
-          badgeReady: "متاح الآن",
+          chooseTest: "أقسام تدريب العقل الـ ٦",
+          chooseTestSub: "اختر القسم للانتقال إلى ألعابه — اجمع النقاط والجواهر والنجوم",
+          mathBadge: "متاح الآن (٦ ألعاب)",
+          speedBadge: "متاح الآن (٥ ألعاب)",
+          badgeSoon: "قريباً",
+          comingSoonMeta: "المرحلة القادمة",
+          catMathTitle: "🧮 الحساب (Math)",
+          catMathDesc: "جدول الضرب والقسمة، الجمع والطرح السريع، مطر المعادلات، مقارنة البطاقات، مربعات المجموع، والتقدير الذكي.",
+          catMathMeta: "٦ ألعاب حساب ذهني",
+          catSpeedTitle: "⚡ السرعة (Speed)",
+          catSpeedDesc: "تطابق الأشكال السريع، الأصغر للأكبر، الخطوات السريعة، الفرز السريع، والحقيبة السريعة.",
+          catSpeedMeta: "٥ ألعاب سرعة وتركيز",
+          memBadge: "متاح الآن (٥ ألعاب)",
+          catMemTitle: "🧠 الذاكرة (Memory)",
+          catMemDesc: "مصفوفة الذاكرة، N-Back، عكس المسار، الشكل المفقود، وتذكر الكنوز.",
+          catMemMeta: "٥ ألعاب للذاكرة",
+          swipeShopHint: "اسحب يميناً أو يساراً للتصفح",
+          catAttTitle: "🎯 الانتباه (Attention)",
+          catAttDesc: "ألعاب التركيز البصري، الشكل الفريد، وكشف الأخطاء الدقيقة.",
+          catFlexTitle: "🔄 المرونة (Flexibility)",
+          catFlexDesc: "تبديل المهام الذهنية وتطابق الألوان والكلمات لتطوير المرونة الإدراكية.",
+          catProbTitle: "💡 حل المشكلات (Problem Solving)",
+          catProbDesc: "الألغاز المنطقية، توصيل النقاط، وترتيب الأرقام بأذكى مسار.",
           badgeLive: "مباشر ١ ضد ١",
-          mulTitle: "جدول الضرب والقسمة",
-          mulDesc: "اختبار سرعة في الجداول من ١ إلى ١٢ مع القسمة ومؤقت الساعة الدائرية.",
-          addTitle: "الجمع والطرح السريع",
-          addDesc: "مسائل بدرجات صعوبة متعددة، تدرج تلقائي، وأكمل العدد الناقص.",
           duelTitle: "مبارزة الأبطال (غرفة منافسة)",
           duelDesc: "افتح غرفة برمز من ٤ أرقام وتحدى زميلك أو معلمك على نفس الأسئلة لحظياً!",
-          earnPts: "+٥ إلى +١٨ نقطة/سؤال",
-          earnPtsAdd: "+٥ إلى +٢٦ نقطة/سؤال",
           duelMeta: "تحدي مباشر من جهازين",
-          goArrow: "ابدأ ←",
+          goArrow: "ادخل ←",
           shopTitle: "💎 متجر الجواهر",
           shopSub: "استخدم جواهرك لشراء مساعدات داخل الاختبار أو أفاتارز نادرة!",
           avatarsTitle: "🎭 مجموعة الأفاتارز",
@@ -310,6 +490,20 @@
           historyTitle: "📜 سجل محاولاتي والمسائل",
           historySub: "اضغط \"عرض المسائل\" لمراجعة كل مسألة وإجابتك عليها",
           attemptDetailsKicker: "تفاصيل المحاولة",
+          openSupervisorBtn: "👨‍🏫 إنشاء مسابقة بين طالبين (للمعلم/ولي الأمر)",
+          supTitle: "👨‍🏫 إنشاء وإدارة المسابقات المباشرة",
+          supSub: "اختر متسابقين اثنين في نفس الوقت وتابع النتيجة والزمن لحظياً",
+          compP1Label: "المتسابق الأول",
+          compP2Label: "المتسابق الثاني",
+          compTypeLabel: "نوع الأسئلة",
+          typeMulOpt: "جدول الضرب والقسمة (× ÷)",
+          typeAddOpt: "الجمع والطرح السريع (+ −)",
+          compRoundsLabel: "عدد الجولات",
+          compSecLabel: "ثواني كل جولة",
+          createCompBtn: "⚔️ إنشاء المسابقة وإرسال الدعوة",
+          supMatchesTitle: "🏆 نتائج المسابقات المُنشأة",
+          myMatchesTitle: "⚔️ سجل مسابقاتي ومواجهاتي",
+          myMatchesSub: "نتائجك ضد المنافسين، عدد الجولات، وزمن الفوز",
         },
         en: {
           pageTitle: "Mathgame — Student Dashboard",
@@ -327,20 +521,34 @@
           streakLabel: "Day Streak",
           villageTitle: "🗺️ Your Hero Village Journey",
           villageSub: "Your 3D avatar moves forward along the village path as you earn points!",
-          chooseTest: "Choose a Test & Earn Points",
-          chooseTestSub: "Every correct answer boosts your rank and unlocks new rewards",
-          badgeReady: "Available",
+          chooseTest: "6 Brain Training Categories",
+          chooseTestSub: "Choose a domain to explore its games — earn points, gems, and 3-star ratings",
+          mathBadge: "Available (6 Games)",
+          speedBadge: "Available (5 Games)",
+          badgeSoon: "Coming Soon",
+          comingSoonMeta: "Next Phase",
+          catMathTitle: "🧮 Math",
+          catMathDesc: "Multiplication & Division, Fast Add/Sub, Math Raindrops, Equation Battle, Sum Squares, and Smart Estimation.",
+          catMathMeta: "6 Mental Math Games",
+          catSpeedTitle: "⚡ Speed",
+          catSpeedDesc: "Speed Match, Low Pop, Crazy Feet, Must Sort, and Speed Pack to boost reaction speed.",
+          catSpeedMeta: "5 Speed & Reflex Games",
+          swipeShopHint: "Swipe left / right to browse",
+          memBadge: "Available (5 Games)",
+          catMemTitle: "🧠 Memory",
+          catMemDesc: "Memory Matrix, N-Back, Path Reverse, Missing Shape, and Treasure Recall.",
+          catMemMeta: "5 Memory Games",
+          catAttTitle: "🎯 Attention",
+          catAttDesc: "Visual focus, odd-one-out, and spot-the-detail challenges.",
+          catFlexTitle: "🔄 Flexibility",
+          catFlexDesc: "Task-switching and color/word Stroop challenges for cognitive agility.",
+          catProbTitle: "💡 Problem Solving",
+          catProbDesc: "Logic puzzles, dot-connect, and optimal number ordering games.",
           badgeLive: "Live 1v1",
-          mulTitle: "Multiplication & Division",
-          mulDesc: "Speed challenge for tables 1–12 with division and circular clock timer.",
-          addTitle: "Fast Addition & Subtraction",
-          addDesc: "Multiple difficulty levels, smart auto-leveling, and missing numbers.",
           duelTitle: "Live 1v1 Duel (Classroom Mode)",
           duelDesc: "Create a 4-digit room code and race a friend on the exact same questions live!",
-          earnPts: "+5 to +18 pts/q",
-          earnPtsAdd: "+5 to +26 pts/q",
           duelMeta: "Real-time 2-player race",
-          goArrow: "Start →",
+          goArrow: "Enter →",
           shopTitle: "💎 Gems Shop",
           shopSub: "Spend gems on in-quiz Power-Ups or rare Avatars!",
           avatarsTitle: "🎭 Avatars Collection",
@@ -352,12 +560,28 @@
           historyTitle: "📜 My Attempts & Problems",
           historySub: "Tap \"View Problems\" to review every question and answer",
           attemptDetailsKicker: "Attempt Details",
+          openSupervisorBtn: "👨‍🏫 Create 2-Player Competition (Parent / Teacher)",
+          supTitle: "👨‍🏫 Parent / Teacher Competition Arena",
+          supSub: "Pick two competitors to race at the same time and track live scores & speed",
+          compP1Label: "Competitor 1",
+          compP2Label: "Competitor 2",
+          compTypeLabel: "Question Type",
+          typeMulOpt: "Multiplication & Division (× ÷)",
+          typeAddOpt: "Fast Addition & Subtraction (+ −)",
+          compRoundsLabel: "Rounds",
+          compSecLabel: "Seconds / Round",
+          createCompBtn: "⚔️ Create Competition & Invite",
+          supMatchesTitle: "🏆 Published Competition Results",
+          myMatchesTitle: "⚔️ My Competitions & Head-to-Head",
+          myMatchesSub: "Your wins, rounds, and winning times against opponents",
         },
       };
 
       let currentLang = localStorage.getItem(LANG_KEY) || "ar";
       let dashboardData = null;
       let insightsData = null;
+      let competitionsData = { pendingInvites: [], supervisedMatches: [], myMatches: [] };
+      let supervisorPanelForced = false;
 
       function updateSoundBtn() {
         const btn = document.getElementById("sound-toggle-btn");
@@ -367,7 +591,7 @@
       function applyTheme(name) {
         document.documentElement.dataset.theme = name;
         localStorage.setItem(THEME_KEY, name);
-        document.querySelectorAll("#theme-switcher .theme-dot").forEach((b) => {
+        document.querySelectorAll("#theme-switcher .theme-dot, #theme-dd-menu .theme-dd-item").forEach((b) => {
           b.classList.toggle("active", b.dataset.theme === name);
         });
       }
@@ -383,6 +607,8 @@
         document.querySelectorAll("#lang-switcher .lang-btn").forEach((b) => {
           b.classList.toggle("active", b.dataset.lang === currentLang);
         });
+        const compactLangBtn = document.getElementById("lang-compact-btn");
+        if (compactLangBtn) compactLangBtn.textContent = currentLang === "ar" ? "🌐 A" : "🌐 ع";
         document.querySelectorAll("[data-i18n]").forEach((el) => {
           const k = el.dataset.i18n;
           if (dict[k]) el.textContent = dict[k];
@@ -390,6 +616,7 @@
 
         if (dashboardData) renderDashboard();
         if (insightsData) renderInsights();
+        renderCompetitionsUI();
       }
 
       function renderInsights() {
@@ -455,12 +682,16 @@
         const inv = user.inventory || {};
 
         document.getElementById("header-avatar-icon").textContent = user.selectedAvatar;
-        document.getElementById("profile-avatar").textContent = user.selectedAvatar;
         document.getElementById("profile-name").textContent = user.displayName;
         document.getElementById("profile-username").textContent = `@${user.username}`;
         const rankPill = document.getElementById("profile-rank-badge");
         rankPill.textContent = `${user.rank.avatar} ${isAr ? user.rank.ar : user.rank.en}`;
         rankPill.style.borderColor = user.rank.color || "var(--primary)";
+        const badgesCount = Array.isArray(badges) ? badges.length : 0;
+        const heroBadgesPill = document.getElementById("hero-badges-pill");
+        if (heroBadgesPill) {
+          heroBadgesPill.textContent = `🏅 ${formatDigits(badgesCount, currentLang)} ${isAr ? "نياشين" : "badges"}`;
+        }
 
         document.getElementById("profile-points").textContent = formatDigits(user.points, currentLang);
         document.getElementById("profile-gems").textContent = formatDigits(user.gems, currentLang);
@@ -506,6 +737,20 @@
 
         // Render 3D Village Adventure Map with user's avatar & points
         renderVillageMap("dash-village-map", user, currentLang);
+
+        if (user.role === "supervisor" || supervisorPanelForced) {
+          document.getElementById("supervisor-card").classList.remove("hidden");
+        }
+
+        // Next Points-to-Gems milestone indicator
+        const nextMilestonePts = (Math.floor(user.points / 100) + 1) * 100;
+        const ptsLeftForGems = nextMilestonePts - user.points;
+        const msHintEl = document.getElementById("shop-milestone-hint");
+        if (msHintEl) {
+          msHintEl.textContent = isAr
+            ? `✨ اكسب ${formatDigits(ptsLeftForGems, "ar")} نقطة إضافية للوصول إلى ${formatDigits(nextMilestonePts, "ar")} نقطة والحصول على +٥ 💎 مكافأة تلقائية!`
+            : `✨ Earn ${ptsLeftForGems} more pts to hit ${nextMilestonePts} pts for an automatic +5 💎 bonus!`;
+        }
 
         // Gems Shop Grid
         document.getElementById("shop-grid").innerHTML = SHOP_ITEMS.map((item) => {
@@ -628,23 +873,275 @@
         }
       }
 
+      function renderCompetitionsUI() {
+        const isAr = currentLang === "ar";
+        const user = dashboardData && dashboardData.user;
+        if (!user) return;
+
+        // 1. Pending invites for current competitor
+        const inviteBanner = document.getElementById("comp-invite-banner");
+        const inviteList = document.getElementById("comp-invite-list");
+        const invites = competitionsData.pendingInvites || [];
+        inviteBanner.classList.toggle("hidden", invites.length === 0);
+        inviteList.innerHTML = invites
+          .map((c) => {
+            const opp = c.player1.id === user.id ? c.player2 : c.player1;
+            const supName = c.creator ? c.creator.displayName : (isAr ? "المشرف" : "Supervisor");
+            return `
+              <div class="history-item invite-flash-row">
+                <div class="history-main">
+                  <span class="history-name">⚔️ ${
+                    isAr
+                      ? `دعوة مسابقة من ${supName} ضد ${opp.avatar} ${opp.displayName}`
+                      : `Live Competition from ${supName} vs ${opp.avatar} ${opp.displayName}`
+                  }</span>
+                  <span class="history-sub num-font">${
+                    isAr
+                      ? `الرمز: ${c.code} • ${formatDigits(c.totalRounds, "ar")} جولات • ${formatDigits(c.settings.secondsPerQuestion || 4, "ar")} ث/جولة`
+                      : `Code: ${c.code} • ${c.totalRounds} rounds • ${c.settings.secondsPerQuestion || 4}s/round`
+                  }</span>
+                </div>
+                <a href="duel.html?comp=${c.code}" class="primary-btn compact-btn">
+                  ${isAr ? "دخول المسابقة ←" : "Join Match →"}
+                </a>
+              </div>
+            `;
+          })
+          .join("");
+
+        // 2. Supervised competitions (Teacher / Parent view)
+        const supList = document.getElementById("supervised-matches-list");
+        const supMatches = competitionsData.supervisedMatches || [];
+        supList.innerHTML = !supMatches.length
+          ? `<div class="history-item"><span class="history-sub">${
+              isAr ? "لم تنشئ أي مسابقة بعد." : "No competitions created yet."
+            }</span></div>`
+          : supMatches
+              .map((c) => {
+                const p1 = c.player1;
+                const p2 = c.player2;
+                const p1Sec = (p1.totalMs / 1000).toFixed(1);
+                const p2Sec = (p2.totalMs / 1000).toFixed(1);
+                const winnerObj = c.winnerId === p1.id ? p1 : c.winnerId === p2.id ? p2 : null;
+                const statusTxt =
+                  c.status === "finished"
+                    ? winnerObj
+                      ? isAr
+                        ? `🏆 الفائز: ${winnerObj.displayName}`
+                        : `🏆 Winner: ${winnerObj.displayName}`
+                      : isAr
+                        ? "🤝 تعادل"
+                        : "🤝 Draw"
+                    : c.status === "playing"
+                      ? isAr ? "🔴 جارية الآن" : "🔴 Live Now"
+                      : isAr ? "⏳ بانتظار اللاعبين" : "⏳ Waiting";
+                return `
+                  <div class="history-item">
+                    <div class="history-main">
+                      <span class="history-name">${p1.avatar} ${p1.displayName} vs ${p2.avatar} ${p2.displayName}</span>
+                      <span class="history-sub num-font">
+                        ${statusTxt} • ${formatDigits(p1.score, currentLang)} (${formatDigits(p1Sec, currentLang)}${isAr ? "ث" : "s"}) vs ${formatDigits(p2.score, currentLang)} (${formatDigits(p2Sec, currentLang)}${isAr ? "ث" : "s"}) • ${formatDigits(c.totalRounds, currentLang)} ${isAr ? "جولات" : "rounds"}
+                      </span>
+                    </div>
+                    <div class="history-score">
+                      ${
+                        c.status !== "finished"
+                          ? `<a href="duel.html?comp=${c.code}" class="chip-btn">${isAr ? "👁️ متابعة مباشرة" : "👁️ Watch Live"}</a>`
+                          : `<button type="button" class="chip-btn view-comp-rounds-btn" data-comp-code="${c.code}" data-source="supervised">${isAr ? "عرض الجولات" : "View Rounds"}</button>`
+                      }
+                    </div>
+                  </div>
+                `;
+              })
+              .join("");
+
+        // 3. My Matches (Competitor view)
+        const myList = document.getElementById("my-matches-list");
+        const mySum = document.getElementById("my-matches-summary");
+        const myMatches = competitionsData.myMatches || [];
+        let wins = 0;
+        let losses = 0;
+        let bestWinMs = Infinity;
+
+        for (const c of myMatches) {
+          const me = c.player1.id === user.id ? c.player1 : c.player2;
+          if (c.winnerId === user.id) {
+            wins++;
+            if (me.totalMs < bestWinMs) bestWinMs = me.totalMs;
+          } else if (c.winnerId) {
+            losses++;
+          }
+        }
+
+        const bestStr = bestWinMs < Infinity ? `${formatDigits((bestWinMs / 1000).toFixed(1), currentLang)}${isAr ? "ث" : "s"}` : "—";
+        mySum.innerHTML = `
+          <span class="stat-pill correct">${isAr ? "فوز" : "W"}: <b>${formatDigits(wins, currentLang)}</b></span>
+          <span class="stat-pill wrong">${isAr ? "خسارة" : "L"}: <b>${formatDigits(losses, currentLang)}</b></span>
+          <span class="stat-pill timeout">⚡ <b>${bestStr}</b></span>
+        `;
+
+        myList.innerHTML = !myMatches.length
+          ? `<div class="history-item"><span class="history-sub">${
+              isAr ? "لا توجد مسابقات منتهية بعد." : "No finished matches yet."
+            }</span></div>`
+          : myMatches
+              .map((c) => {
+                const me = c.player1.id === user.id ? c.player1 : c.player2;
+                const opp = c.player1.id === user.id ? c.player2 : c.player1;
+                const isWin = c.winnerId === user.id;
+                const isDraw = !c.winnerId;
+                const mySec = (me.totalMs / 1000).toFixed(1);
+                const badgeCls = isWin ? "correct" : isDraw ? "timeout" : "wrong";
+                const badgeTxt = isWin
+                  ? isAr ? "فوز 🏆" : "Won 🏆"
+                  : isDraw
+                    ? isAr ? "تعادل 🤝" : "Draw 🤝"
+                    : isAr ? "خسارة" : "Lost";
+                return `
+                  <div class="history-item">
+                    <div class="history-main">
+                      <span class="history-name">${isAr ? "ضد" : "vs"} ${opp.avatar} ${opp.displayName} (@${opp.username})</span>
+                      <span class="history-sub num-font">
+                        ${formatDigits(me.score, currentLang)}/${formatDigits(c.totalRounds, currentLang)} ${isAr ? "جولات" : "rounds"} (${formatDigits(mySec, currentLang)}${isAr ? "ث" : "s"}) vs ${formatDigits(opp.score, currentLang)}/${formatDigits(c.totalRounds, currentLang)}
+                      </span>
+                    </div>
+                    <div class="history-score num-font">
+                      <span class="badge-status ${badgeCls}">${badgeTxt}</span>
+                      <button type="button" class="chip-btn view-comp-rounds-btn" data-comp-code="${c.code}" data-source="my">${isAr ? "عرض الجولات" : "Rounds"}</button>
+                    </div>
+                  </div>
+                `;
+              })
+              .join("");
+      }
+
+      function openCompRoundsModal(comp) {
+        const isAr = currentLang === "ar";
+        const p1 = comp.player1;
+        const p2 = comp.player2;
+        document.getElementById("details-modal-title").textContent = `${p1.displayName} (${formatDigits(p1.score, currentLang)}) vs ${p2.displayName} (${formatDigits(p2.score, currentLang)})`;
+        const listEl = document.getElementById("details-modal-list");
+        listEl.innerHTML = (comp.rounds || [])
+          .map((r) => {
+            const r1Txt = r.p1
+              ? `${r.p1.correct ? "✓" : "✕"} ${r.p1.answer === null ? (isAr ? "انتهى" : "TO") : formatDigits(r.p1.answer, currentLang)} (${formatDigits((r.p1.elapsedMs / 1000).toFixed(1), currentLang)}s)`
+              : "—";
+            const r2Txt = r.p2
+              ? `${r.p2.correct ? "✓" : "✕"} ${r.p2.answer === null ? (isAr ? "انتهى" : "TO") : formatDigits(r.p2.answer, currentLang)} (${formatDigits((r.p2.elapsedMs / 1000).toFixed(1), currentLang)}s)`
+              : "—";
+            return `
+              <div class="review-item" style="flex-direction:column; align-items:stretch; gap:6px;">
+                <div style="display:flex; justify-content:space-between; font-weight:800;">
+                  <span>${isAr ? "جولة" : "Round"} ${formatDigits(r.roundIndex + 1, currentLang)}</span>
+                  <span dir="ltr" class="num-font">${formatDigits(r.eq, currentLang)}</span>
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:0.82rem; color:var(--text-muted);" class="num-font">
+                  <span>${p1.displayName}: ${r1Txt}</span>
+                  <span>${p2.displayName}: ${r2Txt}</span>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+        detailsModal.classList.remove("hidden");
+      }
+
+      async function loadCompetitions() {
+        try {
+          competitionsData = await api("/api/competitions/my");
+          renderCompetitionsUI();
+        } catch {}
+      }
+
+      async function loadStudentsList() {
+        try {
+          const { students } = await api("/api/students");
+          const p1Sel = document.getElementById("comp-p1");
+          const p2Sel = document.getElementById("comp-p2");
+          const opts = students
+            .map((s) => `<option value="${s.username}">${s.avatar} ${s.displayName} (@${s.username})</option>`)
+            .join("");
+          p1Sel.innerHTML = opts;
+          p2Sel.innerHTML = opts;
+          if (students.length >= 2) {
+            p2Sel.selectedIndex = 1;
+          }
+        } catch {}
+      }
+
       async function loadProfile() {
         if (!getAuthToken()) {
           window.location.href = "index.html";
           return;
         }
         try {
-          const [meRes, insRes] = await Promise.all([api("/api/me"), api("/api/insights")]);
+          const meRes = await api("/api/me");
+          const [insRes, compRes] = await Promise.all([
+            api("/api/insights").catch(() => null),
+            api("/api/competitions/my").catch(() => ({ pendingInvites: [], supervisedMatches: [], myMatches: [] })),
+          ]);
           dashboardData = meRes;
           insightsData = insRes;
+          competitionsData = compRes;
           setSession(getAuthToken(), dashboardData.user);
           renderDashboard();
           renderInsights();
-        } catch {
-          clearSession();
-          window.location.href = "index.html";
+          renderCompetitionsUI();
+          loadStudentsList();
+        } catch (err) {
+          if (err && (err.status === 401 || err.status === 403)) {
+            clearSession();
+            window.location.href = "index.html";
+          }
         }
       }
+
+      document.getElementById("toggle-supervisor-btn").addEventListener("click", () => {
+        supervisorPanelForced = !supervisorPanelForced;
+        document.getElementById("supervisor-card").classList.toggle("hidden", !supervisorPanelForced && dashboardData?.user?.role !== "supervisor");
+      });
+
+      document.getElementById("create-comp-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const msgEl = document.getElementById("comp-create-msg");
+        msgEl.classList.add("hidden");
+        const player1Username = document.getElementById("comp-p1").value;
+        const player2Username = document.getElementById("comp-p2").value;
+        const quizType = document.getElementById("comp-type").value;
+        const rounds = Number(document.getElementById("comp-rounds").value);
+        const secondsPerQuestion = Number(document.getElementById("comp-sec").value);
+
+        try {
+          const { competition } = await api("/api/competitions", {
+            method: "POST",
+            body: JSON.stringify({ player1Username, player2Username, quizType, rounds, secondsPerQuestion }),
+          });
+          msgEl.innerHTML =
+            currentLang === "ar"
+              ? `✅ تم إنشاء المسابقة (الرمز: <b>${competition.code}</b>)! <a href="duel.html?comp=${competition.code}" style="color:var(--primary); font-weight:800;">اضغط هنا للمراقبة المباشرة ←</a>`
+              : `✅ Competition created (Code: <b>${competition.code}</b>)! <a href="duel.html?comp=${competition.code}" style="color:var(--primary); font-weight:800;">Open Live Monitor →</a>`;
+          msgEl.classList.remove("hidden", "error");
+          await loadCompetitions();
+        } catch (err) {
+          const d = err.data || {};
+          msgEl.textContent = (currentLang === "ar" ? d.messageAr : d.messageEn) || "Error creating competition.";
+          msgEl.classList.remove("hidden");
+          msgEl.classList.add("error");
+        }
+      });
+
+      function handleCompRoundsClick(e) {
+        const btn = e.target.closest(".view-comp-rounds-btn");
+        if (!btn) return;
+        const code = btn.dataset.compCode;
+        const list = btn.dataset.source === "supervised" ? competitionsData.supervisedMatches : competitionsData.myMatches;
+        const comp = (list || []).find((c) => c.code === code);
+        if (comp) openCompRoundsModal(comp);
+      }
+      document.getElementById("supervised-matches-list").addEventListener("click", handleCompRoundsClick);
+      document.getElementById("my-matches-list").addEventListener("click", handleCompRoundsClick);
+
+      setInterval(loadCompetitions, 4500);
 
       document.getElementById("shop-grid").addEventListener("click", async (e) => {
         const btn = e.target.closest(".shop-buy-btn");
@@ -757,6 +1254,24 @@
         if (btn) applyLanguage(btn.dataset.lang);
       });
 
+      document.getElementById("lang-compact-btn").addEventListener("click", () => {
+        applyLanguage(currentLang === "ar" ? "en" : "ar");
+      });
+
+      const themeDdMenu = document.getElementById("theme-dd-menu");
+      document.getElementById("theme-dd-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        themeDdMenu.classList.toggle("hidden");
+      });
+      themeDdMenu.addEventListener("click", (e) => {
+        const item = e.target.closest(".theme-dd-item");
+        if (item) {
+          applyTheme(item.dataset.theme);
+          themeDdMenu.classList.add("hidden");
+        }
+      });
+      document.addEventListener("click", () => themeDdMenu.classList.add("hidden"));
+
       async function checkAppUpdate() {
         const updateBtn = document.getElementById("android-update-btn");
         const isAndroid = isCapacitorApp();
@@ -788,6 +1303,46 @@
         } catch {}
       }
 
+      const shopGridEl = document.getElementById("shop-grid");
+      const shopScrollStep = 170;
+      document.getElementById("shop-prev-btn").addEventListener("click", () => {
+        const dirFactor = document.documentElement.dir === "rtl" ? 1 : -1;
+        shopGridEl.scrollBy({ left: dirFactor * shopScrollStep, behavior: "smooth" });
+      });
+      document.getElementById("shop-next-btn").addEventListener("click", () => {
+        const dirFactor = document.documentElement.dir === "rtl" ? -1 : 1;
+        shopGridEl.scrollBy({ left: dirFactor * shopScrollStep, behavior: "smooth" });
+      });
+
+      async function checkServerInvites() {
+        const box = document.getElementById("server-invites-banner");
+        if (!box || !getAuthToken()) return;
+        try {
+          const data = await api("/api/servers/invites");
+          const invites = (data && data.invites) || [];
+          if (!invites.length) {
+            box.classList.add("hidden");
+            box.innerHTML = "";
+            return;
+          }
+          const isAr = currentLang === "ar";
+          box.innerHTML = invites
+            .map((inv) => `
+              <div class="invite-banner-item">
+                <div>
+                  <strong>⚔️ ${isAr ? "دعوة تحدي ١ ضد ١!" : "1v1 Challenge Invite!"}</strong>
+                  <div class="subtitle">${inv.hostName} — <b>${inv.serverName}</b> (${inv.gameType})</div>
+                </div>
+                <a href="duel.html?joinServer=${encodeURIComponent(inv.code)}&invited=1" class="primary-btn compact-btn">
+                  ${isAr ? "دخول الغرفة ▶" : "Join Room ▶"}
+                </a>
+              </div>
+            `)
+            .join("");
+          box.classList.remove("hidden");
+        } catch {}
+      }
+
       registerPWA();
       window.QuizPlatform.bindFullscreenButton();
       updateSoundBtn();
@@ -795,6 +1350,8 @@
       applyLanguage(currentLang);
       loadProfile();
       checkAppUpdate();
+      checkServerInvites();
+      setInterval(checkServerInvites, 4000);
     })();
   </script>
 </body>

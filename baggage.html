@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0284c7" />
+  <title>Mathgame — تذكر الكنوز (Memory Recall)</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .recall-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .recall-chip { padding: 14px 10px; border-radius: var(--radius-md); border: 2px solid var(--border); background: var(--surface-stage); color: var(--text); font-weight: 800; font-size: 1rem; text-align: center; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .recall-chip.picked { border-color: var(--primary); background: var(--info-bg); box-shadow: 0 0 0 2px var(--primary-glow); }
+  </style>
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true"><span class="orb orb-1"></span><span class="orb orb-2"></span><span class="orb orb-3"></span></div>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand"><span class="brand-icon">🌟</span><div><h1 data-i18n="gameTitle">تذكر الكنوز</h1><p class="subtitle" data-i18n="gameSub">احفظ العناصر الظاهرة ثم أجب عن تحدٍ سريع واسترجعها</p></div></div>
+        <div class="header-actions-row">
+          <a href="memory.html" class="back-home-link" data-i18n="backMem">→ ألعاب الذاكرة</a>
+          <button type="button" id="help-tut-btn" class="chip-btn">❓</button>
+          <button type="button" id="sound-toggle-btn" class="chip-btn">🔊</button>
+          <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn">⛶</button>
+          <div class="lang-switcher" id="lang-switcher"><button type="button" class="lang-btn active" data-lang="ar">عربي</button><button type="button" class="lang-btn" data-lang="en">English</button></div>
+          <div class="theme-switcher" id="theme-switcher">
+            <button type="button" class="theme-dot active" data-theme="midnight"><span class="dot-swatch" style="background: linear-gradient(135deg, #38bdf8, #4f46e5)"></span></button>
+            <button type="button" class="theme-dot" data-theme="daylight"><span class="dot-swatch" style="background: linear-gradient(135deg, #f8fafc, #2563eb)"></span></button>
+            <button type="button" class="theme-dot" data-theme="emerald"><span class="dot-swatch" style="background: linear-gradient(135deg, #10b981, #065f46)"></span></button>
+            <button type="button" class="theme-dot" data-theme="sunset"><span class="dot-swatch" style="background: linear-gradient(135deg, #fb7185, #f59e0b)"></span></button>
+            <button type="button" class="theme-dot" data-theme="violet"><span class="dot-swatch" style="background: linear-gradient(135deg, #a855f7, #06b6d4)"></span></button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="setup-view" class="card">
+      <div class="controls-grid">
+        <div class="control-block">
+          <span class="control-label" data-i18n="diffLabel">المستوى</span>
+          <div class="seg-group" id="diff-group">
+            <button type="button" class="seg-btn active" data-diff="easy" data-i18n="diffEasy">المرحلة ١ (٣ عناصر)</button>
+            <button type="button" class="seg-btn" data-diff="medium" data-i18n="diffMed">المرحلة ٢ (٤ عناصر)</button>
+            <button type="button" class="seg-btn" data-diff="hard" data-i18n="diffHard">المرحلة ٣ (٥ عناصر)</button>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:16px"><button type="button" id="start-btn" class="primary-btn" data-i18n="startBtn">ابدأ التحدي 🌟</button></div>
+    </main>
+
+    <main id="play-view" class="card hidden">
+      <div class="quiz-topbar">
+        <div class="hud-stats">
+          <span class="stat-pill"><span data-i18n="roundLabel">الجولة:</span> <strong id="hud-round">1 / 5</strong></span>
+          <span class="stat-pill"><span data-i18n="correctLabel">نجاح:</span> <strong id="hud-ok">0</strong></span>
+          <span class="combo-pill" id="hud-combo">🔥 ×0</span>
+        </div>
+        <button type="button" id="quit-btn" class="ghost-btn compact-btn" data-i18n="quitBtn">إنهاء</button>
+      </div>
+      <p id="bg-hint" class="feedback-banner info" style="text-align:center;margin-bottom:12px;">—</p>
+      <div id="bg-stage"></div>
+    </main>
+  </div>
+
+  <div id="countdown-overlay" class="countdown-overlay hidden"><div class="countdown-card"><div class="countdown-label" data-i18n="readyMsg">استعد...</div><div class="countdown-number" id="countdown-num">1</div></div></div>
+
+  <div id="result-dialog-overlay" class="dialog-overlay hidden">
+    <div class="dialog-card">
+      <h2 style="text-align:center;margin-bottom:6px" data-i18n="doneTitle">نتيجة تذكر الكنوز</h2>
+      <div id="res-stars"></div>
+      <div class="results-summary-grid" id="res-summary" style="margin-bottom:14px"></div>
+      <div id="res-reward" class="reward-banner hidden"></div>
+      <div class="dialog-actions" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+        <button type="button" id="retry-btn" class="primary-btn compact-btn" data-i18n="retryBtn">العب مجدداً</button>
+        <a href="memory.html" class="ghost-btn compact-btn" data-i18n="backMem">→ ألعاب الذاكرة</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { sound, formatDigits, api, getAuthToken, registerPWA, bindFullscreenButton, getStarCount, renderStarsHtml, launchConfetti, showTutorial } = window.QuizPlatform;
+      const THEME_KEY = "mul_quiz_theme_v1";
+      const LANG_KEY = "mul_quiz_lang_v1";
+      const TOTAL_ROUNDS = 5;
+
+      const POOL = [
+        { id: "sun", icon: "☀️", ar: "شمس", en: "Sun" },
+        { id: "moon", icon: "🌙", ar: "قمر", en: "Moon" },
+        { id: "rocket", icon: "🚀", ar: "صاروخ", en: "Rocket" },
+        { id: "crown", icon: "👑", ar: "تاج", en: "Crown" },
+        { id: "gem", icon: "💎", ar: "جوهرة", en: "Gem" },
+        { id: "lion", icon: "🦁", ar: "أسد", en: "Lion" },
+        { id: "book", icon: "📚", ar: "كتاب", en: "Book" },
+        { id: "key", icon: "🔑", ar: "مفتاح", en: "Key" },
+        { id: "compass", icon: "🧭", ar: "بوصلة", en: "Compass" },
+        { id: "shield", icon: "🛡️", ar: "درع", en: "Shield" },
+        { id: "bolt", icon: "⚡", ar: "برق", en: "Bolt" },
+        { id: "bell", icon: "🔔", ar: "جرس", en: "Bell" }
+      ];
+
+      const I18N = {
+        ar: {
+          pageTitle: "Mathgame — تذكر الكنوز", gameTitle: "تذكر الكنوز",
+          gameSub: "احفظ العناصر الظاهرة ثم أجب عن تحدٍ سريع واسترجعها", backMem: "→ ألعاب الذاكرة",
+          diffLabel: "المستوى", diffEasy: "المرحلة ١ (٣ عناصر)", diffMed: "المرحلة ٢ (٤ عناصر)", diffHard: "المرحلة ٣ (٥ عناصر)",
+          startBtn: "ابدأ التحدي 🌟", roundLabel: "الجولة:", correctLabel: "نجاح:", quitBtn: "إنهاء",
+          memorizeHint: "👀 احفظ هذه الكنوز جيداً لمدة ٣ ثوانٍ...",
+          distractHint: "⚡ تحدٍ سريع قبل الاسترجاع! احسب:",
+          recallHint: "🌟 اختر جميع الكنوز التي ظهرت في البداية ({n}):",
+          confirmBtn: "تأكيد الاختيار ✓",
+          readyMsg: "استعد...", doneTitle: "نتيجة تذكر الكنوز", retryBtn: "العب مجدداً",
+          statOk: "جولات صحيحة", statWrong: "أخطاء", statCombo: "أعلى كومبو", statAcc: "الدقة",
+          rewardFmt: "+{pts} نقطة • +{gems} 💎"
+        },
+        en: {
+          pageTitle: "Mathgame — Treasure Recall", gameTitle: "Treasure Recall",
+          gameSub: "Memorize items, pass a quick distraction, and recall them all!", backMem: "← Memory Games",
+          diffLabel: "Level", diffEasy: "Stage 1 (3 Items)", diffMed: "Stage 2 (4 Items)", diffHard: "Stage 3 (5 Items)",
+          startBtn: "Start Game 🌟", roundLabel: "Round:", correctLabel: "Solved:", quitBtn: "Finish",
+          memorizeHint: "👀 Memorize these items for 3 seconds...",
+          distractHint: "⚡ Quick brain check before recall:",
+          recallHint: "🌟 Select the {n} items you saw earlier:",
+          confirmBtn: "Confirm Selection ✓",
+          readyMsg: "Get Ready...", doneTitle: "Treasure Recall Results", retryBtn: "Play Again",
+          statOk: "Rounds Cleared", statWrong: "Mistakes", statCombo: "Max Combo", statAcc: "Accuracy",
+          rewardFmt: "+{pts} pts • +{gems} 💎"
+        }
+      };
+
+      const TUTORIAL_STEPS = [
+        { icon: "🌟", titleAr: "احفظ الكنوز", titleEn: "Memorize Items", descAr: "تظهر أسماء وصور لـ ٣ إلى ٥ كنوز لمدة ٣ ثوانٍ.", descEn: "Study 3 to 5 treasures for 3 seconds." },
+        { icon: "⚡", titleAr: "سؤال سريع", titleEn: "Quick Check", descAr: "تظهر مسألة حسابية سريعة لاختبار ذاكرتك مع التشتيت.", descEn: "Solve one fast distraction question." },
+        { icon: "🧠", titleAr: "استرجع الكنوز", titleEn: "Recall Them", descAr: "اختر جميع الكنوز الصحيحة من القائمة الكبيرة!", descEn: "Pick all remembered treasures from the list!" }
+      ];
+
+      let lang = localStorage.getItem(LANG_KEY) === "en" ? "en" : "ar";
+      let diff = "easy";
+      let running = false;
+      let roundIdx = 0;
+      let ok = 0;
+      let wrong = 0;
+      let combo = 0;
+      let maxCombo = 0;
+      let targetItems = [];
+      let pickedIds = new Set();
+
+      function t(k) { return I18N[lang][k] || k; }
+      function applyTheme(th) {
+        document.documentElement.setAttribute("data-theme", th);
+        localStorage.setItem(THEME_KEY, th);
+        document.querySelectorAll("#theme-switcher .theme-dot").forEach((b) => b.classList.toggle("active", b.dataset.theme === th));
+      }
+      function applyLanguage(nl) {
+        lang = nl === "en" ? "en" : "ar";
+        localStorage.setItem(LANG_KEY, lang);
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+        document.title = t("pageTitle");
+        document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+        document.querySelectorAll("#lang-switcher .lang-btn").forEach((b) => b.classList.toggle("active", b.dataset.lang === lang));
+        updateHud();
+      }
+      function updateHud() {
+        document.getElementById("hud-round").textContent = formatDigits(`${Math.min(roundIdx + 1, TOTAL_ROUNDS)} / ${TOTAL_ROUNDS}`, lang);
+        document.getElementById("hud-ok").textContent = formatDigits(ok, lang);
+        document.getElementById("hud-combo").textContent = `🔥 ×${formatDigits(combo, lang)}`;
+      }
+
+      function nextRound() {
+        if (roundIdx >= TOTAL_ROUNDS) { endGame(); return; }
+        const count = diff === "easy" ? 3 : diff === "medium" ? 4 : 5;
+        const shuffled = [...POOL].sort(() => Math.random() - 0.5);
+        targetItems = shuffled.slice(0, count);
+        pickedIds = new Set();
+        updateHud();
+
+        document.getElementById("bg-hint").textContent = t("memorizeHint");
+        const stage = document.getElementById("bg-stage");
+        stage.innerHTML = `<div class="recall-grid">${targetItems.map((it) => `
+          <div class="recall-chip picked"><span style="font-size:2.2rem;">${it.icon}</span><span>${lang === "ar" ? it.ar : it.en}</span></div>
+        `).join("")}</div>`;
+
+        setTimeout(() => {
+          if (!running) return;
+          showDistraction(shuffled, count);
+        }, 3000);
+      }
+
+      function showDistraction(shuffled, count) {
+        const a = 3 + Math.floor(Math.random() * 14);
+        const b = 2 + Math.floor(Math.random() * 12);
+        const ans = a + b;
+        const opts = [ans, ans + 2, ans - 1, ans + 5].sort(() => Math.random() - 0.5);
+        document.getElementById("bg-hint").textContent = t("distractHint");
+        const stage = document.getElementById("bg-stage");
+        stage.innerHTML = `
+          <div style="text-align:center;padding:16px;">
+            <div dir="ltr" style="font-size:2.4rem;font-weight:900;margin-bottom:14px;">${formatDigits(`${a} + ${b} = ?`, lang)}</div>
+            <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+              ${opts.map((v) => `<button type="button" class="pill-btn dist-opt" data-v="${v}" style="min-width:74px;font-size:1.3rem;">${formatDigits(v, lang)}</button>`).join("")}
+            </div>
+          </div>
+        `;
+        stage.querySelectorAll(".dist-opt").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (Number(btn.dataset.v) === ans) sound.playCorrect();
+            else sound.playWrong();
+            showRecall(shuffled, count);
+          });
+        });
+      }
+
+      function showRecall(shuffled, count) {
+        const boardItems = shuffled.slice(0, count + 4).sort(() => Math.random() - 0.5);
+        document.getElementById("bg-hint").textContent = formatDigits(t("recallHint").replace("{n}", count), lang);
+        const stage = document.getElementById("bg-stage");
+        stage.innerHTML = `
+          <div class="recall-grid">
+            ${boardItems.map((it) => `
+              <button type="button" class="recall-chip rec-btn" data-id="${it.id}">
+                <span style="font-size:2rem;">${it.icon}</span>
+                <span>${lang === "ar" ? it.ar : it.en}</span>
+              </button>
+            `).join("")}
+          </div>
+          <button type="button" id="rec-confirm-btn" class="primary-btn">${t("confirmBtn")}</button>
+        `;
+        stage.querySelectorAll(".rec-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.dataset.id;
+            if (pickedIds.has(id)) pickedIds.delete(id);
+            else pickedIds.add(id);
+            btn.classList.toggle("picked", pickedIds.has(id));
+          });
+        });
+        document.getElementById("rec-confirm-btn").addEventListener("click", () => {
+          const allMatch = pickedIds.size === targetItems.length && targetItems.every((it) => pickedIds.has(it.id));
+          if (allMatch) {
+            ok += 1; combo += 1; if (combo > maxCombo) maxCombo = combo;
+            sound.playCombo(combo);
+          } else {
+            wrong += 1; combo = 0;
+            sound.playWrong();
+          }
+          roundIdx += 1;
+          updateHud();
+          setTimeout(() => { if (running) nextRound(); }, 350);
+        });
+      }
+
+      async function endGame() {
+        running = false;
+        const total = Math.max(1, ok + wrong);
+        const percent = Math.round((ok / total) * 100);
+        const stars = getStarCount(percent);
+
+        document.getElementById("play-view").classList.add("hidden");
+        document.getElementById("res-stars").innerHTML = renderStarsHtml(stars);
+        document.getElementById("res-summary").innerHTML = `
+          <div class="stat-box"><span class="stat-label">${t("statOk")}</span><strong class="stat-value">${formatDigits(ok, lang)}</strong></div>
+          <div class="stat-box"><span class="stat-label">${t("statWrong")}</span><strong class="stat-value">${formatDigits(wrong, lang)}</strong></div>
+          <div class="stat-box"><span class="stat-label">${t("statCombo")}</span><strong class="stat-value">🔥 ${formatDigits(maxCombo, lang)}</strong></div>
+          <div class="stat-box"><span class="stat-label">${t("statAcc")}</span><strong class="stat-value">${formatDigits(percent, lang)}%</strong></div>
+        `;
+        document.getElementById("result-dialog-overlay").classList.remove("hidden");
+        sound.playStars(stars);
+        if (percent >= 80 || stars === 3) launchConfetti();
+
+        const rewardEl = document.getElementById("res-reward");
+        rewardEl.classList.add("hidden");
+        if (getAuthToken() && ok > 0) {
+          try {
+            const pts = Math.max(4, ok * 4 + maxCombo);
+            const gems = Math.max(1, Math.floor(ok / 2) + (stars === 3 ? 2 : 0));
+            const res = await api("/api/attempts", {
+              method: "POST",
+              body: { quizType: "memory_recall", modeLabel: diff, total, correct: ok, wrong, timeout: 0, percent, avgSec: 8, secondsPerQuestion: 15, pointsEarned: pts, gemsEarned: gems, details: [] }
+            });
+            rewardEl.textContent = formatDigits(t("rewardFmt").replace("{pts}", res.pointsEarned).replace("{gems}", res.gemsEarned), lang);
+            rewardEl.classList.remove("hidden");
+          } catch {}
+        }
+      }
+
+      function startNow() {
+        document.getElementById("setup-view").classList.add("hidden");
+        document.getElementById("result-dialog-overlay").classList.add("hidden");
+        document.getElementById("play-view").classList.remove("hidden");
+        roundIdx = 0; ok = 0; wrong = 0; combo = 0; maxCombo = 0;
+        running = true;
+        nextRound();
+      }
+
+      function runCountdownAndStart() {
+        const overlay = document.getElementById("countdown-overlay");
+        const numEl = document.getElementById("countdown-num");
+        overlay.classList.remove("hidden");
+        let step = 1;
+        const tick = () => {
+          numEl.textContent = formatDigits(step, lang);
+          numEl.classList.remove("pop"); void numEl.offsetWidth; numEl.classList.add("pop");
+          sound.playCountdownStep(4 - step);
+          if (step >= 3) { setTimeout(() => { overlay.classList.add("hidden"); startNow(); }, 650); }
+          else { step += 1; setTimeout(tick, 750); }
+        };
+        tick();
+      }
+
+      document.querySelectorAll("#diff-group .seg-btn").forEach((b) => b.addEventListener("click", () => {
+        diff = b.dataset.diff;
+        document.querySelectorAll("#diff-group .seg-btn").forEach((x) => x.classList.toggle("active", x === b));
+      }));
+      document.getElementById("start-btn").addEventListener("click", () => showTutorial("baggage", TUTORIAL_STEPS, lang, runCountdownAndStart, false));
+      document.getElementById("help-tut-btn").addEventListener("click", () => showTutorial("baggage", TUTORIAL_STEPS, lang, () => {}, true));
+      document.getElementById("quit-btn").addEventListener("click", endGame);
+      document.getElementById("retry-btn").addEventListener("click", () => { document.getElementById("result-dialog-overlay").classList.add("hidden"); runCountdownAndStart(); });
+      document.querySelectorAll("#theme-switcher .theme-dot").forEach((b) => b.addEventListener("click", () => applyTheme(b.dataset.theme)));
+      document.querySelectorAll("#lang-switcher .lang-btn").forEach((b) => b.addEventListener("click", () => applyLanguage(b.dataset.lang)));
+      const soundBtn = document.getElementById("sound-toggle-btn");
+      soundBtn.textContent = sound.isMuted() ? "🔇" : "🔊";
+      soundBtn.addEventListener("click", () => { soundBtn.textContent = sound.toggleMute() ? "🔇" : "🔊"; });
+      applyTheme(localStorage.getItem(THEME_KEY) || "midnight");
+      applyLanguage(lang);
+      bindFullscreenButton("fullscreen-toggle-btn");
+      registerPWA();
+    })();
+  </script>
+</body>
+</html>

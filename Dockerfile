@@ -9,7 +9,7 @@ ENV QUIZ_DATA_DIR=/app/data
 # Copy server and static web assets (no external runtime dependencies required)
 COPY package.json ./
 COPY server.js ./
-COPY index.html dashboard.html multiplication.html addition.html duel.html ./
+COPY *.html ./
 COPY style.css shared.js app.js addition.js manifest.json sw.js ./
 COPY icons ./icons
 

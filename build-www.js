@@ -7,8 +7,25 @@ const WWW_DIR = path.join(ROOT, "www");
 const FILES = [
   "index.html",
   "dashboard.html",
+  "math.html",
   "multiplication.html",
   "addition.html",
+  "raindrops.html",
+  "chalkboard.html",
+  "squares.html",
+  "estimation.html",
+  "speed.html",
+  "speedmatch.html",
+  "lowpop.html",
+  "crazyfeet.html",
+  "mustsort.html",
+  "speedpack.html",
+  "memory.html",
+  "memorymatrix.html",
+  "nback.html",
+  "pathreverse.html",
+  "missing.html",
+  "baggage.html",
   "duel.html",
   "style.css",
   "shared.js",
@@ -18,11 +35,21 @@ const FILES = [
   "sw.js",
 ];
 
+function copyDirRecursive(srcDir, dstDir) {
+  if (!fs.existsSync(srcDir)) return;
+  fs.mkdirSync(dstDir, { recursive: true });
+  for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
+    const s = path.join(srcDir, entry.name);
+    const d = path.join(dstDir, entry.name);
+    if (entry.isDirectory()) copyDirRecursive(s, d);
+    else fs.copyFileSync(s, d);
+  }
+}
+
 if (fs.existsSync(WWW_DIR)) {
   fs.rmSync(WWW_DIR, { recursive: true, force: true });
 }
 fs.mkdirSync(WWW_DIR, { recursive: true });
-fs.mkdirSync(path.join(WWW_DIR, "icons"), { recursive: true });
 
 for (const file of FILES) {
   const src = path.join(ROOT, file);
@@ -31,9 +58,5 @@ for (const file of FILES) {
   }
 }
 
-const iconSrc = path.join(ROOT, "icons", "app-icon.svg");
-if (fs.existsSync(iconSrc)) {
-  fs.copyFileSync(iconSrc, path.join(WWW_DIR, "icons", "app-icon.svg"));
-}
-
-console.log("Synced web assets to www/");
+copyDirRecursive(path.join(ROOT, "icons"), path.join(WWW_DIR, "icons"));
+console.log("Synced web assets and icons to www/");

@@ -12,7 +12,7 @@
       pageTitle: "اختبار جدول الضرب السريع",
       appTitle: "اختبار جدول الضرب",
       appSubtitle: "تحدي السرعة والتركيز بدون الضغط على Enter",
-      backHome: "→ الرئيسية (اختبارات الذكاء)",
+      backHome: "→ ألعاب الحساب",
       themeMidnight: "سماوي",
       themeDaylight: "نهاري",
       themeEmerald: "زمردي",
@@ -87,7 +87,7 @@
       pageTitle: "Fast Multiplication & Division Quiz",
       appTitle: "Multiplication Quiz",
       appSubtitle: "Speed & focus challenge — no Enter key needed",
-      backHome: "← Home (Intelligence Tests)",
+      backHome: "← Math Games",
       themeMidnight: "Ocean",
       themeDaylight: "Daylight",
       themeEmerald: "Emerald",
@@ -617,6 +617,7 @@
       correctCount: 0,
       wrongCount: 0,
       timeoutCount: 0,
+      comboStreak: 0,
       rawInput: "",
       locked: true,
       questionStartTime: 0,
@@ -646,6 +647,9 @@
       countdownNumberEl.classList.remove("pop");
       void countdownNumberEl.offsetWidth;
       countdownNumberEl.classList.add("pop");
+      if (window.QuizPlatform && window.QuizPlatform.sound.playCountdownStep) {
+        window.QuizPlatform.sound.playCountdownStep(4 - num);
+      }
     }
 
     showStep(step);
@@ -766,6 +770,7 @@
 
     const q = quizState.questions[quizState.currentIndex];
     quizState.timeoutCount++;
+    quizState.comboStreak = 0;
     quizState.results.push({
       ...q,
       userAnswer: null,
@@ -822,12 +827,17 @@
 
     if (isCorrect) {
       quizState.correctCount++;
-      if (window.QuizPlatform) window.QuizPlatform.sound.playCorrect();
+      quizState.comboStreak = (quizState.comboStreak || 0) + 1;
+      if (window.QuizPlatform) {
+        if (window.QuizPlatform.sound.playCombo) window.QuizPlatform.sound.playCombo(quizState.comboStreak);
+        else window.QuizPlatform.sound.playCorrect();
+      }
       questionStage.classList.add("flash-correct");
       feedbackBadge.textContent = isAr ? "صحيح ✓" : "Correct ✓";
       feedbackBadge.className = "feedback-badge correct";
     } else {
       quizState.wrongCount++;
+      quizState.comboStreak = 0;
       if (window.QuizPlatform) window.QuizPlatform.sound.playWrong();
       questionStage.classList.add("flash-wrong");
       feedbackBadge.textContent = isAr
@@ -938,6 +948,13 @@
     const pctSign = isAr ? "٪" : "%";
 
     dialogTitleEl.textContent = config.playerName;
+    if (window.QuizPlatform) {
+      const stars = window.QuizPlatform.getStarCount(percent);
+      const starsBox = document.getElementById("dialog-stars");
+      if (starsBox) starsBox.innerHTML = window.QuizPlatform.renderStarsHtml(stars);
+      window.QuizPlatform.sound.playStars(stars);
+      if (percent >= 80 || stars === 3) window.QuizPlatform.launchConfetti();
+    }
     dialogScoreValueEl.textContent = `${formatDigits(correct)} / ${formatDigits(total)}`;
     dialogPercentEl.textContent = `${formatDigits(percent)}${pctSign}`;
     dialogPassBadgeEl.textContent = isAr
@@ -1259,7 +1276,27 @@
     renderReviewList();
   });
 
-  startBtn.addEventListener("click", () => startQuiz());
+  const MUL_TUTORIAL = [
+    { icon: "🎯", titleAr: "اختر الجداول والنوع", titleEn: "Pick Tables & Mode", descAr: "حدد جداول الضرب أو القسمة وسرعة كل سؤال.", descEn: "Choose tables, multiply/divide mode, and seconds per question." },
+    { icon: "⚡", titleAr: "إجابة فورية بدون Enter", titleEn: "Auto-Accept Answer", descAr: "اكتب الرقم وسيتم التحقق منه فوراً عند اكتمال الخانات.", descEn: "Type digits and answers submit automatically with no Enter needed." },
+    { icon: "🔥", titleAr: "ارفع الكومبو والنجوم", titleEn: "Combo & Stars", descAr: "كل إجابة متتالية ترفع النغمة وتمنحك ٣ نجوم عند ٨٥٪+.", descEn: "Consecutive hits pitch up your combo sound and earn up to 3 stars!" }
+  ];
+
+  startBtn.addEventListener("click", () => {
+    if (window.QuizPlatform && window.QuizPlatform.showTutorial) {
+      window.QuizPlatform.showTutorial("multiplication", MUL_TUTORIAL, config.lang, () => startQuiz(), false);
+    } else {
+      startQuiz();
+    }
+  });
+  const helpTutBtn = document.getElementById("help-tut-btn");
+  if (helpTutBtn) {
+    helpTutBtn.addEventListener("click", () => {
+      if (window.QuizPlatform && window.QuizPlatform.showTutorial) {
+        window.QuizPlatform.showTutorial("multiplication", MUL_TUTORIAL, config.lang, () => {}, true);
+      }
+    });
+  }
 
   document.getElementById("quit-btn").addEventListener("click", () => {
     clearTimers();

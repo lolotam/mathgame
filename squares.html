@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0284c7" />
+  <title>Mathgame — مربعات المجموع</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">🟦</span>
+          <div>
+            <h1 data-i18n="gameTitle">مربعات المجموع</h1>
+            <p class="subtitle" data-i18n="gameSub">اختر المربعات التي يساوي مجموعها الرقم الهدف بأسرع وقت</p>
+          </div>
+        </div>
+
+        <div class="header-actions-row">
+          <a href="math.html" class="back-home-link" data-i18n="backMath">→ ألعاب الحساب</a>
+          <button type="button" id="help-tut-btn" class="chip-btn" title="شرح">❓</button>
+          <button type="button" id="sound-toggle-btn" class="chip-btn">🔊</button>
+          <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn">⛶</button>
+          <div class="lang-switcher" id="lang-switcher">
+            <button type="button" class="lang-btn active" data-lang="ar">عربي</button>
+            <button type="button" class="lang-btn" data-lang="en">English</button>
+          </div>
+          <div class="theme-switcher" id="theme-switcher">
+            <button type="button" class="theme-dot active" data-theme="midnight"><span class="dot-swatch" style="background: linear-gradient(135deg, #38bdf8, #4f46e5)"></span></button>
+            <button type="button" class="theme-dot" data-theme="daylight"><span class="dot-swatch" style="background: linear-gradient(135deg, #f8fafc, #2563eb)"></span></button>
+            <button type="button" class="theme-dot" data-theme="emerald"><span class="dot-swatch" style="background: linear-gradient(135deg, #10b981, #065f46)"></span></button>
+            <button type="button" class="theme-dot" data-theme="sunset"><span class="dot-swatch" style="background: linear-gradient(135deg, #fb7185, #f59e0b)"></span></button>
+            <button type="button" class="theme-dot" data-theme="violet"><span class="dot-swatch" style="background: linear-gradient(135deg, #a855f7, #06b6d4)"></span></button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="setup-view" class="card">
+      <div class="controls-grid">
+        <div class="control-block">
+          <span class="control-label" data-i18n="diffLabel">المستوى</span>
+          <div class="seg-group" id="diff-group">
+            <button type="button" class="seg-btn active" data-diff="easy" data-i18n="diffEasy">سهل (أرقام ٢–٩)</button>
+            <button type="button" class="seg-btn" data-diff="medium" data-i18n="diffMed">متوسط (أرقام ٣–١٨)</button>
+            <button type="button" class="seg-btn" data-diff="hard" data-i18n="diffHard">متقدم (أرقام ٥–٢٨)</button>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:16px">
+        <button type="button" id="start-btn" class="primary-btn" data-i18n="startBtn">ابدأ التحدي 🟦</button>
+      </div>
+    </main>
+
+    <main id="play-view" class="card hidden">
+      <div class="quiz-topbar">
+        <div class="hud-stats">
+          <span class="stat-pill"><span data-i18n="timeLabel">الوقت:</span> <strong id="hud-time">60</strong></span>
+          <span class="stat-pill"><span data-i18n="solvedLabel">جولات:</span> <strong id="hud-solved">0</strong></span>
+          <span class="combo-pill" id="hud-combo">🔥 ×0</span>
+        </div>
+        <button type="button" id="quit-btn" class="ghost-btn compact-btn" data-i18n="quitBtn">إنهاء</button>
+      </div>
+
+      <div class="squares-target-box">
+        <span class="stat-label" data-i18n="targetLabel">الرقم الهدف المطلوب جمعه</span>
+        <strong class="squares-target-num" id="target-num">0</strong>
+        <span class="subtitle" id="current-sum-hint"></span>
+      </div>
+
+      <div class="squares-grid" id="squares-grid" dir="ltr"></div>
+
+      <div style="text-align:center">
+        <button type="button" id="clear-sel-btn" class="ghost-btn compact-btn" data-i18n="clearBtn">مسح الاختيار</button>
+      </div>
+    </main>
+  </div>
+
+  <div id="countdown-overlay" class="countdown-overlay hidden">
+    <div class="countdown-card">
+      <div class="countdown-label" data-i18n="readyMsg">استعد...</div>
+      <div class="countdown-number" id="countdown-num">3</div>
+    </div>
+  </div>
+
+  <div id="result-dialog-overlay" class="dialog-overlay hidden">
+    <div class="dialog-card">
+      <h2 id="res-title" style="text-align:center;margin-bottom:6px" data-i18n="doneTitle">أحسنت! انتهى الوقت</h2>
+      <div id="res-stars"></div>
+      <div class="results-summary-grid" id="res-summary" style="margin-bottom:14px"></div>
+      <div id="res-reward" class="reward-banner hidden"></div>
+      <div class="dialog-actions" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+        <button type="button" id="retry-btn" class="primary-btn compact-btn" data-i18n="retryBtn">العب مجدداً</button>
+        <a href="math.html" class="ghost-btn compact-btn" data-i18n="backMath">→ ألعاب الحساب</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { sound, formatDigits, api, getAuthToken, registerPWA, bindFullscreenButton, getStarCount, renderStarsHtml, launchConfetti, showTutorial } = window.QuizPlatform;
+      const THEME_KEY = "mul_quiz_theme_v1";
+      const LANG_KEY = "mul_quiz_lang_v1";
+
+      const I18N = {
+        ar: {
+          pageTitle: "Mathgame — مربعات المجموع",
+          gameTitle: "مربعات المجموع",
+          gameSub: "اختر المربعات التي يساوي مجموعها الرقم الهدف بأسرع وقت",
+          backMath: "→ ألعاب الحساب",
+          diffLabel: "المستوى",
+          diffEasy: "سهل (أرقام ٢–٩)",
+          diffMed: "متوسط (أرقام ٣–١٨)",
+          diffHard: "متقدم (أرقام ٥–٢٨)",
+          startBtn: "ابدأ التحدي 🟦",
+          timeLabel: "الوقت:",
+          solvedLabel: "جولات:",
+          quitBtn: "إنهاء",
+          targetLabel: "الرقم الهدف المطلوب جمعه",
+          sumHint: "المجموع المختار الآن: {val}",
+          clearBtn: "مسح الاختيار",
+          readyMsg: "استعد...",
+          doneTitle: "أحسنت! انتهى الوقت",
+          retryBtn: "العب مجدداً",
+          statSolved: "جولات صحيحة",
+          statWrong: "محاولات زائدة",
+          statCombo: "أعلى كومبو",
+          statAcc: "الدقة",
+          rewardFmt: "+{pts} نقطة • +{gems} 💎"
+        },
+        en: {
+          pageTitle: "Mathgame — Sum Squares",
+          gameTitle: "Sum Squares",
+          gameSub: "Tap the tiles whose numbers add up to the target",
+          backMath: "← Math Games",
+          diffLabel: "Difficulty",
+          diffEasy: "Easy (2–9)",
+          diffMed: "Medium (3–18)",
+          diffHard: "Hard (5–28)",
+          startBtn: "Start Game 🟦",
+          timeLabel: "Time:",
+          solvedLabel: "Solved:",
+          quitBtn: "Finish",
+          targetLabel: "Target Sum",
+          sumHint: "Selected Sum: {val}",
+          clearBtn: "Clear Selection",
+          readyMsg: "Get Ready...",
+          doneTitle: "Time's Up!",
+          retryBtn: "Play Again",
+          statSolved: "Puzzles Solved",
+          statWrong: "Overflows",
+          statCombo: "Max Combo",
+          statAcc: "Accuracy",
+          rewardFmt: "+{pts} pts • +{gems} 💎"
+        }
+      };
+
+      const TUTORIAL_STEPS = [
+        { icon: "🎯", titleAr: "اقرأ الهدف", titleEn: "See Target", descAr: "يظهر رقم هدف كبير أعلى الشبكة.", descEn: "A large target number appears above the 3×3 grid." },
+        { icon: "🟦", titleAr: "اضغط المربعات", titleEn: "Tap Tiles", descAr: "اختر مربعين أو أكثر يساوي مجموعهم الرقم الهدف.", descEn: "Tap 2 or more tiles that sum up to the target." },
+        { icon: "⚡", titleAr: "تأكيد تلقائي", titleEn: "Auto Match", descAr: "بمجرد الوصول للهدف تُحسب الإجابة فوراً وتنتقل للتالي!", descEn: "As soon as your sum hits the target, it advances automatically!" }
+      ];
+
+      let lang = localStorage.getItem(LANG_KEY) === "en" ? "en" : "ar";
+      let diff = "easy";
+      let running = false;
+      let locked = false;
+      let timeLeft = 60;
+      let solved = 0;
+      let overflows = 0;
+      let combo = 0;
+      let maxCombo = 0;
+      let tiles = [];
+      let selectedIdx = new Set();
+      let targetSum = 0;
+      let secTimer = null;
+      let details = [];
+
+      function t(k) { return I18N[lang][k] || k; }
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        localStorage.setItem(THEME_KEY, theme);
+        document.querySelectorAll("#theme-switcher .theme-dot").forEach((b) => b.classList.toggle("active", b.dataset.theme === theme));
+      }
+
+      function applyLanguage(newLang) {
+        lang = newLang === "en" ? "en" : "ar";
+        localStorage.setItem(LANG_KEY, lang);
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+        document.title = t("pageTitle");
+        document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+        document.querySelectorAll("#lang-switcher .lang-btn").forEach((b) => b.classList.toggle("active", b.dataset.lang === lang));
+        renderBoard();
+        updateHud();
+      }
+
+      function generateBoard() {
+        locked = false;
+        selectedIdx = new Set();
+        const minN = diff === "easy" ? 2 : diff === "medium" ? 3 : 5;
+        const maxN = diff === "easy" ? 9 : diff === "medium" ? 18 : 28;
+        tiles = Array.from({ length: 9 }, () => minN + Math.floor(Math.random() * (maxN - minN + 1)));
+        // Guarantee a valid subset of 2 or 3 tiles
+        const pickCount = diff === "hard" ? 3 : (Math.random() < 0.6 ? 2 : 3);
+        const indices = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5).slice(0, pickCount);
+        targetSum = indices.reduce((s, i) => s + tiles[i], 0);
+        renderBoard();
+      }
+
+      function currentSum() {
+        let s = 0;
+        selectedIdx.forEach((i) => { s += tiles[i]; });
+        return s;
+      }
+
+      function renderBoard() {
+        document.getElementById("target-num").textContent = formatDigits(targetSum, lang);
+        document.getElementById("current-sum-hint").textContent = formatDigits(t("sumHint").replace("{val}", currentSum()), lang);
+        const grid = document.getElementById("squares-grid");
+        grid.innerHTML = tiles.map((val, idx) => `
+          <button type="button" class="square-tile ${selectedIdx.has(idx) ? "selected" : ""}" data-idx="${idx}">${formatDigits(val, lang)}</button>
+        `).join("");
+        grid.querySelectorAll(".square-tile").forEach((btn) => {
+          btn.addEventListener("click", () => toggleTile(Number(btn.dataset.idx)));
+        });
+      }
+
+      function updateHud() {
+        document.getElementById("hud-time").textContent = formatDigits(timeLeft, lang);
+        document.getElementById("hud-solved").textContent = formatDigits(solved, lang);
+        document.getElementById("hud-combo").textContent = `🔥 ×${formatDigits(combo, lang)}`;
+      }
+
+      function toggleTile(idx) {
+        if (!running || locked) return;
+        if (selectedIdx.has(idx)) selectedIdx.delete(idx);
+        else selectedIdx.add(idx);
+        const sum = currentSum();
+        renderBoard();
+
+        if (sum === targetSum && selectedIdx.size > 0) {
+          locked = true;
+          const chosen = Array.from(selectedIdx).map((i) => tiles[i]);
+          details.push({ prompt: `Sum -> ${targetSum}`, expected: targetSum, userAnswer: chosen.join("+"), status: "correct" });
+          solved += 1;
+          combo += 1;
+          if (combo > maxCombo) maxCombo = combo;
+          sound.playCombo(combo);
+          updateHud();
+          setTimeout(() => { if (running) generateBoard(); }, 220);
+        } else if (sum > targetSum) {
+          overflows += 1;
+          combo = 0;
+          sound.playWrong();
+          selectedIdx.clear();
+          updateHud();
+          setTimeout(renderBoard, 180);
+        }
+      }
+
+      async function endGame() {
+        running = false;
+        clearInterval(secTimer);
+        const total = Math.max(1, solved + overflows);
+        const percent = Math.round((solved / total) * 100);
+        const stars = solved === 0 ? 0 : Math.max(getStarCount(percent), solved >= 8 ? 3 : solved >= 5 ? 2 : 1);
+
+        document.getElementById("play-view").classList.add("hidden");
+        document.getElementById("res-stars").innerHTML = renderStarsHtml(stars);
+        document.getElementById("res-summary").innerHTML = `
+          <div class="stat-box"><span class="stat-label">${t("statSolved")}</span><strong class="stat-value">${formatDigits(solved, lang)}</strong></div>
+          <div class="stat-box"><span class="stat-label">${t("statWrong")}</span><strong class="stat-value">${formatDigits(overflows, lang)}</strong></div>
+          <div class="stat-box"><span class="stat-label">${t("statCombo")}</span><strong class="stat-value">🔥 ${formatDigits(maxCombo, lang)}</strong></div>
+          <div class="stat-box"><span class="stat-label">${t("statAcc")}</span><strong class="stat-value">${formatDigits(percent, lang)}%</strong></div>
+        `;
+        document.getElementById("result-dialog-overlay").classList.remove("hidden");
+        sound.playStars(stars);
+        if (percent >= 80 || stars === 3) launchConfetti();
+
+        const rewardEl = document.getElementById("res-reward");
+        rewardEl.classList.add("hidden");
+        if (getAuthToken() && solved > 0) {
+          try {
+            const pts = solved * 2 + maxCombo;
+            const gems = Math.max(1, Math.floor(solved / 4) + (stars === 3 ? 2 : 0));
+            const res = await api("/api/attempts", {
+              method: "POST",
+              body: {
+                quizType: "math_squares",
+                modeLabel: diff,
+                total,
+                correct: solved,
+                wrong: overflows,
+                timeout: 0,
+                percent,
+                avgSec: Number((60 / total).toFixed(2)),
+                secondsPerQuestion: 60,
+                pointsEarned: pts,
+                gemsEarned: gems,
+                details: details.slice(0, 30)
+              }
+            });
+            rewardEl.textContent = formatDigits(t("rewardFmt").replace("{pts}", res.pointsEarned).replace("{gems}", res.gemsEarned), lang);
+            rewardEl.classList.remove("hidden");
+          } catch {}
+        }
+      }
+
+      function startNow() {
+        document.getElementById("setup-view").classList.add("hidden");
+        document.getElementById("result-dialog-overlay").classList.add("hidden");
+        document.getElementById("play-view").classList.remove("hidden");
+        timeLeft = 60;
+        solved = 0;
+        overflows = 0;
+        combo = 0;
+        maxCombo = 0;
+        details = [];
+        running = true;
+        generateBoard();
+        updateHud();
+        secTimer = setInterval(() => {
+          timeLeft -= 1;
+          updateHud();
+          if (timeLeft <= 0) endGame();
+        }, 1000);
+      }
+
+      function runCountdownAndStart() {
+        const overlay = document.getElementById("countdown-overlay");
+        const numEl = document.getElementById("countdown-num");
+        overlay.classList.remove("hidden");
+        let step = 3;
+        const tick = () => {
+          numEl.textContent = formatDigits(step, lang);
+          numEl.classList.remove("pop");
+          void numEl.offsetWidth;
+          numEl.classList.add("pop");
+          sound.playCountdownStep(step);
+          if (step <= 1) {
+            setTimeout(() => {
+              overlay.classList.add("hidden");
+              startNow();
+            }, 650);
+          } else {
+            step -= 1;
+            setTimeout(tick, 750);
+          }
+        };
+        tick();
+      }
+
+      document.getElementById("clear-sel-btn").addEventListener("click", () => {
+        selectedIdx.clear();
+        renderBoard();
+      });
+
+      document.querySelectorAll("#diff-group .seg-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          diff = b.dataset.diff;
+          document.querySelectorAll("#diff-group .seg-btn").forEach((x) => x.classList.toggle("active", x === b));
+        });
+      });
+
+      document.getElementById("start-btn").addEventListener("click", () => {
+        showTutorial("squares", TUTORIAL_STEPS, lang, runCountdownAndStart, false);
+      });
+      document.getElementById("help-tut-btn").addEventListener("click", () => {
+        showTutorial("squares", TUTORIAL_STEPS, lang, () => {}, true);
+      });
+      document.getElementById("quit-btn").addEventListener("click", endGame);
+      document.getElementById("retry-btn").addEventListener("click", () => {
+        document.getElementById("result-dialog-overlay").classList.add("hidden");
+        runCountdownAndStart();
+      });
+
+      document.querySelectorAll("#theme-switcher .theme-dot").forEach((b) => b.addEventListener("click", () => applyTheme(b.dataset.theme)));
+      document.querySelectorAll("#lang-switcher .lang-btn").forEach((b) => b.addEventListener("click", () => applyLanguage(b.dataset.lang)));
+      const soundBtn = document.getElementById("sound-toggle-btn");
+      soundBtn.textContent = sound.isMuted() ? "🔇" : "🔊";
+      soundBtn.addEventListener("click", () => { soundBtn.textContent = sound.toggleMute() ? "🔇" : "🔊"; });
+
+      applyTheme(localStorage.getItem(THEME_KEY) || "midnight");
+      applyLanguage(lang);
+      bindFullscreenButton("fullscreen-toggle-btn");
+      registerPWA();
+    })();
+  </script>
+</body>
+</html>

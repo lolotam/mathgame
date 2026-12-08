@@ -117,6 +117,14 @@
           />
         </div>
 
+        <div class="form-field hidden" id="role-field">
+          <label data-i18n="roleLabel">نوع الحساب</label>
+          <div class="pill-group" id="role-group">
+            <button type="button" class="pill-btn active" data-role="student" data-i18n="roleStudent">🎓 طالب / متسابق</button>
+            <button type="button" class="pill-btn" data-role="supervisor" data-i18n="roleSupervisor">👨‍🏫 ولي أمر / معلم</button>
+          </div>
+        </div>
+
         <div class="form-field">
           <label for="auth-password" data-i18n="passwordLabel">كلمة المرور</label>
           <input
@@ -187,8 +195,11 @@
           tabLogin: "تسجيل الدخول",
           tabRegister: "إنشاء حساب جديد",
           usernameLabel: "اسم المستخدم (حروف إنجليزية وأرقام فقط)",
-          displayNameLabel: "اسم الطالب الظاهر في لوحة الشرف",
+          displayNameLabel: "الاسم الظاهر",
           displayNamePlaceholder: "مثال: أحمد محمد",
+          roleLabel: "نوع الحساب",
+          roleStudent: "🎓 طالب / متسابق",
+          roleSupervisor: "👨‍🏫 ولي أمر / معلم",
           passwordLabel: "كلمة المرور",
           loginSubmit: "دخول إلى لوحتي",
           registerSubmit: "إنشاء الحساب والبدء",
@@ -212,8 +223,11 @@
           tabLogin: "Login",
           tabRegister: "Create Account",
           usernameLabel: "Username (English letters & numbers only)",
-          displayNameLabel: "Display Name on Leaderboard",
+          displayNameLabel: "Display Name",
           displayNamePlaceholder: "e.g. Ahmed Mohamed",
+          roleLabel: "Account Role",
+          roleStudent: "🎓 Student / Competitor",
+          roleSupervisor: "👨‍🏫 Parent / Teacher",
           passwordLabel: "Password",
           loginSubmit: "Enter My Dashboard",
           registerSubmit: "Create Account & Start",
@@ -227,12 +241,14 @@
 
       let currentLang = localStorage.getItem(LANG_KEY) || "ar";
       let authMode = "login";
+      let selectedRole = "student";
 
       const authCard = document.getElementById("auth-card");
       const loggedBanner = document.getElementById("logged-in-banner");
       const authForm = document.getElementById("auth-form");
       const usernameInput = document.getElementById("auth-username");
       const displayNameField = document.getElementById("display-name-field");
+      const roleField = document.getElementById("role-field");
       const displayNameInput = document.getElementById("auth-displayname");
       const passwordInput = document.getElementById("auth-password");
       const authError = document.getElementById("auth-error");
@@ -347,12 +363,21 @@
         }
       }
 
+      document.querySelectorAll("#role-group .pill-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#role-group .pill-btn").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          selectedRole = btn.dataset.role;
+        });
+      });
+
       document.querySelectorAll(".auth-tab").forEach((tab) => {
         tab.addEventListener("click", () => {
           authMode = tab.dataset.tab;
           document.querySelectorAll(".auth-tab").forEach((t) => t.classList.remove("active"));
           tab.classList.add("active");
           displayNameField.classList.toggle("hidden", authMode === "login");
+          roleField.classList.toggle("hidden", authMode === "login");
           authError.classList.add("hidden");
           const dict = I18N[currentLang];
           authSubmitBtn.textContent = authMode === "login" ? dict.loginSubmit : dict.registerSubmit;
@@ -380,7 +405,7 @@
           const payload =
             authMode === "login"
               ? { username, password }
-              : { username, displayName, password };
+              : { username, displayName, password, role: selectedRole };
           const data = await api(endpoint, {
             method: "POST",
             body: JSON.stringify(payload),

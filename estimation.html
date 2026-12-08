@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0284c7" />
+  <title>Mathgame — التقدير الذكي</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">🎯</span>
+          <div>
+            <h1 data-i18n="gameTitle">التقدير الذكي</h1>
+            <p class="subtitle" data-i18n="gameSub">قدّر مجموع الأعداد بسرعة بدون آلة حاسبة وحرّك المؤشر لأقرب قيمة</p>
+          </div>
+        </div>
+
+        <div class="header-actions-row">
+          <a href="math.html" class="back-home-link" data-i18n="backMath">→ ألعاب الحساب</a>
+          <button type="button" id="help-tut-btn" class="chip-btn" title="شرح">❓</button>
+          <button type="button" id="sound-toggle-btn" class="chip-btn">🔊</button>
+          <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn">⛶</button>
+          <div class="lang-switcher" id="lang-switcher">
+            <button type="button" class="lang-btn active" data-lang="ar">عربي</button>
+            <button type="button" class="lang-btn" data-lang="en">English</button>
+          </div>
+          <div class="theme-switcher" id="theme-switcher">
+            <button type="button" class="theme-dot active" data-theme="midnight"><span class="dot-swatch" style="background: linear-gradient(135deg, #38bdf8, #4f46e5)"></span></button>
+            <button type="button" class="theme-dot" data-theme="daylight"><span class="dot-swatch" style="background: linear-gradient(135deg, #f8fafc, #2563eb)"></span></button>
+            <button type="button" class="theme-dot" data-theme="emerald"><span class="dot-swatch" style="background: linear-gradient(135deg, #10b981, #065f46)"></span></button>
+            <button type="button" class="theme-dot" data-theme="sunset"><span class="dot-swatch" style="background: linear-gradient(135deg, #fb7185, #f59e0b)"></span></button>
+            <button type="button" class="theme-dot" data-theme="violet"><span class="dot-swatch" style="background: linear-gradient(135deg, #a855f7, #06b6d4)"></span></button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="setup-view" class="card">
+      <div class="controls-grid">
+        <div class="control-block">
+          <span class="control-label" data-i18n="diffLabel">المستوى</span>
+          <div class="seg-group" id="diff-group">
+            <button type="button" class="seg-btn active" data-diff="easy" data-i18n="diffEasy">سهل (٤ أرقام بسيطة)</button>
+            <button type="button" class="seg-btn" data-diff="medium" data-i18n="diffMed">متوسط (٥ أرقام)</button>
+            <button type="button" class="seg-btn" data-diff="hard" data-i18n="diffHard">متقدم (٦ أرقام كبيرة)</button>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:16px">
+        <button type="button" id="start-btn" class="primary-btn" data-i18n="startBtn">ابدأ التقدير 🎯</button>
+      </div>
+    </main>
+
+    <main id="play-view" class="card hidden">
+      <div class="quiz-topbar">
+        <div class="hud-stats">
+          <span class="stat-pill"><span data-i18n="roundLabel">الجولة:</span> <strong id="hud-round">1 / 8</strong></span>
+          <span class="stat-pill"><span data-i18n="timeLabel">الوقت:</span> <strong id="hud-time">12</strong></span>
+          <span class="combo-pill" id="hud-combo">🔥 ×0</span>
+        </div>
+        <button type="button" id="quit-btn" class="ghost-btn compact-btn" data-i18n="quitBtn">إنهاء</button>
+      </div>
+
+      <div class="squares-target-box">
+        <span class="stat-label" data-i18n="exprLabel">قدّر المجموع التقريبي لهذه الأعداد</span>
+        <div id="est-numbers" dir="ltr" style="font-size:clamp(1.35rem,4vw,2rem);font-weight:900;margin:10px 0;line-height:1.5;color:var(--text-strong);"></div>
+      </div>
+
+      <div class="est-slider-wrap">
+        <div style="font-size:0.9rem;color:var(--text-muted);" data-i18n="yourEst">تقديرك المختار:</div>
+        <div id="est-guess-val" style="font-size:2.4rem;font-weight:900;color:var(--primary);margin:4px 0;">0</div>
+        <input id="est-slider" class="est-range" type="range" min="0" max="200" step="5" value="100" />
+        <div style="display:flex;justify-content:space-between;font-size:0.85rem;color:var(--text-muted);font-weight:800;" dir="ltr">
+          <span id="est-min-lbl">0</span>
+          <span id="est-mid-lbl">100</span>
+          <span id="est-max-lbl">200</span>
+        </div>
+        <div style="margin-top:16px">
+          <button type="button" id="confirm-btn" class="primary-btn" data-i18n="confirmBtn">تأكيد التقدير ✓</button>
+        </div>
+      </div>
+
+      <p id="round-feedback" class="feedback-banner hidden" style="margin-top:14px"></p>
+    </main>
+  </div>
+
+  <div id="countdown-overlay" class="countdown-overlay hidden">
+    <div class="countdown-card">
+      <div class="countdown-label" data-i18n="readyMsg">استعد...</div>
+      <div class="countdown-number" id="countdown-num">3</div>
+    </div>
+  </div>
+
+  <div id="result-dialog-overlay" class="dialog-overlay hidden">
+    <div class="dialog-card">
+      <h2 id="res-title" style="text-align:center;margin-bottom:6px" data-i18n="doneTitle">نتيجة التقدير الذكي</h2>
+      <div id="res-stars"></div>
+      <div class="results-summary-grid" id="res-summary" style="margin-bottom:14px"></div>
+      <div id="res-reward" class="reward-banner hidden"></div>
+      <div class="dialog-actions" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+        <button type="button" id="retry-btn" class="primary-btn compact-btn" data-i18n="retryBtn">العب مجدداً</button>
+        <a href="math.html" class="ghost-btn compact-btn" data-i18n="backMath">→ ألعاب الحساب</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { sound, formatDigits, api, getAuthToken, registerPWA, bindFullscreenButton, getStarCount, renderStarsHtml, launchConfetti, showTutorial } = window.QuizPlatform;
+      const THEME_KEY = "mul_quiz_theme_v1";
+      const LANG_KEY = "mul_quiz_lang_v1";
+
+      const I18N = {
+        ar: {
+          pageTitle: "Mathgame — التقدير الذكي",
+          gameTitle: "التقدير الذكي",
+          gameSub: "قدّر مجموع الأعداد بسرعة بدون آلة حاسبة وحرّك المؤشر لأقرب قيمة",
+          backMath: "→ ألعاب الحساب",
+          diffLabel: "المستوى",
+          diffEasy: "سهل (٤ أرقام بسيطة)",
+          diffMed: "متوسط (٥ أرقام)",
+          diffHard: "متقدم (٦ أرقام كبيرة)",
+          startBtn: "ابدأ التقدير 🎯",
+          roundLabel: "الجولة:",
+          timeLabel: "الوقت:",
+          quitBtn: "إنهاء",
+          exprLabel: "قدّر المجموع التقريبي لهذه الأعداد",
+          yourEst: "تقديرك المختار:",
+          confirmBtn: "تأكيد التقدير ✓",
+          readyMsg: "استعد...",
+          doneTitle: "نتيجة التقدير الذكي",
+          retryBtn: "العب مجدداً",
+          fbPerfect: "🎯 دقة مذهلة! الناتج الحقيقي {exact} (تقديرك {guess} — دقة {acc}%)",
+          fbGood: "👏 قريب جداً! الناتج الحقيقي {exact} (تقديرك {guess} — دقة {acc}%)",
+          fbMiss: "المجموع الدقيق كان {exact} (دقة {acc}%)",
+          statRounds: "جولات مقبولة",
+          statMissed: "جولات بعيدة",
+          statCombo: "أعلى كومبو",
+          statAcc: "متوسط الدقة",
+          rewardFmt: "+{pts} نقطة • +{gems} 💎"
+        },
+        en: {
+          pageTitle: "Mathgame — Smart Estimation",
+          gameTitle: "Smart Estimation",
+          gameSub: "Estimate the sum mentally and slide to the closest value",
+          backMath: "← Math Games",
+          diffLabel: "Difficulty",
+          diffEasy: "Easy (4 small numbers)",
+          diffMed: "Medium (5 numbers)",
+          diffHard: "Hard (6 large numbers)",
+          startBtn: "Start Estimation 🎯",
+          roundLabel: "Round:",
+          timeLabel: "Time:",
+          quitBtn: "Finish",
+          exprLabel: "Estimate the approximate sum",
+          yourEst: "Your Estimate:",
+          confirmBtn: "Confirm Estimate ✓",
+          readyMsg: "Get Ready...",
+          doneTitle: "Estimation Results",
+          retryBtn: "Play Again",
+          fbPerfect: "🎯 Bullseye! Exact sum: {exact} (Yours: {guess} — {acc}%)",
+          fbGood: "👏 Very close! Exact sum: {exact} (Yours: {guess} — {acc}%)",
+          fbMiss: "Exact sum was {exact} ({acc}% accuracy)",
+          statRounds: "Good Estimates",
+          statMissed: "Off Target",
+          statCombo: "Max Combo",
+          statAcc: "Avg Accuracy",
+          rewardFmt: "+{pts} pts • +{gems} 💎"
+        }
+      };
+
+      const TUTORIAL_STEPS = [
+        { icon: "👀", titleAr: "انظر للأرقام سريعاً", titleEn: "Scan Numbers", descAr: "تقريب كل رقم لأقرب عشرة يساعدك على الجمع السريع.", descEn: "Round numbers to the nearest 10 in your head." },
+        { icon: "🎚️", titleAr: "حرّك المؤشر", titleEn: "Slide Bar", descAr: "اختر أقرب مجموع تقديري من الشريط خلال ١٢ ثانية.", descEn: "Move the slider to your estimated sum within 12s." },
+        { icon: "🎯", titleAr: "الدقة تحدد النجوم", titleEn: "Hit Close", descAr: "كلما اقتربت من المجموع الحقيقي زادت نسبتك ونجومك!", descEn: "Closer estimates give higher accuracy & 3 stars!" }
+      ];
+
+      const TOTAL_ROUNDS = 8;
+      let lang = localStorage.getItem(LANG_KEY) === "en" ? "en" : "ar";
+      let diff = "easy";
+      let running = false;
+      let locked = false;
+      let roundIdx = 0;
+      let timeLeft = 12;
+      let currentNums = [];
+      let exactSum = 0;
+      let accList = [];
+      let combo = 0;
+      let maxCombo = 0;
+      let secTimer = null;
+      let details = [];
+
+      const sliderEl = document.getElementById("est-slider");
+      const guessValEl = document.getElementById("est-guess-val");
+
+      function t(k) { return I18N[lang][k] || k; }
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        localStorage.setItem(THEME_KEY, theme);
+        document.querySelectorAll("#theme-switcher .theme-dot").forEach((b) => b.classList.toggle("active", b.dataset.theme === theme));
+      }
+
+      function applyLanguage(newLang) {
+        lang = newLang === "en" ? "en" : "ar";
+        localStorage.setItem(LANG_KEY, lang);
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+        document.title = t("pageTitle");
+        document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+        document.querySelectorAll("#lang-switcher .lang-btn").forEach((b) => b.classList.toggle("active", b.dataset.lang === lang));
+        renderQuestion();
+        updateHud();
+      }
+
+      function updateHud() {
+        document.getElementById("hud-round").textContent = formatDigits(`${Math.min(roundIdx + 1, TOTAL_ROUNDS)} / ${TOTAL_ROUNDS}`, lang);
+        document.getElementById("hud-time").textContent = formatDigits(timeLeft, lang);
+        document.getElementById("hud-combo").textContent = `🔥 ×${formatDigits(combo, lang)}`;
+        guessValEl.textContent = formatDigits(sliderEl.value, lang);
+      }
+
+      function nextRound() {
+        if (roundIdx >= TOTAL_ROUNDS) {
+          endGame();
+          return;
+        }
+        locked = false;
+        timeLeft = 12;
+        document.getElementById("round-feedback").classList.add("hidden");
+        const count = diff === "easy" ? 4 : diff === "medium" ? 5 : 6;
+        const minV = diff === "easy" ? 11 : diff === "medium" ? 21 : 35;
+        const maxV = diff === "easy" ? 49 : diff === "medium" ? 89 : 145;
+        currentNums = Array.from({ length: count }, () => minV + Math.floor(Math.random() * (maxV - minV + 1)));
+        exactSum = currentNums.reduce((s, n) => s + n, 0);
+
+        const padLow = Math.round(exactSum * (0.35 + Math.random() * 0.25));
+        const padHigh = Math.round(exactSum * (0.35 + Math.random() * 0.25));
+        const minR = Math.max(10, Math.floor((exactSum - padLow) / 10) * 10);
+        const maxR = Math.ceil((exactSum + padHigh) / 10) * 10;
+        const step = diff === "hard" ? 5 : 5;
+        sliderEl.min = minR;
+        sliderEl.max = maxR;
+        sliderEl.step = step;
+        sliderEl.value = Math.round(((minR + maxR) / 2) / step) * step;
+
+        document.getElementById("est-min-lbl").textContent = formatDigits(minR, lang);
+        document.getElementById("est-mid-lbl").textContent = formatDigits(Math.round((minR + maxR) / 2), lang);
+        document.getElementById("est-max-lbl").textContent = formatDigits(maxR, lang);
+
+        renderQuestion();
+        updateHud();
+        clearInterval(secTimer);
+        secTimer = setInterval(() => {
+          timeLeft -= 1;
+          updateHud();
+          if (timeLeft <= 0) submitEstimate(true);
+        }, 1000);
+      }
+
+      function renderQuestion() {
+        if (!currentNums.length) return;
+        document.getElementById("est-numbers").textContent = formatDigits(currentNums.join(" + "), lang);
+      }
+
+      function submitEstimate(isTimeout = false) {
+        if (!running || locked) return;
+        locked = true;
+        clearInterval(secTimer);
+        const guess = Number(sliderEl.value);
+        const errRatio = Math.abs(guess - exactSum) / Math.max(1, exactSum);
+        const acc = isTimeout ? Math.max(0, Math.round(100 - errRatio * 150) - 20) : Math.max(0, Math.round(100 - errRatio * 150));
+        accList.push(acc);
+        const good = !isTimeout && acc >= 75;
+        details.push({
+          prompt: currentNums.join("+"),
+          expected: exactSum,
+          userAnswer: guess,
+          status: good ? "correct" : isTimeout ? "timeout" : "wrong"
+        });
+
+        const fbEl = document.getElementById("round-feedback");
+        fbEl.classList.remove("hidden", "success", "error");
+        if (acc >= 90 && !isTimeout) {
+          combo += 1;
+          if (combo > maxCombo) maxCombo = combo;
+          sound.playCombo(combo);
+          fbEl.className = "feedback-banner success";
+          fbEl.textContent = formatDigits(t("fbPerfect").replace("{exact}", exactSum).replace("{guess}", guess).replace("{acc}", acc), lang);
+        } else if (good) {
+          combo += 1;
+          if (combo > maxCombo) maxCombo = combo;
+          sound.playCombo(combo);
+          fbEl.className = "feedback-banner success";
+          fbEl.textContent = formatDigits(t("fbGood").replace("{exact}", exactSum).replace("{guess}", guess).replace("{acc}", acc), lang);
+        } else {
+          combo = 0;
+          sound.playWrong();
+          fbEl.className = "feedback-banner error";
+          fbEl.textContent = formatDigits(t("fbMiss").replace("{exact}", exactSum).replace("{acc}", acc), lang);
+        }
+        updateHud();
+        roundIdx += 1;
+        setTimeout(() => { if (running) nextRound(); }, 1350);
+      }
+
+      async function endGame() {
+        running = false;
+        clearInterval(secTimer);
+        const count = Math.max(1, accList.length);
+        const avgAcc = Math.round(accList.reduce((s, a) => s + a, 0) / count);
+        const goodCount = accList.filter((a) => a >= 75).length;
+        const badCount = accList.length - goodCount;
+        const stars = getStarCount(avgAcc);
+
+        document.getElementById("play-view").classList.add("hidden");
+        document.getElementById("res-stars").innerHTML = renderStarsHtml(stars);
+        document.getElementById("res-summary").innerHTML = `
+          <div class="stat-box"><span class="stat-label">${t("statRounds")}</span><strong class="stat-value">${formatDigits(goodCount, lang)}</strong></div>
+          <div class="stat-box"><span class="stat-label">${t("statMissed")}</span><strong class="stat-value">${formatDigits(badCount, lang)}</strong></div>
+          <div class="stat-box"><span class="stat-label">${t("statCombo")}</span><strong class="stat-value">🔥 ${formatDigits(maxCombo, lang)}</strong></div>
+          <div class="stat-box"><span class="stat-label">${t("statAcc")}</span><strong class="stat-value">${formatDigits(avgAcc, lang)}%</strong></div>
+        `;
+        document.getElementById("result-dialog-overlay").classList.remove("hidden");
+        sound.playStars(stars);
+        if (avgAcc >= 80 || stars === 3) launchConfetti();
+
+        const rewardEl = document.getElementById("res-reward");
+        rewardEl.classList.add("hidden");
+        if (getAuthToken() && accList.length > 0) {
+          try {
+            const pts = Math.max(4, goodCount * 2 + Math.floor(avgAcc / 15));
+            const gems = Math.max(1, Math.floor(goodCount / 3) + (stars === 3 ? 2 : 0));
+            const res = await api("/api/attempts", {
+              method: "POST",
+              body: {
+                quizType: "math_estimation",
+                modeLabel: diff,
+                total: accList.length,
+                correct: goodCount,
+                wrong: badCount,
+                timeout: 0,
+                percent: avgAcc,
+                avgSec: 8,
+                secondsPerQuestion: 12,
+                pointsEarned: pts,
+                gemsEarned: gems,
+                details
+              }
+            });
+            rewardEl.textContent = formatDigits(t("rewardFmt").replace("{pts}", res.pointsEarned).replace("{gems}", res.gemsEarned), lang);
+            rewardEl.classList.remove("hidden");
+          } catch {}
+        }
+      }
+
+      function startNow() {
+        document.getElementById("setup-view").classList.add("hidden");
+        document.getElementById("result-dialog-overlay").classList.add("hidden");
+        document.getElementById("play-view").classList.remove("hidden");
+        roundIdx = 0;
+        accList = [];
+        combo = 0;
+        maxCombo = 0;
+        details = [];
+        running = true;
+        nextRound();
+      }
+
+      function runCountdownAndStart() {
+        const overlay = document.getElementById("countdown-overlay");
+        const numEl = document.getElementById("countdown-num");
+        overlay.classList.remove("hidden");
+        let step = 3;
+        const tick = () => {
+          numEl.textContent = formatDigits(step, lang);
+          numEl.classList.remove("pop");
+          void numEl.offsetWidth;
+          numEl.classList.add("pop");
+          sound.playCountdownStep(step);
+          if (step <= 1) {
+            setTimeout(() => {
+              overlay.classList.add("hidden");
+              startNow();
+            }, 650);
+          } else {
+            step -= 1;
+            setTimeout(tick, 750);
+          }
+        };
+        tick();
+      }
+
+      sliderEl.addEventListener("input", updateHud);
+      document.getElementById("confirm-btn").addEventListener("click", () => submitEstimate(false));
+      document.addEventListener("keydown", (e) => {
+        if (running && !locked && e.key === "Enter") submitEstimate(false);
+      });
+
+      document.querySelectorAll("#diff-group .seg-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          diff = b.dataset.diff;
+          document.querySelectorAll("#diff-group .seg-btn").forEach((x) => x.classList.toggle("active", x === b));
+        });
+      });
+
+      document.getElementById("start-btn").addEventListener("click", () => {
+        showTutorial("estimation", TUTORIAL_STEPS, lang, runCountdownAndStart, false);
+      });
+      document.getElementById("help-tut-btn").addEventListener("click", () => {
+        showTutorial("estimation", TUTORIAL_STEPS, lang, () => {}, true);
+      });
+      document.getElementById("quit-btn").addEventListener("click", endGame);
+      document.getElementById("retry-btn").addEventListener("click", () => {
+        document.getElementById("result-dialog-overlay").classList.add("hidden");
+        runCountdownAndStart();
+      });
+
+      document.querySelectorAll("#theme-switcher .theme-dot").forEach((b) => b.addEventListener("click", () => applyTheme(b.dataset.theme)));
+      document.querySelectorAll("#lang-switcher .lang-btn").forEach((b) => b.addEventListener("click", () => applyLanguage(b.dataset.lang)));
+      const soundBtn = document.getElementById("sound-toggle-btn");
+      soundBtn.textContent = sound.isMuted() ? "🔇" : "🔊";
+      soundBtn.addEventListener("click", () => { soundBtn.textContent = sound.toggleMute() ? "🔇" : "🔊"; });
+
+      applyTheme(localStorage.getItem(THEME_KEY) || "midnight");
+      applyLanguage(lang);
+      bindFullscreenButton("fullscreen-toggle-btn");
+      registerPWA();
+    })();
+  </script>
+</body>
+</html>

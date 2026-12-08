@@ -12,7 +12,7 @@
       pageTitle: "اختبار الجمع والطرح السريع",
       appTitle: "الجمع والطرح السريع",
       appSubtitle: "تدريب ذهني بدرجات صعوبة متعددة بدون الضغط على Enter",
-      backHome: "→ الرئيسية (اختبارات الذكاء)",
+      backHome: "→ ألعاب الحساب",
       themeMidnight: "سماوي",
       themeDaylight: "نهاري",
       themeEmerald: "زمردي",
@@ -87,7 +87,7 @@
       pageTitle: "Fast Addition & Subtraction Quiz",
       appTitle: "Fast Addition & Subtraction",
       appSubtitle: "Mental math drills with multiple difficulty modes — no Enter needed",
-      backHome: "← Home (Intelligence Tests)",
+      backHome: "← Math Games",
       themeMidnight: "Ocean",
       themeDaylight: "Daylight",
       themeEmerald: "Emerald",
@@ -710,6 +710,7 @@
       correctCount: 0,
       wrongCount: 0,
       timeoutCount: 0,
+      comboStreak: 0,
       rawInput: "",
       locked: true,
       questionStartTime: 0,
@@ -739,6 +740,9 @@
       countdownNumberEl.classList.remove("pop");
       void countdownNumberEl.offsetWidth;
       countdownNumberEl.classList.add("pop");
+      if (window.QuizPlatform && window.QuizPlatform.sound.playCountdownStep) {
+        window.QuizPlatform.sound.playCountdownStep(4 - num);
+      }
     }
 
     showStep(step);
@@ -886,6 +890,7 @@
 
     const q = quizState.currentQuestion;
     quizState.timeoutCount++;
+    quizState.comboStreak = 0;
     updateAutoLevel(false);
     quizState.results.push({
       ...q,
@@ -945,12 +950,17 @@
 
     if (isCorrect) {
       quizState.correctCount++;
-      if (window.QuizPlatform) window.QuizPlatform.sound.playCorrect();
+      quizState.comboStreak = (quizState.comboStreak || 0) + 1;
+      if (window.QuizPlatform) {
+        if (window.QuizPlatform.sound.playCombo) window.QuizPlatform.sound.playCombo(quizState.comboStreak);
+        else window.QuizPlatform.sound.playCorrect();
+      }
       questionStage.classList.add("flash-correct");
       feedbackBadge.textContent = isAr ? "صحيح ✓" : "Correct ✓";
       feedbackBadge.className = "feedback-badge correct";
     } else {
       quizState.wrongCount++;
+      quizState.comboStreak = 0;
       if (window.QuizPlatform) window.QuizPlatform.sound.playWrong();
       questionStage.classList.add("flash-wrong");
       feedbackBadge.textContent = isAr
@@ -1070,6 +1080,13 @@
     const pctSign = isAr ? "٪" : "%";
 
     dialogTitleEl.textContent = config.playerName;
+    if (window.QuizPlatform) {
+      const stars = window.QuizPlatform.getStarCount(percent);
+      const starsBox = document.getElementById("dialog-stars");
+      if (starsBox) starsBox.innerHTML = window.QuizPlatform.renderStarsHtml(stars);
+      window.QuizPlatform.sound.playStars(stars);
+      if (percent >= 80 || stars === 3) window.QuizPlatform.launchConfetti();
+    }
     dialogScoreValueEl.textContent = `${formatDigits(correct)} / ${formatDigits(total)}`;
     dialogPercentEl.textContent = `${formatDigits(percent)}${pctSign}`;
     dialogPassBadgeEl.textContent = isAr
@@ -1357,7 +1374,27 @@
     renderReviewList();
   });
 
-  startBtn.addEventListener("click", () => startQuiz());
+  const ADD_TUTORIAL = [
+    { icon: "➕", titleAr: "اختر التدرج والعملية", titleEn: "Pick Level & Style", descAr: "اختر جمع، طرح، أو ميكس مع أسلوب أكمل العدد الناقص.", descEn: "Choose +, -, mix or Missing Number mode." },
+    { icon: "⚡", titleAr: "قبول تلقائي سريع", titleEn: "Instant Check", descAr: "تُحسب إجابتك فور كتابتها دون الضغط على Enter.", descEn: "Answers are checked automatically as you type." },
+    { icon: "🌟", titleAr: "نجوم وكومبو", titleEn: "Combo & Stars", descAr: "احصل على سلسلة إجابات متتالية لتحصد ٣ نجوم واحتفالاً!", descEn: "Build streaks for ascending audio pitch and 3-star confetti!" }
+  ];
+
+  startBtn.addEventListener("click", () => {
+    if (window.QuizPlatform && window.QuizPlatform.showTutorial) {
+      window.QuizPlatform.showTutorial("addition", ADD_TUTORIAL, config.lang, () => startQuiz(), false);
+    } else {
+      startQuiz();
+    }
+  });
+  const helpTutBtn = document.getElementById("help-tut-btn");
+  if (helpTutBtn) {
+    helpTutBtn.addEventListener("click", () => {
+      if (window.QuizPlatform && window.QuizPlatform.showTutorial) {
+        window.QuizPlatform.showTutorial("addition", ADD_TUTORIAL, config.lang, () => {}, true);
+      }
+    });
+  }
 
   document.getElementById("quit-btn").addEventListener("click", () => {
     clearTimers();

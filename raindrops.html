@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0284c7" />
+  <title>Mathgame — مطر المعادلات</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">🌧️</span>
+          <div>
+            <h1 data-i18n="gameTitle">مطر المعادلات</h1>
+            <p class="subtitle" data-i18n="gameSub">اكتب الناتج قبل وصول القطرة إلى البحر</p>
+          </div>
+        </div>
+
+        <div class="header-actions-row">
+          <a href="math.html" class="back-home-link" data-i18n="backMath">→ ألعاب الحساب</a>
+          <button type="button" id="help-tut-btn" class="chip-btn" title="شرح">❓</button>
+          <button type="button" id="sound-toggle-btn" class="chip-btn">🔊</button>
+          <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn">⛶</button>
+          <div class="lang-switcher" id="lang-switcher">
+            <button type="button" class="lang-btn active" data-lang="ar">عربي</button>
+            <button type="button" class="lang-btn" data-lang="en">English</button>
+          </div>
+          <div class="theme-switcher" id="theme-switcher">
+            <button type="button" class="theme-dot active" data-theme="midnight"><span class="dot-swatch" style="background: linear-gradient(135deg, #38bdf8, #4f46e5)"></span></button>
+            <button type="button" class="theme-dot" data-theme="daylight"><span class="dot-swatch" style="background: linear-gradient(135deg, #f8fafc, #2563eb)"></span></button>
+            <button type="button" class="theme-dot" data-theme="emerald"><span class="dot-swatch" style="background: linear-gradient(135deg, #10b981, #065f46)"></span></button>
+            <button type="button" class="theme-dot" data-theme="sunset"><span class="dot-swatch" style="background: linear-gradient(135deg, #fb7185, #f59e0b)"></span></button>
+            <button type="button" class="theme-dot" data-theme="violet"><span class="dot-swatch" style="background: linear-gradient(135deg, #a855f7, #06b6d4)"></span></button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="setup-view" class="card">
+      <div class="controls-grid">
+        <div class="control-block">
+          <span class="control-label" data-i18n="diffLabel">المستوى</span>
+          <div class="seg-group" id="diff-group">
+            <button type="button" class="seg-btn active" data-diff="easy" data-i18n="diffEasy">سهل (جمع وطرح)</button>
+            <button type="button" class="seg-btn" data-diff="medium" data-i18n="diffMed">متوسط (+ − ×)</button>
+            <button type="button" class="seg-btn" data-diff="hard" data-i18n="diffHard">تحدي سريع</button>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:16px">
+        <button type="button" id="start-btn" class="primary-btn" data-i18n="startBtn">ابدأ اللعب 🌧️</button>
+      </div>
+    </main>
+
+    <main id="play-view" class="card hidden">
+      <div class="quiz-topbar">
+        <div class="hud-stats">
+          <span class="stat-pill"><span data-i18n="timeLabel">الوقت:</span> <strong id="hud-time">60</strong></span>
+          <span class="stat-pill"><span data-i18n="solvedLabel">صحيح:</span> <strong id="hud-solved">0</strong></span>
+          <span class="combo-pill" id="hud-combo">🔥 ×0</span>
+          <span class="stat-pill" id="hud-lives">❤️❤️❤️</span>
+        </div>
+        <button type="button" id="quit-btn" class="ghost-btn compact-btn" data-i18n="quitBtn">إنهاء</button>
+      </div>
+
+      <div class="rain-arena" id="rain-arena">
+        <div class="rain-sea" data-i18n="seaWarning">🌊 منطقة البحر — لا تدع القطرات تصل هنا!</div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:12px;">
+        <input id="answer-input" class="answer-input" type="text" inputmode="numeric" readonly placeholder="؟" />
+      </div>
+
+      <div class="keypad" id="keypad">
+        <button type="button" class="key-btn" data-key="1">1</button>
+        <button type="button" class="key-btn" data-key="2">2</button>
+        <button type="button" class="key-btn" data-key="3">3</button>
+        <button type="button" class="key-btn" data-key="4">4</button>
+        <button type="button" class="key-btn" data-key="5">5</button>
+        <button type="button" class="key-btn" data-key="6">6</button>
+        <button type="button" class="key-btn" data-key="7">7</button>
+        <button type="button" class="key-btn" data-key="8">8</button>
+        <button type="button" class="key-btn" data-key="9">9</button>
+        <button type="button" class="key-btn key-fn" data-key="back">⌫</button>
+        <button type="button" class="key-btn" data-key="0">0</button>
+        <button type="button" class="key-btn key-fn" data-key="submit">✓</button>
+      </div>
+    </main>
+  </div>
+
+  <div id="countdown-overlay" class="countdown-overlay hidden">
+    <div class="countdown-card">
+      <div class="countdown-label" data-i18n="readyMsg">استعد...</div>
+      <div class="countdown-number" id="countdown-num">3</div>
+    </div>
+  </div>
+
+  <div id="result-dialog-overlay" class="dialog-overlay hidden">
+    <div class="dialog-card">
+      <h2 id="res-title" style="text-align:center;margin-bottom:6px">انتهت الجولة!</h2>
+      <div id="res-stars"></div>
+      <div class="results-summary-grid" id="res-summary" style="margin-bottom:14px"></div>
+      <div id="res-reward" class="reward-banner hidden"></div>
+      <div class="dialog-actions" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+        <button type="button" id="retry-btn" class="primary-btn compact-btn" data-i18n="retryBtn">العب مجدداً</button>
+        <a href="math.html" class="ghost-btn compact-btn" data-i18n="backMath">→ ألعاب الحساب</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { sound, formatDigits, api, getAuthToken, registerPWA, bindFullscreenButton, getStarCount, renderStarsHtml, launchConfetti, showTutorial } = window.QuizPlatform;
+      const THEME_KEY = "mul_quiz_theme_v1";
+      const LANG_KEY = "mul_quiz_lang_v1";
+
+      const I18N = {
+        ar: {
+          pageTitle: "Mathgame — مطر المعادلات",
+          gameTitle: "مطر المعادلات",
+          gameSub: "اكتب الناتج قبل وصول القطرة إلى البحر",
+          backMath: "→ ألعاب الحساب",
+          diffLabel: "المستوى",
+          diffEasy: "سهل (جمع وطرح)",
+          diffMed: "متوسط (+ − ×)",
+          diffHard: "تحدي سريع",
+          startBtn: "ابدأ اللعب 🌧️",
+          timeLabel: "الوقت:",
+          solvedLabel: "صحيح:",
+          quitBtn: "إنهاء",
+          seaWarning: "🌊 منطقة البحر — لا تدع القطرات تصل هنا!",
+          readyMsg: "استعد...",
+          retryBtn: "العب مجدداً",
+          doneTitle: "أحسنت! انتهى المطر",
+          overTitle: "وصلت القطرات للبحر!",
+          statSolved: "إجابات صحيحة",
+          statMissed: "قطرات مفقودة",
+          statCombo: "أعلى كومبو",
+          statAcc: "الدقة",
+          rewardFmt: "+{pts} نقطة • +{gems} 💎"
+        },
+        en: {
+          pageTitle: "Mathgame — Raindrops",
+          gameTitle: "Math Raindrops",
+          gameSub: "Type the answer before drops hit the sea",
+          backMath: "← Math Games",
+          diffLabel: "Difficulty",
+          diffEasy: "Easy (+ / -)",
+          diffMed: "Medium (+ - ×)",
+          diffHard: "Fast Challenge",
+          startBtn: "Start Game 🌧️",
+          timeLabel: "Time:",
+          solvedLabel: "Solved:",
+          quitBtn: "Finish",
+          seaWarning: "🌊 Sea Level — Stop drops before here!",
+          readyMsg: "Get Ready...",
+          retryBtn: "Play Again",
+          doneTitle: "Great Job!",
+          overTitle: "Drops Reached the Sea!",
+          statSolved: "Solved",
+          statMissed: "Missed",
+          statCombo: "Max Combo",
+          statAcc: "Accuracy",
+          rewardFmt: "+{pts} pts • +{gems} 💎"
+        }
+      };
+
+      const TUTORIAL_STEPS = [
+        { icon: "💧", titleAr: "راقب القطرات", titleEn: "Watch Drops", descAr: "تتساقط قطرات تحتوي على مسائل حسابية.", descEn: "Drops fall down with math equations inside." },
+        { icon: "⌨️", titleAr: "اكتب الناتج فوراً", titleEn: "Type Answer", descAr: "بمجرد كتابة الناتج الصحيح تنفجر القطرة!", descEn: "Typing the right answer pops the drop immediately!" },
+        { icon: "🔥", titleAr: "حافظ على الكومبو", titleEn: "Build Combo", descAr: "تجنب سقوط 3 قطرات في البحر قبل انتهاء 60 ثانية.", descEn: "Don't let 3 drops hit the sea before 60s ends." }
+      ];
+
+      let lang = localStorage.getItem(LANG_KEY) === "en" ? "en" : "ar";
+      let diff = "easy";
+      let running = false;
+      let drops = [];
+      let dropIdSeq = 0;
+      let timeLeft = 60;
+      let lives = 3;
+      let solved = 0;
+      let missed = 0;
+      let combo = 0;
+      let maxCombo = 0;
+      let typed = "";
+      let animId = null;
+      let secTimer = null;
+      let spawnTimer = null;
+      let lastTs = 0;
+      let details = [];
+
+      const arenaEl = document.getElementById("rain-arena");
+      const inputEl = document.getElementById("answer-input");
+
+      function t(k) { return I18N[lang][k] || k; }
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        localStorage.setItem(THEME_KEY, theme);
+        document.querySelectorAll("#theme-switcher .theme-dot").forEach((b) => b.classList.toggle("active", b.dataset.theme === theme));
+      }
+
+      function applyLanguage(newLang) {
+        lang = newLang === "en" ? "en" : "ar";
+        localStorage.setItem(LANG_KEY, lang);
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+        document.title = t("pageTitle");
+        document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+        document.querySelectorAll("#lang-switcher .lang-btn").forEach((b) => b.classList.toggle("active", b.dataset.lang === lang));
+        document.querySelectorAll("#keypad .key-btn[data-key]").forEach((btn) => {
+          if (/^\d$/.test(btn.dataset.key)) btn.textContent = formatDigits(btn.dataset.key, lang);
+        });
+        updateHud();
+      }
+
+      function updateHud() {
+        document.getElementById("hud-time").textContent = formatDigits(timeLeft, lang);
+        document.getElementById("hud-solved").textContent = formatDigits(solved, lang);
+        document.getElementById("hud-combo").textContent = `🔥 ×${formatDigits(combo, lang)}`;
+        document.getElementById("hud-lives").textContent = "❤️".repeat(Math.max(0, lives)) + "🖤".repeat(Math.max(0, 3 - lives));
+        inputEl.value = typed ? formatDigits(typed, lang) : "";
+      }
+
+      function makeQuestion() {
+        const ops = diff === "easy" ? ["+", "-"] : ["+", "-", "×"];
+        const op = ops[Math.floor(Math.random() * ops.length)];
+        let a, b, ans;
+        if (op === "+") {
+          const maxN = diff === "easy" ? 15 : diff === "medium" ? 28 : 45;
+          a = 2 + Math.floor(Math.random() * maxN);
+          b = 2 + Math.floor(Math.random() * maxN);
+          ans = a + b;
+        } else if (op === "-") {
+          const maxN = diff === "easy" ? 20 : diff === "medium" ? 40 : 60;
+          b = 1 + Math.floor(Math.random() * Math.floor(maxN / 2));
+          ans = 1 + Math.floor(Math.random() * Math.floor(maxN / 2));
+          a = b + ans;
+        } else {
+          const maxM = diff === "hard" ? 12 : 9;
+          a = 2 + Math.floor(Math.random() * (maxM - 1));
+          b = 2 + Math.floor(Math.random() * (maxM - 1));
+          ans = a * b;
+        }
+        return { text: `${a} ${op} ${b}`, answer: ans };
+      }
+
+      function spawnDrop() {
+        if (!running) return;
+        const maxDrops = diff === "hard" ? 5 : 4;
+        if (drops.length >= maxDrops) return;
+        const q = makeQuestion();
+        const el = document.createElement("div");
+        el.className = "rain-drop";
+        el.dir = "ltr";
+        el.textContent = formatDigits(q.text, lang);
+        const xPct = 14 + Math.random() * 72;
+        const baseSpeed = diff === "easy" ? 34 : diff === "medium" ? 44 : 56;
+        const speed = baseSpeed + Math.min(24, solved * 0.8);
+        el.style.left = `${xPct}%`;
+        el.style.top = "-46px";
+        arenaEl.appendChild(el);
+        drops.push({ id: ++dropIdSeq, text: q.text, answer: q.answer, y: -46, speed, el });
+      }
+
+      function removeDrop(idx) {
+        const d = drops[idx];
+        if (d && d.el && d.el.parentNode) d.el.parentNode.removeChild(d.el);
+        drops.splice(idx, 1);
+      }
+
+      function trySolve(forceSubmit = false) {
+        if (!typed || !running) return;
+        const val = Number(typed);
+        // Find lowest drop matching exact answer
+        let matchIdx = -1;
+        let maxY = -999;
+        for (let i = 0; i < drops.length; i++) {
+          if (drops[i].answer === val && drops[i].y > maxY) {
+            maxY = drops[i].y;
+            matchIdx = i;
+          }
+        }
+        if (matchIdx === -1) {
+          if (forceSubmit) {
+            combo = 0;
+            sound.playWrong();
+            typed = "";
+            updateHud();
+          }
+          return;
+        }
+        const hasLongerPrefix = !forceSubmit && drops.some((d) => {
+          const s = String(d.answer);
+          return s.startsWith(typed) && s.length > typed.length;
+        });
+        if (hasLongerPrefix) return;
+
+        const d = drops[matchIdx];
+        details.push({ prompt: d.text, expected: d.answer, userAnswer: val, status: "correct" });
+        removeDrop(matchIdx);
+        solved += 1;
+        combo += 1;
+        if (combo > maxCombo) maxCombo = combo;
+        typed = "";
+        sound.playCombo(combo);
+        updateHud();
+      }
+
+      function handleKey(key) {
+        if (!running) return;
+        if (key === "back") {
+          typed = typed.slice(0, -1);
+          updateHud();
+          return;
+        }
+        if (key === "submit") {
+          trySolve(true);
+          return;
+        }
+        if (/^\d$/.test(key) && typed.length < 4) {
+          typed += key;
+          updateHud();
+          trySolve(false);
+        }
+      }
+
+      function frame(ts) {
+        if (!running) return;
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min(0.06, (ts - lastTs) / 1000);
+        lastTs = ts;
+        const seaTop = arenaEl.clientHeight - 54;
+        for (let i = drops.length - 1; i >= 0; i--) {
+          const d = drops[i];
+          d.y += d.speed * dt;
+          d.el.style.top = `${d.y}px`;
+          if (d.y >= seaTop) {
+            details.push({ prompt: d.text, expected: d.answer, userAnswer: null, status: "timeout" });
+            removeDrop(i);
+            missed += 1;
+            lives -= 1;
+            combo = 0;
+            sound.playWrong();
+            updateHud();
+            if (lives <= 0) {
+              endGame(false);
+              return;
+            }
+          }
+        }
+        animId = requestAnimationFrame(frame);
+      }
+
+      async function endGame(completedTime) {
+        running = false;
+        clearInterval(secTimer);
+        clearInterval(spawnTimer);
+        cancelAnimationFrame(animId);
+        drops.forEach((d) => d.el.remove());
+        drops = [];
+
+        const total = Math.max(1, solved + missed);
+        const percent = Math.round((solved / total) * 100);
+        const stars = completedTime && lives > 0 ? Math.max(getStarCount(percent), solved >= 8 ? 2 : 1) : getStarCount(percent);
+
+        document.getElementById("play-view").classList.add("hidden");
+        document.getElementById("res-title").textContent = lives > 0 ? t("doneTitle") : t("overTitle");
+        document.getElementById("res-stars").innerHTML = renderStarsHtml(stars);
+        document.getElementById("res-summary").innerHTML = `
+          <div class="stat-box"><span class="stat-label">${t("statSolved")}</span><strong class="stat-value">${formatDigits(solved, lang)}</strong></div>
+          <div class="stat-box"><span class="stat-label">${t("statMissed")}</span><strong class="stat-value">${formatDigits(missed, lang)}</strong></div>
+          <div class="stat-box"><span class="stat-label">${t("statCombo")}</span><strong class="stat-value">🔥 ${formatDigits(maxCombo, lang)}</strong></div>
+          <div class="stat-box"><span class="stat-label">${t("statAcc")}</span><strong class="stat-value">${formatDigits(percent, lang)}%</strong></div>
+        `;
+        document.getElementById("result-dialog-overlay").classList.remove("hidden");
+        sound.playStars(stars);
+        if (percent >= 80 || stars === 3) launchConfetti();
+
+        const rewardEl = document.getElementById("res-reward");
+        rewardEl.classList.add("hidden");
+        if (getAuthToken() && solved > 0) {
+          try {
+            const pts = solved * 2 + maxCombo;
+            const gems = Math.max(1, Math.floor(solved / 5) + (stars === 3 ? 2 : 0));
+            const res = await api("/api/attempts", {
+              method: "POST",
+              body: {
+                quizType: "math_raindrops",
+                modeLabel: diff,
+                total,
+                correct: solved,
+                wrong: 0,
+                timeout: missed,
+                percent,
+                avgSec: Number((60 / Math.max(1, solved)).toFixed(2)),
+                secondsPerQuestion: 60,
+                pointsEarned: pts,
+                gemsEarned: gems,
+                details: details.slice(0, 30)
+              }
+            });
+            rewardEl.textContent = formatDigits(t("rewardFmt").replace("{pts}", res.pointsEarned).replace("{gems}", res.gemsEarned), lang);
+            rewardEl.classList.remove("hidden");
+          } catch {}
+        }
+      }
+
+      function startNow() {
+        document.getElementById("setup-view").classList.add("hidden");
+        document.getElementById("result-dialog-overlay").classList.add("hidden");
+        document.getElementById("play-view").classList.remove("hidden");
+        drops.forEach((d) => d.el.remove());
+        drops = [];
+        details = [];
+        timeLeft = 60;
+        lives = 3;
+        solved = 0;
+        missed = 0;
+        combo = 0;
+        maxCombo = 0;
+        typed = "";
+        running = true;
+        lastTs = 0;
+        updateHud();
+        spawnDrop();
+        const spawnMs = diff === "easy" ? 2400 : diff === "medium" ? 1950 : 1500;
+        spawnTimer = setInterval(spawnDrop, spawnMs);
+        secTimer = setInterval(() => {
+          timeLeft -= 1;
+          updateHud();
+          if (timeLeft <= 0) endGame(true);
+        }, 1000);
+        animId = requestAnimationFrame(frame);
+      }
+
+      function runCountdownAndStart() {
+        const overlay = document.getElementById("countdown-overlay");
+        const numEl = document.getElementById("countdown-num");
+        overlay.classList.remove("hidden");
+        let step = 3;
+        const tick = () => {
+          numEl.textContent = formatDigits(step, lang);
+          numEl.classList.remove("pop");
+          void numEl.offsetWidth;
+          numEl.classList.add("pop");
+          sound.playCountdownStep(step);
+          if (step <= 1) {
+            setTimeout(() => {
+              overlay.classList.add("hidden");
+              startNow();
+            }, 650);
+          } else {
+            step -= 1;
+            setTimeout(tick, 750);
+          }
+        };
+        tick();
+      }
+
+      document.querySelectorAll("#diff-group .seg-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          diff = b.dataset.diff;
+          document.querySelectorAll("#diff-group .seg-btn").forEach((x) => x.classList.toggle("active", x === b));
+        });
+      });
+
+      document.querySelectorAll("#keypad .key-btn").forEach((b) => {
+        b.addEventListener("click", () => handleKey(b.dataset.key));
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (!running) return;
+        if (/^\d$/.test(e.key)) handleKey(e.key);
+        else if (e.key === "Backspace") handleKey("back");
+        else if (e.key === "Enter") handleKey("submit");
+      });
+
+      document.getElementById("start-btn").addEventListener("click", () => {
+        showTutorial("raindrops", TUTORIAL_STEPS, lang, runCountdownAndStart, false);
+      });
+      document.getElementById("help-tut-btn").addEventListener("click", () => {
+        showTutorial("raindrops", TUTORIAL_STEPS, lang, () => {}, true);
+      });
+      document.getElementById("quit-btn").addEventListener("click", () => endGame(false));
+      document.getElementById("retry-btn").addEventListener("click", () => {
+        document.getElementById("result-dialog-overlay").classList.add("hidden");
+        runCountdownAndStart();
+      });
+
+      document.querySelectorAll("#theme-switcher .theme-dot").forEach((b) => b.addEventListener("click", () => applyTheme(b.dataset.theme)));
+      document.querySelectorAll("#lang-switcher .lang-btn").forEach((b) => b.addEventListener("click", () => applyLanguage(b.dataset.lang)));
+      const soundBtn = document.getElementById("sound-toggle-btn");
+      soundBtn.textContent = sound.isMuted() ? "🔇" : "🔊";
+      soundBtn.addEventListener("click", () => { soundBtn.textContent = sound.toggleMute() ? "🔇" : "🔊"; });
+
+      applyTheme(localStorage.getItem(THEME_KEY) || "midnight");
+      applyLanguage(lang);
+      bindFullscreenButton("fullscreen-toggle-btn");
+      registerPWA();
+    })();
+  </script>
+</body>
+</html>
