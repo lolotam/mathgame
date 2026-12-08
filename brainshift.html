@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mathgame — تحول القواعد (Brain Shift)</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .shift-grid { display: grid; gap: 12px; max-width: 380px; margin: 0 auto 14px; }
+    .shift-card { padding: 18px; border-radius: 18px; background: var(--surface-stage); border: 2px solid var(--border); text-align: center; opacity: 0.45; transition: all 0.15s; }
+    .shift-card.active { opacity: 1; border-color: var(--primary); box-shadow: 0 0 22px var(--primary-glow); transform: scale(1.03); }
+    .shift-val { font-size: 2.8rem; font-weight: 900; display: block; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true"><span class="orb orb-1"></span><span class="orb orb-2"></span></div>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand"><span class="brand-icon">🎭</span><div><h1 data-i18n="gameTitle">تحول القواعد</h1><p class="subtitle" data-i18n="gameSub">تحقق من البطاقة المضيئة فقط (الرقم زوجي أم الوجه مبتسم)</p></div></div>
+        <div class="header-actions-row">
+          <a href="flexibility.html" class="back-home-link" data-i18n="backFlex">→ ألعاب المرونة</a>
+          <button type="button" id="help-tut-btn" class="chip-btn">❓</button>
+          <button type="button" id="sound-toggle-btn" class="chip-btn">🔊</button>
+          <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn">⛶</button>
+          <div class="lang-switcher" id="lang-switcher"><button type="button" class="lang-btn active" data-lang="ar">عربي</button><button type="button" class="lang-btn" data-lang="en">English</button></div>
+        </div>
+      </div>
+    </header>
+    <main id="setup-view" class="card">
+      <div class="control-block">
+        <span class="control-label" data-i18n="diffLabel">المستوى</span>
+        <div class="seg-group" id="diff-group">
+          <button type="button" class="seg-btn active" data-diff="easy" data-i18n="diffEasy">المرحلة ١ (تبديل هادئ)</button>
+          <button type="button" class="seg-btn" data-diff="medium" data-i18n="diffMed">المرحلة ٢ (تبديل عشوائي)</button>
+          <button type="button" class="seg-btn" data-diff="hard" data-i18n="diffHard">المرحلة ٣ (تحدي ٣٥ ثانية)</button>
+        </div>
+      </div>
+      <div style="margin-top:16px"><button type="button" id="start-btn" class="primary-btn" data-i18n="startBtn">ابدأ التحدي 🎭</button></div>
+    </main>
+    <main id="play-view" class="card hidden">
+      <div class="quiz-topbar">
+        <div class="hud-stats">
+          <span class="stat-pill"><span data-i18n="timeLabel">الوقت:</span> <strong id="hud-time">45</strong></span>
+          <span class="stat-pill"><span data-i18n="okLabel">صحيح:</span> <strong id="hud-ok">0</strong></span>
+          <span class="combo-pill" id="hud-combo">🔥 ×0</span>
+        </div>
+        <button type="button" id="quit-btn" class="ghost-btn compact-btn" data-i18n="quitBtn">إنهاء</button>
+      </div>
+      <div class="shift-grid">
+        <div id="sc-num" class="shift-card"><strong data-i18n="numRule">هل الرقم زوجي؟ (٢،٤،٦،٨)</strong><span id="val-num" class="shift-val num-font">4</span></div>
+        <div id="sc-face" class="shift-card"><strong data-i18n="faceRule">هل الوجه مبتسم؟ 😊</strong><span id="val-face" class="shift-val">😊</span></div>
+      </div>
+      <div class="yesno-row">
+        <button type="button" id="btn-yes" class="btn-yes" data-i18n="yesBtn">✓ نعم</button>
+        <button type="button" id="btn-no" class="btn-no" data-i18n="noBtn">✕ لا</button>
+      </div>
+    </main>
+  </div>
+  <div id="countdown-overlay" class="countdown-overlay hidden"><div class="countdown-card"><div class="countdown-label" data-i18n="readyMsg">استعد...</div><div class="countdown-number" id="countdown-num">1</div></div></div>
+  <div id="result-dialog-overlay" class="dialog-overlay hidden"><div class="dialog-card"><h2 style="text-align:center" data-i18n="doneTitle">نتيجة تحول القواعد</h2><div id="res-stars"></div><div class="results-summary-grid" id="res-summary" style="margin-bottom:14px"></div><div id="res-reward" class="reward-banner hidden"></div><div style="display:flex;gap:10px;justify-content:center"><button type="button" id="retry-btn" class="primary-btn compact-btn" data-i18n="retryBtn">العب مجدداً</button><a href="flexibility.html" class="ghost-btn compact-btn" data-i18n="backFlex">→ ألعاب المرونة</a></div></div></div>
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { sound, formatDigits, api, getAuthToken, registerPWA, bindFullscreenButton, getStarCount, renderStarsHtml, launchConfetti, showTutorial } = window.QuizPlatform;
+      const I18N = {
+        ar: { pageTitle:"Mathgame — تحول القواعد", gameTitle:"تحول القواعد", gameSub:"تحقق من البطاقة المضيئة فقط (الرقم زوجي أم الوجه مبتسم)", backFlex:"→ ألعاب المرونة", diffLabel:"المستوى", diffEasy:"المرحلة ١ (تبديل هادئ)", diffMed:"المرحلة ٢ (تبديل عشوائي)", diffHard:"المرحلة ٣ (تحدي ٣٥ ثانية)", startBtn:"ابدأ التحدي 🎭", timeLabel:"الوقت:", okLabel:"صحيح:", quitBtn:"إنهاء", numRule:"هل الرقم بالأعلى زوجي؟", faceRule:"هل الوجه بالأسفل مبتسم؟", yesBtn:"✓ نعم", noBtn:"✕ لا", readyMsg:"استعد...", doneTitle:"نتيجة تحول القواعد", retryBtn:"العب مجدداً", statOk:"صحيح", statWrong:"خطأ", statCombo:"أعلى كومبو", statAcc:"الدقة", rewardFmt:"+{pts} نقطة • +{gems} 💎" },
+        en: { pageTitle:"Mathgame — Brain Shift", gameTitle:"Brain Shift", gameSub:"Evaluate ONLY the highlighted card rule!", backFlex:"← Flexibility Games", diffLabel:"Level", diffEasy:"Stage 1 (Steady Switch)", diffMed:"Stage 2 (Random Switch)", diffHard:"Stage 3 (35s Rush)", startBtn:"Start Game 🎭", timeLabel:"Time:", okLabel:"Correct:", quitBtn:"Finish", numRule:"Is the number EVEN?", faceRule:"Is the face SMILING?", yesBtn:"✓ Yes", noBtn:"✕ No", readyMsg:"Get Ready...", doneTitle:"Brain Shift Results", retryBtn:"Play Again", statOk:"Correct", statWrong:"Wrong", statCombo:"Max Combo", statAcc:"Accuracy", rewardFmt:"+{pts} pts • +{gems} 💎" }
+      };
+      const TUT = [
+        { icon:"🔢", titleAr:"البطاقة العليا: الأرقام", titleEn:"Top: Even Number", descAr:"إذا كانت البطاقة العليا مضيئة: حدد هل الرقم زوجي أم لا.", descEn:"If top card glows: is the number EVEN?" },
+        { icon:"😊", titleAr:"البطاقة السفلى: الوجوه", titleEn:"Bottom: Happy Face", descAr:"إذا أضاءت البطاقة السفلى: حدد هل الوجه مبتسم 😊 أم غاضب/حزين.", descEn:"If bottom glows: is the face SMILING?" },
+        { icon:"🔄", titleAr:"تبديل مستمر", titleEn:"Stay Flexible", descAr:"ركز فقط على البطاقة المضيئة!", descEn:"Switch attention cleanly to the glowing card!" }
+      ];
+      let lang=localStorage.getItem("mul_quiz_lang_v1")==="en"?"en":"ar";
+      let diff="easy", running=false, timeLeft=45, ok=0, wrong=0, combo=0, maxCombo=0, expected=true, stepCount=0, secTimer=null;
+      const t=(k)=>I18N[lang][k]||k;
+      function applyLang(nl){lang=nl==="en"?"en":"ar";localStorage.setItem("mul_quiz_lang_v1",lang);document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";document.title=t("pageTitle");document.querySelectorAll("[data-i18n]").forEach((e)=>e.textContent=t(e.dataset.i18n));document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.classList.toggle("active",b.dataset.lang===lang));updateHud();}
+      function updateHud(){document.getElementById("hud-time").textContent=formatDigits(timeLeft,lang);document.getElementById("hud-ok").textContent=formatDigits(ok,lang);document.getElementById("hud-combo").textContent=`🔥 ×${formatDigits(combo,lang)}`;}
+      function nextRound(){
+        stepCount++;
+        const num = 1 + Math.floor(Math.random()*98);
+        const smile = Math.random() < 0.5;
+        const face = smile ? ["😊","😄"][Math.floor(Math.random()*2)] : ["😠","😢","😐"][Math.floor(Math.random()*3)];
+        const isTop = diff==="easy" ? (Math.floor(stepCount/3)%2===0) : Math.random()<0.5;
+        document.getElementById("val-num").textContent = formatDigits(num, lang);
+        document.getElementById("val-face").textContent = face;
+        document.getElementById("sc-num").classList.toggle("active", isTop);
+        document.getElementById("sc-face").classList.toggle("active", !isTop);
+        expected = isTop ? (num % 2 === 0) : smile;
+      }
+      function answer(isYes){
+        if(!running)return;
+        if(isYes===expected){ok++;combo++;if(combo>maxCombo)maxCombo=combo;sound.playCombo(combo);}
+        else{wrong++;combo=0;sound.playWrong();}
+        updateHud(); nextRound();
+      }
+      async function endGame(){
+        running=false; clearInterval(secTimer);
+        const total=Math.max(1,ok+wrong), percent=Math.round((ok/total)*100), stars=getStarCount(percent);
+        document.getElementById("play-view").classList.add("hidden");
+        document.getElementById("res-stars").innerHTML=renderStarsHtml(stars);
+        document.getElementById("res-summary").innerHTML=`<div class="stat-box"><span class="stat-label">${t("statOk")}</span><strong class="stat-value">${formatDigits(ok,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statWrong")}</span><strong class="stat-value">${formatDigits(wrong,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statCombo")}</span><strong class="stat-value">🔥 ${formatDigits(maxCombo,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statAcc")}</span><strong class="stat-value">${formatDigits(percent,lang)}%</strong></div>`;
+        document.getElementById("result-dialog-overlay").classList.remove("hidden");
+        sound.playStars(stars); if(percent>=80||stars===3) launchConfetti();
+        if(getAuthToken()&&ok>0){ try{ const r=await api("/api/attempts",{method:"POST",body:{quizType:"flex_brainshift",modeLabel:diff,total,correct:ok,wrong,timeout:0,percent,avgSec:2,secondsPerQuestion:45,pointsEarned:ok*2+maxCombo,gemsEarned:Math.max(1,Math.floor(ok/5)+(stars===3?2:0)),details:[]}}); const rw=document.getElementById("res-reward"); rw.textContent=formatDigits(t("rewardFmt").replace("{pts}",r.pointsEarned).replace("{gems}",r.gemsEarned),lang); rw.classList.remove("hidden"); }catch{} }
+      }
+      function startNow(){document.getElementById("setup-view").classList.add("hidden");document.getElementById("result-dialog-overlay").classList.add("hidden");document.getElementById("play-view").classList.remove("hidden");timeLeft=diff==="hard"?35:45;ok=0;wrong=0;combo=0;maxCombo=0;stepCount=0;running=true;nextRound();updateHud();secTimer=setInterval(()=>{timeLeft--;updateHud();if(timeLeft<=0)endGame();},1000);}
+      function runCD(){const o=document.getElementById("countdown-overlay"),n=document.getElementById("countdown-num");o.classList.remove("hidden");let s=1;const f=()=>{n.textContent=formatDigits(s,lang);n.classList.remove("pop");void n.offsetWidth;n.classList.add("pop");sound.playCountdownStep(4-s);if(s>=3)setTimeout(()=>{o.classList.add("hidden");startNow();},650);else{s++;setTimeout(f,750);}};f();}
+      document.getElementById("btn-yes").addEventListener("click",()=>answer(true));
+      document.getElementById("btn-no").addEventListener("click",()=>answer(false));
+      document.addEventListener("keydown",(e)=>{if(!running)return; if(e.key==="ArrowRight"||e.key==="y")answer(true); else if(e.key==="ArrowLeft"||e.key==="n")answer(false);});
+      document.querySelectorAll("#diff-group .seg-btn").forEach((b)=>b.addEventListener("click",()=>{diff=b.dataset.diff;document.querySelectorAll("#diff-group .seg-btn").forEach((x)=>x.classList.toggle("active",x===b));}));
+      document.getElementById("start-btn").addEventListener("click",()=>showTutorial("brainshift",TUT,lang,runCD,false));
+      document.getElementById("help-tut-btn").addEventListener("click",()=>showTutorial("brainshift",TUT,lang,()=>{},true));
+      document.getElementById("quit-btn").addEventListener("click",endGame);
+      document.getElementById("retry-btn").addEventListener("click",()=>{document.getElementById("result-dialog-overlay").classList.add("hidden");runCD();});
+      document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.addEventListener("click",()=>applyLang(b.dataset.lang)));
+      const sb=document.getElementById("sound-toggle-btn"); sb.textContent=sound.isMuted()?"🔇":"🔊"; sb.addEventListener("click",()=>{sb.textContent=sound.toggleMute()?"🔇":"🔊";});
+      document.documentElement.setAttribute("data-theme", localStorage.getItem("mul_quiz_theme_v1") || "midnight");
+      applyLang(lang); bindFullscreenButton("fullscreen-toggle-btn"); registerPWA();
+    })();
+  </script>
+</body>
+</html>

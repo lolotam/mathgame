@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mathgame — ألعاب حل المشكلات (Problem Solving)</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true"><span class="orb orb-1"></span><span class="orb orb-2"></span></div>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand"><span class="brand-icon">💡</span><div><h1 data-i18n="probHubTitle">Mathgame — حل المشكلات</h1><p class="subtitle" data-i18n="probHubSub">٣ ألعاب للمنطق والتفكير المكاني وتوقع المسارات بمستويات متدرجة</p></div></div>
+        <div class="header-actions-row">
+          <a href="dashboard.html" id="back-dash-link" class="back-home-link" data-i18n="backDash">→ لوحتي</a>
+          <button type="button" id="sound-toggle-btn" class="chip-btn">🔊</button>
+          <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn">⛶</button>
+          <div class="lang-switcher" id="lang-switcher"><button type="button" class="lang-btn active" data-lang="ar">عربي</button><button type="button" class="lang-btn" data-lang="en">English</button></div>
+        </div>
+      </div>
+    </header>
+    <main class="card home-main">
+      <div class="home-intro"><h2 data-i18n="pickGame">اختر لعبة حل المشكلات</h2><p class="subtitle" data-i18n="pickSub">كل لعبة تضم ٣ مستويات متدرجة وتحفظ النقاط والجواهر</p></div>
+      <div class="tests-grid">
+        <a href="sudoku.html" class="test-card available">
+          <div class="test-card-top"><span class="test-icon">🧩</span><span class="test-badge ready" data-i18n="badgeNew">جديد ✨</span></div>
+          <h3 data-i18n="suTitle">شبكة المنطق (Symbol Sudoku)</h3>
+          <p data-i18n="suDesc">أكمل المربعات الناقصة بحيث لا يتكرر أي رمز في الصف أو العمود!</p>
+          <div class="test-card-footer"><span class="test-meta" data-i18n="suMeta">استنتاج ومنطق رياضي</span><span class="test-go" data-i18n="goArrow">العب ←</span></div>
+        </a>
+        <a href="pinball.html" class="test-card available">
+          <div class="test-card-top"><span class="test-icon">🪩</span><span class="test-badge ready" data-i18n="badgeNew">جديد ✨</span></div>
+          <h3 data-i18n="pbTitle">مسار المرايا (Pinball)</h3>
+          <p data-i18n="pbDesc">توقع أين ستخرج الكرة بعد ارتدادها بزاوية ٩٠° على المرايا المائلة!</p>
+          <div class="test-card-footer"><span class="test-meta" data-i18n="pbMeta">تفكير مكاني وهندسي</span><span class="test-go" data-i18n="goArrow">العب ←</span></div>
+        </a>
+        <a href="trail.html" class="test-card available">
+          <div class="test-card-top"><span class="test-icon">🧭</span><span class="test-badge ready" data-i18n="badgeNew">جديد ✨</span></div>
+          <h3 data-i18n="trTitle">ملاحقة الخطوات (Mental Trail)</h3>
+          <p data-i18n="trDesc">تتبع أسهم الحركة في ذهنك واكتشف المربع الأخير الذي سيصل إليه البطل!</p>
+          <div class="test-card-footer"><span class="test-meta" data-i18n="trMeta">تخيل مكاني متسلسل</span><span class="test-go" data-i18n="goArrow">العب ←</span></div>
+        </a>
+      </div>
+    </main>
+  </div>
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { sound, getAuthToken, registerPWA, bindFullscreenButton } = window.QuizPlatform;
+      const I18N = {
+        ar: { pageTitle:"Mathgame — حل المشكلات", probHubTitle:"Mathgame — حل المشكلات", probHubSub:"٣ ألعاب للمنطق والتفكير المكاني وتوقع المسارات بمستويات متدرجة", backDash:"→ لوحتي", pickGame:"اختر لعبة حل المشكلات", pickSub:"كل لعبة تضم ٣ مستويات متدرجة وتحفظ النقاط والجواهر", badgeNew:"جديد ✨", goArrow:"العب ←", suTitle:"شبكة المنطق (Symbol Sudoku)", suDesc:"أكمل المربعات الناقصة بحيث لا يتكرر أي رمز في الصف أو العمود!", suMeta:"استنتاج ومنطق رياضي", pbTitle:"مسار المرايا (Pinball)", pbDesc:"توقع أين ستخرج الكرة بعد ارتدادها بزاوية ٩٠° على المرايا المائلة!", pbMeta:"تفكير مكاني وهندسي", trTitle:"ملاحقة الخطوات (Mental Trail)", trDesc:"تتبع أسهم الحركة في ذهنك واكتشف المربع الأخير الذي سيصل إليه البطل!", trMeta:"تخيل مكاني متسلسل" },
+        en: { pageTitle:"Mathgame — Problem Solving", probHubTitle:"Mathgame — Problem Solving", probHubSub:"3 logic, spatial reasoning & path prediction games", backDash:"← My Dashboard", pickGame:"Pick a Problem Solving game", pickSub:"3 progressive levels awarding points & gems", badgeNew:"New ✨", goArrow:"Play →", suTitle:"Logic Grid (Sudoku)", suDesc:"Fill empty cells so no symbol repeats in any row or column!", suMeta:"Deductive Logic", pbTitle:"Mirror Pinball", pbDesc:"Predict the ball exit tile after 90° bounces off angled mirrors!", pbMeta:"Spatial Geometry", trTitle:"Mental Trail", trDesc:"Walk the arrow instructions mentally and tap the exact final tile!", trMeta:"Sequential Planning" }
+      };
+      let lang=localStorage.getItem("mul_quiz_lang_v1")==="en"?"en":"ar";
+      function applyLang(nl){lang=nl==="en"?"en":"ar";localStorage.setItem("mul_quiz_lang_v1",lang);document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";document.title=I18N[lang].pageTitle;document.querySelectorAll("[data-i18n]").forEach((e)=>{if(I18N[lang][e.dataset.i18n])e.textContent=I18N[lang][e.dataset.i18n];});document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.classList.toggle("active",b.dataset.lang===lang));if(!getAuthToken()){const bk=document.getElementById("back-dash-link");bk.href="index.html";bk.textContent=lang==="ar"?"→ الرئيسية":"← Home";}}
+      document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.addEventListener("click",()=>applyLang(b.dataset.lang)));
+      const sb=document.getElementById("sound-toggle-btn");sb.textContent=sound.isMuted()?"🔇":"🔊";sb.addEventListener("click",()=>{sb.textContent=sound.toggleMute()?"🔇":"🔊";});
+      document.documentElement.setAttribute("data-theme", localStorage.getItem("mul_quiz_theme_v1") || "midnight");
+      applyLang(lang); bindFullscreenButton("fullscreen-toggle-btn"); registerPWA();
+    })();
+  </script>
+</body>
+</html>

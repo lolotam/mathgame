@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mathgame — مسار المرايا (Pinball)</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .pb-board { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; max-width: 390px; margin: 0 auto 12px; }
+    .pb-cell { height: 52px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface-2); display: grid; place-items: center; font-size: 1.35rem; font-weight: 900; color: var(--text); }
+    .pb-edge { background: var(--surface-stage); border-style: dashed; border-color: var(--primary); cursor: pointer; font-size: 0.9rem; }
+    .pb-edge.entry { background: rgba(14, 165, 233, 0.35); border-style: solid; cursor: default; font-size: 1.4rem; }
+    .pb-edge.answer { background: var(--success-bg); border-color: var(--success); border-style: solid; }
+  </style>
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true"><span class="orb orb-1"></span><span class="orb orb-2"></span></div>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand"><span class="brand-icon">🪩</span><div><h1 data-i18n="gameTitle">مسار المرايا</h1><p class="subtitle" data-i18n="gameSub">تتبع ارتداد الكرة بزاوية ٩٠° واضغط على بوابة الخروج الصحيحة!</p></div></div>
+        <div class="header-actions-row">
+          <a href="problem_solving.html" class="back-home-link" data-i18n="backProb">→ حل المشكلات</a>
+          <button type="button" id="help-tut-btn" class="chip-btn">❓</button>
+          <button type="button" id="sound-toggle-btn" class="chip-btn">🔊</button>
+          <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn">⛶</button>
+          <div class="lang-switcher" id="lang-switcher"><button type="button" class="lang-btn active" data-lang="ar">عربي</button><button type="button" class="lang-btn" data-lang="en">English</button></div>
+        </div>
+      </div>
+    </header>
+    <main id="setup-view" class="card">
+      <div class="control-block">
+        <span class="control-label" data-i18n="diffLabel">المستوى</span>
+        <div class="seg-group" id="diff-group">
+          <button type="button" class="seg-btn active" data-diff="easy" data-i18n="diffEasy">المرحلة ١ (٣ مرايا ظاهرة)</button>
+          <button type="button" class="seg-btn" data-diff="medium" data-i18n="diffMed">المرحلة ٢ (٥ مرايا متشابكة)</button>
+          <button type="button" class="seg-btn" data-diff="hard" data-i18n="diffHard">المرحلة ٣ (مرايا تختفي بعد ٢.٥ث)</button>
+        </div>
+      </div>
+      <div style="margin-top:16px"><button type="button" id="start-btn" class="primary-btn" data-i18n="startBtn">ابدأ التحدي 🪩</button></div>
+    </main>
+    <main id="play-view" class="card hidden">
+      <div class="quiz-topbar">
+        <div class="hud-stats">
+          <span class="stat-pill"><span data-i18n="roundLabel">جولة:</span> <strong id="hud-round">1 / 6</strong></span>
+          <span class="stat-pill"><span data-i18n="okLabel">صحيح:</span> <strong id="hud-ok">0</strong></span>
+          <span class="combo-pill" id="hud-combo">🔥 ×0</span>
+        </div>
+        <button type="button" id="quit-btn" class="ghost-btn compact-btn" data-i18n="quitBtn">إنهاء</button>
+      </div>
+      <p id="pb-hint" class="feedback-banner info" style="text-align:center;margin-bottom:10px;" data-i18n="pbHint">أين ستخرج الكرة 🪩؟ اضغط على مربع الحافة المتوقع</p>
+      <div id="pb-board" class="pb-board" dir="ltr"></div>
+    </main>
+  </div>
+  <div id="countdown-overlay" class="countdown-overlay hidden"><div class="countdown-card"><div class="countdown-label" data-i18n="readyMsg">استعد...</div><div class="countdown-number" id="countdown-num">1</div></div></div>
+  <div id="result-dialog-overlay" class="dialog-overlay hidden"><div class="dialog-card"><h2 style="text-align:center" data-i18n="doneTitle">نتيجة مسار المرايا</h2><div id="res-stars"></div><div class="results-summary-grid" id="res-summary" style="margin-bottom:14px"></div><div id="res-reward" class="reward-banner hidden"></div><div style="display:flex;gap:10px;justify-content:center"><button type="button" id="retry-btn" class="primary-btn compact-btn" data-i18n="retryBtn">العب مجدداً</button><a href="problem_solving.html" class="ghost-btn compact-btn" data-i18n="backProb">→ حل المشكلات</a></div></div></div>
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { sound, formatDigits, api, getAuthToken, registerPWA, bindFullscreenButton, getStarCount, renderStarsHtml, launchConfetti, showTutorial } = window.QuizPlatform;
+      // Inner 4x4 grid (rows 1..4, cols 1..4), outer ring (0 and 5) are entry/exit gates!
+      const TOTAL = 6;
+      const I18N = {
+        ar: { pageTitle:"Mathgame — مسار المرايا", gameTitle:"مسار المرايا", gameSub:"تتبع ارتداد الكرة بزاوية ٩٠° واضغط على بوابة الخروج الصحيحة!", backProb:"→ حل المشكلات", diffLabel:"المستوى", diffEasy:"المرحلة ١ (٣ مرايا ظاهرة)", diffMed:"المرحلة ٢ (٥ مرايا متشابكة)", diffHard:"المرحلة ٣ (مرايا تختفي بعد ٢.٥ث)", startBtn:"ابدأ التحدي 🪩", roundLabel:"جولة:", okLabel:"صحيح:", quitBtn:"إنهاء", pbHint:"تنطلق الكرة من 🪩 — اضغط مربع الحافة الذي ستخرج منه!", readyMsg:"استعد...", doneTitle:"نتيجة مسار المرايا", retryBtn:"العب مجدداً", statOk:"توقعات صحيحة", statWrong:"أخطاء", statCombo:"أعلى كومبو", statAcc:"الدقة", rewardFmt:"+{pts} نقطة • +{gems} 💎" },
+        en: { pageTitle:"Mathgame — Mirror Pinball", gameTitle:"Mirror Pinball", gameSub:"Trace 90° mirror bounces and tap the correct exit gate!", backProb:"← Problem Solving", diffLabel:"Level", diffEasy:"Stage 1 (3 Visible Mirrors)", diffMed:"Stage 2 (5 Mirrors)", diffHard:"Stage 3 (Vanishing Mirrors)", startBtn:"Start Game 🪩", roundLabel:"Round:", okLabel:"Solved:", quitBtn:"Finish", pbHint:"Ball launches from 🪩 — tap the edge gate where it exits!", readyMsg:"Get Ready...", doneTitle:"Pinball Results", retryBtn:"Play Again", statOk:"Hits", statWrong:"Misses", statCombo:"Max Combo", statAcc:"Accuracy", rewardFmt:"+{pts} pts • +{gems} 💎" }
+      };
+      const TUT = [
+        { icon:"🪩", titleAr:"انطلاق الكرة", titleEn:"Ball Launch", descAr:"تتحرك الكرة في خط مستقيم داخل الشبكة.", descEn:"The ball travels in a straight line inside the board." },
+        { icon:"🪞", titleAr:"الانعكاس ٩٠°", titleEn:"90° Bounce", descAr:"عند الاصطدام بحاجز / أو \\ ترتد الكرة بزاوية ٩٠ درجة!", descEn:"Hitting a / or \\ mirror turns the ball by 90 degrees!" },
+        { icon:"🎯", titleAr:"اختر بوابة الخروج", titleEn:"Pick Exit", descAr:"اضغط على مربع الحافة الخارجي الذي تصل إليه الكرة.", descEn:"Tap the border gate where the ball leaves the board!" }
+      ];
+      let lang=localStorage.getItem("mul_quiz_lang_v1")==="en"?"en":"ar";
+      let diff="easy", running=false, locked=false, roundIdx=0, ok=0, wrong=0, combo=0, maxCombo=0;
+      let mirrors={}, entryGate="", expectedExit="", hideMirrors=false;
+      const t=(k)=>I18N[lang][k]||k;
+      function applyLang(nl){lang=nl==="en"?"en":"ar";localStorage.setItem("mul_quiz_lang_v1",lang);document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";document.title=t("pageTitle");document.querySelectorAll("[data-i18n]").forEach((e)=>e.textContent=t(e.dataset.i18n));document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.classList.toggle("active",b.dataset.lang===lang));updateHud();}
+      function updateHud(){document.getElementById("hud-round").textContent=formatDigits(`${Math.min(roundIdx+1,TOTAL)} / ${TOTAL}`,lang);document.getElementById("hud-ok").textContent=formatDigits(ok,lang);document.getElementById("hud-combo").textContent=`🔥 ×${formatDigits(combo,lang)}`;}
+
+      function simulateExit(er, ec, dr, dc, map){
+        let r=er+dr, c=ec+dc, vr=dr, vc=dc, steps=0;
+        while(r>=1 && r<=4 && c>=1 && c<=4 && steps<30){
+          steps++;
+          const m=map[`${r},${c}`];
+          if(m==="/"){ [vr, vc] = [-vc, -vr]; }
+          else if(m==="\\"){ [vr, vc] = [vc, vr]; }
+          r += vr; c += vc;
+        }
+        return `${r},${c}`;
+      }
+
+      function nextRound(){
+        if(roundIdx>=TOTAL){endGame();return;}
+        locked=false; hideMirrors=false;
+        const mirrorCount = diff==="easy"?3:5;
+        mirrors={};
+        const coords=[];
+        for(let r=1;r<=4;r++) for(let c=1;c<=4;c++) coords.push([r,c]);
+        coords.sort(()=>Math.random()-0.5).slice(0,mirrorCount).forEach(([r,c])=>{
+          mirrors[`${r},${c}`] = Math.random()<0.5 ? "/" : "\\";
+        });
+        // Pick random entry on outer edge (1..4 on row 0/5 or col 0/5)
+        const side = Math.floor(Math.random()*4);
+        const k = 1 + Math.floor(Math.random()*4);
+        let er, ec, dr, dc;
+        if(side===0){er=0;ec=k;dr=1;dc=0;}
+        else if(side===1){er=5;ec=k;dr=-1;dc=0;}
+        else if(side===2){er=k;ec=0;dr=0;dc=1;}
+        else {er=k;ec=5;dr=0;dc=-1;}
+        entryGate = `${er},${ec}`;
+        expectedExit = simulateExit(er,ec,dr,dc,mirrors);
+        render(); updateHud();
+        if(diff==="hard"){
+          setTimeout(()=>{ if(!running||locked)return; hideMirrors=true; render(); }, 2500);
+        }
+      }
+
+      function render(revealKey=""){
+        const b=document.getElementById("pb-board");
+        let html="";
+        for(let r=0;r<6;r++){
+          for(let c=0;c<6;c++){
+            const key=`${r},${c}`;
+            const isCorner = (r===0||r===5)&&(c===0||c===5);
+            if(isCorner){ html+=`<div class="pb-cell" style="opacity:0;pointer-events:none;"></div>`; continue; }
+            const isEdge = r===0||r===5||c===0||c===5;
+            if(isEdge){
+              const isEntry = key===entryGate;
+              const isAns = revealKey && key===revealKey;
+              const arrow = r===0?"⬇️":r===5?"⬆️":c===0?"➡️":"⬅️";
+              html+=`<button type="button" class="pb-cell pb-edge ${isEntry?"entry":""} ${isAns?"answer":""}" data-gate="${key}" ${isEntry?"disabled":""}>${isEntry?`🪩${arrow}`:"🎯"}</button>`;
+            } else {
+              const m = (!hideMirrors || revealKey) ? (mirrors[key] || "") : "";
+              html+=`<div class="pb-cell">${m==="\\"?"⟍":m==="/"?"⟋":""}</div>`;
+            }
+          }
+        }
+        b.innerHTML=html;
+        b.querySelectorAll(".pb-edge:not(.entry)").forEach((btn)=>btn.addEventListener("click",()=>pickGate(btn.dataset.gate, btn)));
+      }
+
+      function pickGate(gate, btn){
+        if(!running || locked) return;
+        locked=true;
+        if(gate===expectedExit){ ok++; combo++; if(combo>maxCombo)maxCombo=combo; sound.playCombo(combo); }
+        else { wrong++; combo=0; sound.playWrong(); btn.style.background="var(--danger-bg)"; }
+        render(expectedExit); roundIdx++; updateHud();
+        setTimeout(()=>{ if(running) nextRound(); }, 850);
+      }
+
+      async function endGame(){
+        running=false;
+        const total=Math.max(1,ok+wrong), percent=Math.round((ok/total)*100), stars=getStarCount(percent);
+        document.getElementById("play-view").classList.add("hidden");
+        document.getElementById("res-stars").innerHTML=renderStarsHtml(stars);
+        document.getElementById("res-summary").innerHTML=`<div class="stat-box"><span class="stat-label">${t("statOk")}</span><strong class="stat-value">${formatDigits(ok,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statWrong")}</span><strong class="stat-value">${formatDigits(wrong,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statCombo")}</span><strong class="stat-value">🔥 ${formatDigits(maxCombo,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statAcc")}</span><strong class="stat-value">${formatDigits(percent,lang)}%</strong></div>`;
+        document.getElementById("result-dialog-overlay").classList.remove("hidden");
+        sound.playStars(stars); if(percent>=80||stars===3) launchConfetti();
+        if(getAuthToken()&&ok>0){ try{ const r=await api("/api/attempts",{method:"POST",body:{quizType:"prob_pinball",modeLabel:diff,total,correct:ok,wrong,timeout:0,percent,avgSec:6,secondsPerQuestion:15,pointsEarned:ok*3+maxCombo,gemsEarned:Math.max(1,Math.floor(ok/2)+(stars===3?2:0)),details:[]}}); const rw=document.getElementById("res-reward"); rw.textContent=formatDigits(t("rewardFmt").replace("{pts}",r.pointsEarned).replace("{gems}",r.gemsEarned),lang); rw.classList.remove("hidden"); }catch{} }
+      }
+      function startNow(){document.getElementById("setup-view").classList.add("hidden");document.getElementById("result-dialog-overlay").classList.add("hidden");document.getElementById("play-view").classList.remove("hidden");roundIdx=0;ok=0;wrong=0;combo=0;maxCombo=0;running=true;nextRound();}
+      function runCD(){const o=document.getElementById("countdown-overlay"),n=document.getElementById("countdown-num");o.classList.remove("hidden");let s=1;const f=()=>{n.textContent=formatDigits(s,lang);n.classList.remove("pop");void n.offsetWidth;n.classList.add("pop");sound.playCountdownStep(4-s);if(s>=3)setTimeout(()=>{o.classList.add("hidden");startNow();},650);else{s++;setTimeout(f,750);}};f();}
+      document.querySelectorAll("#diff-group .seg-btn").forEach((b)=>b.addEventListener("click",()=>{diff=b.dataset.diff;document.querySelectorAll("#diff-group .seg-btn").forEach((x)=>x.classList.toggle("active",x===b));}));
+      document.getElementById("start-btn").addEventListener("click",()=>showTutorial("pinball",TUT,lang,runCD,false));
+      document.getElementById("help-tut-btn").addEventListener("click",()=>showTutorial("pinball",TUT,lang,()=>{},true));
+      document.getElementById("quit-btn").addEventListener("click",endGame);
+      document.getElementById("retry-btn").addEventListener("click",()=>{document.getElementById("result-dialog-overlay").classList.add("hidden");runCD();});
+      document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.addEventListener("click",()=>applyLang(b.dataset.lang)));
+      const sb=document.getElementById("sound-toggle-btn"); sb.textContent=sound.isMuted()?"🔇":"🔊"; sb.addEventListener("click",()=>{sb.textContent=sound.toggleMute()?"🔇":"🔊";});
+      document.documentElement.setAttribute("data-theme", localStorage.getItem("mul_quiz_theme_v1") || "midnight");
+      applyLang(lang); bindFullscreenButton("fullscreen-toggle-btn"); registerPWA();
+    })();
+  </script>
+</body>
+</html>

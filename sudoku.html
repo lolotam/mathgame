@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mathgame — شبكة المنطق (Sudoku)</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .su-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-width: 340px; margin: 0 auto 14px; }
+    .su-cell { height: 68px; border-radius: 14px; border: 2px solid var(--border); background: var(--surface-2); font-size: 1.7rem; font-weight: 900; display: grid; place-items: center; color: var(--text); }
+    .su-cell.fixed { background: var(--surface-stage); opacity: 0.92; cursor: default; }
+    .su-cell.editable { border-color: #f59e0b; cursor: pointer; background: rgba(245, 158, 11, 0.12); }
+    .su-cell.selected { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-glow); }
+    .su-palette { display: flex; justify-content: center; gap: 10px; }
+    .su-pick { width: 64px; height: 56px; border-radius: 14px; border: 2px solid var(--primary); background: var(--surface-stage); font-size: 1.6rem; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true"><span class="orb orb-1"></span><span class="orb orb-2"></span></div>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand"><span class="brand-icon">🧩</span><div><h1 data-i18n="gameTitle">شبكة المنطق</h1><p class="subtitle" data-i18n="gameSub">أكمل المربعات بحيث لا يتكرر أي رمز في الصف أو العمود!</p></div></div>
+        <div class="header-actions-row">
+          <a href="problem_solving.html" class="back-home-link" data-i18n="backProb">→ حل المشكلات</a>
+          <button type="button" id="help-tut-btn" class="chip-btn">❓</button>
+          <button type="button" id="sound-toggle-btn" class="chip-btn">🔊</button>
+          <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn">⛶</button>
+          <div class="lang-switcher" id="lang-switcher"><button type="button" class="lang-btn active" data-lang="ar">عربي</button><button type="button" class="lang-btn" data-lang="en">English</button></div>
+        </div>
+      </div>
+    </header>
+    <main id="setup-view" class="card">
+      <div class="control-block">
+        <span class="control-label" data-i18n="diffLabel">المستوى</span>
+        <div class="seg-group" id="diff-group">
+          <button type="button" class="seg-btn active" data-diff="easy" data-i18n="diffEasy">المرحلة ١ (٤ خانات فارغة)</button>
+          <button type="button" class="seg-btn" data-diff="medium" data-i18n="diffMed">المرحلة ٢ (٦ خانات فارغة)</button>
+          <button type="button" class="seg-btn" data-diff="hard" data-i18n="diffHard">المرحلة ٣ (٨ خانات فارغة)</button>
+        </div>
+      </div>
+      <div style="margin-top:16px"><button type="button" id="start-btn" class="primary-btn" data-i18n="startBtn">ابدأ اللغز 🧩</button></div>
+    </main>
+    <main id="play-view" class="card hidden">
+      <div class="quiz-topbar">
+        <div class="hud-stats">
+          <span class="stat-pill"><span data-i18n="roundLabel">لغز:</span> <strong id="hud-round">1 / 5</strong></span>
+          <span class="stat-pill"><span data-i18n="okLabel">حلول:</span> <strong id="hud-ok">0</strong></span>
+          <span class="combo-pill" id="hud-combo">🔥 ×0</span>
+        </div>
+        <button type="button" id="quit-btn" class="ghost-btn compact-btn" data-i18n="quitBtn">إنهاء</button>
+      </div>
+      <div id="su-grid" class="su-grid" dir="ltr"></div>
+      <div id="su-palette" class="su-palette"></div>
+    </main>
+  </div>
+  <div id="countdown-overlay" class="countdown-overlay hidden"><div class="countdown-card"><div class="countdown-label" data-i18n="readyMsg">استعد...</div><div class="countdown-number" id="countdown-num">1</div></div></div>
+  <div id="result-dialog-overlay" class="dialog-overlay hidden"><div class="dialog-card"><h2 style="text-align:center" data-i18n="doneTitle">نتيجة شبكة المنطق</h2><div id="res-stars"></div><div class="results-summary-grid" id="res-summary" style="margin-bottom:14px"></div><div id="res-reward" class="reward-banner hidden"></div><div style="display:flex;gap:10px;justify-content:center"><button type="button" id="retry-btn" class="primary-btn compact-btn" data-i18n="retryBtn">العب مجدداً</button><a href="problem_solving.html" class="ghost-btn compact-btn" data-i18n="backProb">→ حل المشكلات</a></div></div></div>
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { sound, formatDigits, api, getAuthToken, registerPWA, bindFullscreenButton, getStarCount, renderStarsHtml, launchConfetti, showTutorial } = window.QuizPlatform;
+      const SYMS = ["🔴", "🟡", "🟢", "🔵"];
+      const TOTAL = 5;
+      const I18N = {
+        ar: { pageTitle:"Mathgame — شبكة المنطق", gameTitle:"شبكة المنطق", gameSub:"أكمل المربعات بحيث لا يتكرر أي رمز في الصف أو العمود!", backProb:"→ حل المشكلات", diffLabel:"المستوى", diffEasy:"المرحلة ١ (٤ خانات فارغة)", diffMed:"المرحلة ٢ (٦ خانات فارغة)", diffHard:"المرحلة ٣ (٨ خانات فارغة)", startBtn:"ابدأ اللغز 🧩", roundLabel:"لغز:", okLabel:"حلول:", quitBtn:"إنهاء", readyMsg:"استعد...", doneTitle:"نتيجة شبكة المنطق", retryBtn:"العب مجدداً", statOk:"ألغاز صحيحة", statWrong:"أخطاء", statCombo:"أعلى كومبو", statAcc:"الدقة", rewardFmt:"+{pts} نقطة • +{gems} 💎" },
+        en: { pageTitle:"Mathgame — Logic Grid", gameTitle:"Logic Grid (Sudoku)", gameSub:"Fill blanks so no symbol repeats in any row or column!", backProb:"← Problem Solving", diffLabel:"Level", diffEasy:"Stage 1 (4 Blanks)", diffMed:"Stage 2 (6 Blanks)", diffHard:"Stage 3 (8 Blanks)", startBtn:"Start Puzzle 🧩", roundLabel:"Puzzle:", okLabel:"Solved:", quitBtn:"Finish", readyMsg:"Get Ready...", doneTitle:"Sudoku Results", retryBtn:"Play Again", statOk:"Solved", statWrong:"Errors", statCombo:"Max Combo", statAcc:"Accuracy", rewardFmt:"+{pts} pts • +{gems} 💎" }
+      };
+      const TUT = [
+        { icon:"🧩", titleAr:"لا تكرار في الصف والعمود", titleEn:"Unique Rows & Cols", descAr:"كل صف وكل عمود يجب أن يحتوي الرموز الأربعة دون تكرار.", descEn:"Each row and column needs all 4 unique symbols." },
+        { icon:"👆", titleAr:"اختر خانة فارغة", titleEn:"Pick Blank Cell", descAr:"اضغط على المربع ذي الإطار البرتقالي ثم اختر الرمز المناسب بالأسفل.", descEn:"Tap an empty highlighted cell, then pick a symbol below." },
+        { icon:"🏆", titleAr:"أنهِ ٥ ألغاز", titleEn:"Solve 5 Grids", descAr:"إكمال اللوحة يحسب الحل فوراً ويرفع نجومك!", descEn:"Completing the board scores automatically!" }
+      ];
+      let lang=localStorage.getItem("mul_quiz_lang_v1")==="en"?"en":"ar";
+      let diff="easy", running=false, roundIdx=0, ok=0, wrong=0, combo=0, maxCombo=0, solution=[], board=[], selIdx=-1;
+      const t=(k)=>I18N[lang][k]||k;
+      function applyLang(nl){lang=nl==="en"?"en":"ar";localStorage.setItem("mul_quiz_lang_v1",lang);document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";document.title=t("pageTitle");document.querySelectorAll("[data-i18n]").forEach((e)=>e.textContent=t(e.dataset.i18n));document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.classList.toggle("active",b.dataset.lang===lang));updateHud();}
+      function updateHud(){document.getElementById("hud-round").textContent=formatDigits(`${Math.min(roundIdx+1,TOTAL)} / ${TOTAL}`,lang);document.getElementById("hud-ok").textContent=formatDigits(ok,lang);document.getElementById("hud-combo").textContent=`🔥 ×${formatDigits(combo,lang)}`;}
+
+      function makeSolved4x4(){
+        const base=[[0,1,2,3],[2,3,0,1],[1,0,3,2],[3,2,1,0]];
+        const perm=[0,1,2,3].sort(()=>Math.random()-0.5);
+        return base.flat().map((v)=>perm[v]);
+      }
+
+      function nextBoard(){
+        if(roundIdx>=TOTAL){endGame();return;}
+        solution = makeSolved4x4();
+        const holes = diff==="easy"?4:diff==="medium"?6:8;
+        const hideSet = new Set(Array.from({length:16},(_,i)=>i).sort(()=>Math.random()-0.5).slice(0,holes));
+        board = solution.map((v,i)=>hideSet.has(i)?-1:v);
+        selIdx = board.findIndex((v)=>v===-1);
+        render(); updateHud();
+      }
+
+      function render(){
+        const g=document.getElementById("su-grid");
+        g.innerHTML = board.map((v,i)=>{
+          const isBlank = v === -1;
+          const isEdit = isBlank || (solution[i]!==undefined && fixedMaskCheck(i));
+          return `<button type="button" class="su-cell ${isBlank?"editable":"fixed"} ${i===selIdx?"selected":""}" data-i="${i}">${v===-1?"":SYMS[v]}</button>`;
+        }).join("");
+        g.querySelectorAll(".su-cell.editable").forEach((b)=>b.addEventListener("click",()=>{ selIdx=Number(b.dataset.i); render(); }));
+
+        const pal=document.getElementById("su-palette");
+        pal.innerHTML = SYMS.map((s,si)=>`<button type="button" class="su-pick" data-s="${si}">${s}</button>`).join("");
+        pal.querySelectorAll(".su-pick").forEach((b)=>b.addEventListener("click",()=>placeSym(Number(b.dataset.s))));
+      }
+      function fixedMaskCheck(){ return false; }
+
+      function placeSym(sIdx){
+        if(!running || selIdx<0 || board[selIdx]!==-1) return;
+        if(solution[selIdx] === sIdx) {
+          board[selIdx] = sIdx;
+          sound.playCorrect();
+          selIdx = board.findIndex((v)=>v===-1);
+          render();
+          if(selIdx === -1) {
+            ok++; combo++; if(combo>maxCombo)maxCombo=combo; sound.playCombo(combo);
+            roundIdx++; updateHud();
+            setTimeout(()=>{ if(running) nextBoard(); }, 450);
+          }
+        } else {
+          wrong++; combo=0; sound.playWrong(); updateHud();
+        }
+      }
+
+      async function endGame(){
+        running=false;
+        const total=Math.max(1,ok+wrong), percent=Math.round((ok/total)*100), stars=getStarCount(percent);
+        document.getElementById("play-view").classList.add("hidden");
+        document.getElementById("res-stars").innerHTML=renderStarsHtml(stars);
+        document.getElementById("res-summary").innerHTML=`<div class="stat-box"><span class="stat-label">${t("statOk")}</span><strong class="stat-value">${formatDigits(ok,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statWrong")}</span><strong class="stat-value">${formatDigits(wrong,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statCombo")}</span><strong class="stat-value">🔥 ${formatDigits(maxCombo,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statAcc")}</span><strong class="stat-value">${formatDigits(percent,lang)}%</strong></div>`;
+        document.getElementById("result-dialog-overlay").classList.remove("hidden");
+        sound.playStars(stars); if(percent>=80||stars===3) launchConfetti();
+        if(getAuthToken()&&ok>0){ try{ const r=await api("/api/attempts",{method:"POST",body:{quizType:"prob_sudoku",modeLabel:diff,total,correct:ok,wrong,timeout:0,percent,avgSec:8,secondsPerQuestion:20,pointsEarned:ok*4+maxCombo,gemsEarned:Math.max(1,Math.floor(ok/2)+(stars===3?2:0)),details:[]}}); const rw=document.getElementById("res-reward"); rw.textContent=formatDigits(t("rewardFmt").replace("{pts}",r.pointsEarned).replace("{gems}",r.gemsEarned),lang); rw.classList.remove("hidden"); }catch{} }
+      }
+      function startNow(){document.getElementById("setup-view").classList.add("hidden");document.getElementById("result-dialog-overlay").classList.add("hidden");document.getElementById("play-view").classList.remove("hidden");roundIdx=0;ok=0;wrong=0;combo=0;maxCombo=0;running=true;nextBoard();}
+      function runCD(){const o=document.getElementById("countdown-overlay"),n=document.getElementById("countdown-num");o.classList.remove("hidden");let s=1;const f=()=>{n.textContent=formatDigits(s,lang);n.classList.remove("pop");void n.offsetWidth;n.classList.add("pop");sound.playCountdownStep(4-s);if(s>=3)setTimeout(()=>{o.classList.add("hidden");startNow();},650);else{s++;setTimeout(f,750);}};f();}
+      document.querySelectorAll("#diff-group .seg-btn").forEach((b)=>b.addEventListener("click",()=>{diff=b.dataset.diff;document.querySelectorAll("#diff-group .seg-btn").forEach((x)=>x.classList.toggle("active",x===b));}));
+      document.getElementById("start-btn").addEventListener("click",()=>showTutorial("sudoku",TUT,lang,runCD,false));
+      document.getElementById("help-tut-btn").addEventListener("click",()=>showTutorial("sudoku",TUT,lang,()=>{},true));
+      document.getElementById("quit-btn").addEventListener("click",endGame);
+      document.getElementById("retry-btn").addEventListener("click",()=>{document.getElementById("result-dialog-overlay").classList.add("hidden");runCD();});
+      document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.addEventListener("click",()=>applyLang(b.dataset.lang)));
+      const sb=document.getElementById("sound-toggle-btn"); sb.textContent=sound.isMuted()?"🔇":"🔊"; sb.addEventListener("click",()=>{sb.textContent=sound.toggleMute()?"🔇":"🔊";});
+      document.documentElement.setAttribute("data-theme", localStorage.getItem("mul_quiz_theme_v1") || "midnight");
+      applyLang(lang); bindFullscreenButton("fullscreen-toggle-btn"); registerPWA();
+    })();
+  </script>
+</body>
+</html>

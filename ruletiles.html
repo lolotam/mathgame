@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mathgame — القاعدة الذكية (Action Rules)</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .cube-stage { min-height: 180px; border-radius: var(--radius-lg); background: var(--surface-stage); border: 2px solid var(--border); display: grid; place-items: center; text-align: center; padding: 20px; margin-bottom: 14px; }
+    .cube-cmd { font-size: clamp(1.9rem, 5vw, 2.7rem); font-weight: 900; }
+    .dpad { display: grid; grid-template-columns: repeat(3, 76px); gap: 8px; justify-content: center; margin: 10px auto 0; }
+    .dpad-btn { height: 62px; border-radius: 16px; border: 2px solid var(--primary); background: var(--surface-stage); color: var(--text); font-size: 1.65rem; font-weight: 900; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true"><span class="orb orb-1"></span><span class="orb orb-2"></span></div>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand"><span class="brand-icon">🧊</span><div><h1 data-i18n="gameTitle">القاعدة الذكية</h1><p class="subtitle" data-i18n="gameSub">نفّذ التعليمة بسرعة — وتوقف تماماً عند ظهور "لا تتحرك"!</p></div></div>
+        <div class="header-actions-row">
+          <a href="flexibility.html" class="back-home-link" data-i18n="backFlex">→ ألعاب المرونة</a>
+          <button type="button" id="help-tut-btn" class="chip-btn">❓</button>
+          <button type="button" id="sound-toggle-btn" class="chip-btn">🔊</button>
+          <button type="button" id="fullscreen-toggle-btn" class="chip-btn fullscreen-btn">⛶</button>
+          <div class="lang-switcher" id="lang-switcher"><button type="button" class="lang-btn active" data-lang="ar">عربي</button><button type="button" class="lang-btn" data-lang="en">English</button></div>
+        </div>
+      </div>
+    </header>
+    <main id="setup-view" class="card">
+      <div class="control-block">
+        <span class="control-label" data-i18n="diffLabel">المستوى</span>
+        <div class="seg-group" id="diff-group">
+          <button type="button" class="seg-btn active" data-diff="easy" data-i18n="diffEasy">المرحلة ١ (أوامر واضحة)</button>
+          <button type="button" class="seg-btn" data-diff="medium" data-i18n="diffMed">المرحلة ٢ (مع تجميد لا شيء)</button>
+          <button type="button" class="seg-btn" data-diff="hard" data-i18n="diffHard">المرحلة ٣ (ألوان معاكسة سريعة)</button>
+        </div>
+      </div>
+      <div style="margin-top:16px"><button type="button" id="start-btn" class="primary-btn" data-i18n="startBtn">ابدأ التحدي 🧊</button></div>
+    </main>
+    <main id="play-view" class="card hidden">
+      <div class="quiz-topbar">
+        <div class="hud-stats">
+          <span class="stat-pill"><span data-i18n="roundLabel">جولة:</span> <strong id="hud-round">1 / 12</strong></span>
+          <span class="stat-pill"><span data-i18n="okLabel">صحيح:</span> <strong id="hud-ok">0</strong></span>
+          <span class="combo-pill" id="hud-combo">🔥 ×0</span>
+        </div>
+        <button type="button" id="quit-btn" class="ghost-btn compact-btn" data-i18n="quitBtn">إنهاء</button>
+      </div>
+      <div id="cube-stage" class="cube-stage"><div id="cube-cmd" class="cube-cmd">—</div></div>
+      <div class="dpad" dir="ltr">
+        <div></div><button type="button" class="dpad-btn" data-dir="up">⬆️</button><div></div>
+        <button type="button" class="dpad-btn" data-dir="left">⬅️</button><button type="button" class="dpad-btn" data-dir="down">⬇️</button><button type="button" class="dpad-btn" data-dir="right">➡️</button>
+      </div>
+    </main>
+  </div>
+  <div id="countdown-overlay" class="countdown-overlay hidden"><div class="countdown-card"><div class="countdown-label" data-i18n="readyMsg">استعد...</div><div class="countdown-number" id="countdown-num">1</div></div></div>
+  <div id="result-dialog-overlay" class="dialog-overlay hidden"><div class="dialog-card"><h2 style="text-align:center" data-i18n="doneTitle">نتيجة القاعدة الذكية</h2><div id="res-stars"></div><div class="results-summary-grid" id="res-summary" style="margin-bottom:14px"></div><div id="res-reward" class="reward-banner hidden"></div><div style="display:flex;gap:10px;justify-content:center"><button type="button" id="retry-btn" class="primary-btn compact-btn" data-i18n="retryBtn">العب مجدداً</button><a href="flexibility.html" class="ghost-btn compact-btn" data-i18n="backFlex">→ ألعاب المرونة</a></div></div></div>
+  <script src="shared.js"></script>
+  <script>
+    (() => {
+      const { sound, formatDigits, api, getAuthToken, registerPWA, bindFullscreenButton, getStarCount, renderStarsHtml, launchConfetti, showTutorial } = window.QuizPlatform;
+      const CMDS = [
+        { dir:"up", ar:"⬆️ اتجه للأعلى", en:"⬆️ Go UP" },
+        { dir:"down", ar:"⬇️ اتجه للأسفل", en:"⬇️ Go DOWN" },
+        { dir:"left", ar:"⬅️ اتجه لليسار", en:"⬅️ Go LEFT" },
+        { dir:"right", ar:"➡️ اتجه لليمين", en:"➡️ Go RIGHT" },
+        { dir:"none", ar:"🛑 لا شيء (انتظر!)", en:"🛑 NOTHING (Wait!)" },
+        { dir:"opposite_left", expected:"right", ar:"🔴 ليسارك عكسيا! (اضغط يمين)", en:"🔴 RED: Opposite of LEFT!" }
+      ];
+      const I18N = {
+        ar: { pageTitle:"Mathgame — القاعدة الذكية", gameTitle:"القاعدة الذكية", gameSub:"نفّذ التعليمة بسرعة — وتوقف تماماً عند ظهور \"لا شيء\"!", backFlex:"→ ألعاب المرونة", diffLabel:"المستوى", diffEasy:"المرحلة ١ (أوامر واضحة)", diffMed:"المرحلة ٢ (مع تجميد لا شيء)", diffHard:"المرحلة ٣ (ألوان معاكسة سريعة)", startBtn:"ابدأ التحدي 🧊", roundLabel:"جولة:", okLabel:"صحيح:", quitBtn:"إنهاء", readyMsg:"استعد...", doneTitle:"نتيجة القاعدة الذكية", retryBtn:"العب مجدداً", statOk:"صحيح", statWrong:"خطأ", statCombo:"أعلى كومبو", statAcc:"الدقة", rewardFmt:"+{pts} نقطة • +{gems} 💎" },
+        en: { pageTitle:"Mathgame — Action Rules", gameTitle:"Action Rules", gameSub:"Execute commands fast — or FREEZE when NOTHING appears!", backFlex:"← Flexibility Games", diffLabel:"Level", diffEasy:"Stage 1 (Direct Arrows)", diffMed:"Stage 2 (With Freeze)", diffHard:"Stage 3 (Opposite Red Rule)", startBtn:"Start Game 🧊", roundLabel:"Round:", okLabel:"Correct:", quitBtn:"Finish", readyMsg:"Get Ready...", doneTitle:"Action Rules Results", retryBtn:"Play Again", statOk:"Correct", statWrong:"Wrong", statCombo:"Max Combo", statAcc:"Accuracy", rewardFmt:"+{pts} pts • +{gems} 💎" }
+      };
+      const TUT = [
+        { icon:"➡️", titleAr:"نفّذ الاتجاه", titleEn:"Follow Command", descAr:"اضغط السهم المطابق للكلمة على البطاقة.", descEn:"Tap the arrow matching the card command." },
+        { icon:"🛑", titleAr:"لا تلمس شيئاً عند التجميد!", titleEn:"Hold on NOTHING!", descAr:"إذا ظهر (لا شيء) انتظر ثانيتين دون ضغط أي زر!", descEn:"When NOTHING appears, wait 2 seconds without tapping!" },
+        { icon:"🔴", titleAr:"الأحمر = العكس", titleEn:"Red = Opposite", descAr:"في المرحلة ٣ البطاقة الحمراء تعني عكس الاتجاه!", descEn:"In Stage 3, RED cards mean go the OPPOSITE direction!" }
+      ];
+      const TOTAL = 12;
+      let lang=localStorage.getItem("mul_quiz_lang_v1")==="en"?"en":"ar";
+      let diff="easy", running=false, locked=false, roundIdx=0, ok=0, wrong=0, combo=0, maxCombo=0, expectedDir="up", roundTimer=null;
+      const t=(k)=>I18N[lang][k]||k;
+      function applyLang(nl){lang=nl==="en"?"en":"ar";localStorage.setItem("mul_quiz_lang_v1",lang);document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";document.title=t("pageTitle");document.querySelectorAll("[data-i18n]").forEach((e)=>e.textContent=t(e.dataset.i18n));document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.classList.toggle("active",b.dataset.lang===lang));updateHud();}
+      function updateHud(){document.getElementById("hud-round").textContent=formatDigits(`${Math.min(roundIdx+1,TOTAL)} / ${TOTAL}`,lang);document.getElementById("hud-ok").textContent=formatDigits(ok,lang);document.getElementById("hud-combo").textContent=`🔥 ×${formatDigits(combo,lang)}`;}
+      function nextRound(){
+        clearTimeout(roundTimer);
+        if(roundIdx>=TOTAL){endGame();return;}
+        locked=false;
+        const pool = diff==="easy" ? CMDS.slice(0,4) : diff==="medium" ? CMDS.slice(0,5) : CMDS;
+        const c = pool[Math.floor(Math.random()*pool.length)];
+        expectedDir = c.expected || c.dir;
+        const st=document.getElementById("cube-stage"); st.style.borderColor="";
+        document.getElementById("cube-cmd").textContent = lang==="ar"?c.ar:c.en;
+        updateHud();
+        roundTimer = setTimeout(()=>{
+          if(!running || locked) return;
+          locked=true;
+          if(expectedDir==="none"){ ok++; combo++; if(combo>maxCombo)maxCombo=combo; sound.playCombo(combo); st.style.borderColor="var(--success)"; }
+          else { wrong++; combo=0; sound.playWrong(); st.style.borderColor="var(--danger)"; }
+          roundIdx++; updateHud();
+          setTimeout(()=>{ if(running) nextRound(); }, 350);
+        }, 2300);
+      }
+      function press(dir){
+        if(!running || locked) return;
+        locked=true; clearTimeout(roundTimer);
+        const st=document.getElementById("cube-stage");
+        if(dir===expectedDir){ ok++; combo++; if(combo>maxCombo)maxCombo=combo; sound.playCombo(combo); st.style.borderColor="var(--success)"; }
+        else { wrong++; combo=0; sound.playWrong(); st.style.borderColor="var(--danger)"; }
+        roundIdx++; updateHud();
+        setTimeout(()=>{ if(running) nextRound(); }, 280);
+      }
+      async function endGame(){
+        running=false; clearTimeout(roundTimer);
+        const total=Math.max(1,ok+wrong), percent=Math.round((ok/total)*100), stars=getStarCount(percent);
+        document.getElementById("play-view").classList.add("hidden");
+        document.getElementById("res-stars").innerHTML=renderStarsHtml(stars);
+        document.getElementById("res-summary").innerHTML=`<div class="stat-box"><span class="stat-label">${t("statOk")}</span><strong class="stat-value">${formatDigits(ok,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statWrong")}</span><strong class="stat-value">${formatDigits(wrong,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statCombo")}</span><strong class="stat-value">🔥 ${formatDigits(maxCombo,lang)}</strong></div><div class="stat-box"><span class="stat-label">${t("statAcc")}</span><strong class="stat-value">${formatDigits(percent,lang)}%</strong></div>`;
+        document.getElementById("result-dialog-overlay").classList.remove("hidden");
+        sound.playStars(stars); if(percent>=80||stars===3) launchConfetti();
+        if(getAuthToken()&&ok>0){ try{ const r=await api("/api/attempts",{method:"POST",body:{quizType:"flex_rules",modeLabel:diff,total,correct:ok,wrong,timeout:0,percent,avgSec:2,secondsPerQuestion:3,pointsEarned:ok*2+maxCombo,gemsEarned:Math.max(1,Math.floor(ok/4)+(stars===3?2:0)),details:[]}}); const rw=document.getElementById("res-reward"); rw.textContent=formatDigits(t("rewardFmt").replace("{pts}",r.pointsEarned).replace("{gems}",r.gemsEarned),lang); rw.classList.remove("hidden"); }catch{} }
+      }
+      function startNow(){document.getElementById("setup-view").classList.add("hidden");document.getElementById("result-dialog-overlay").classList.add("hidden");document.getElementById("play-view").classList.remove("hidden");roundIdx=0;ok=0;wrong=0;combo=0;maxCombo=0;running=true;nextRound();}
+      function runCD(){const o=document.getElementById("countdown-overlay"),n=document.getElementById("countdown-num");o.classList.remove("hidden");let s=1;const f=()=>{n.textContent=formatDigits(s,lang);n.classList.remove("pop");void n.offsetWidth;n.classList.add("pop");sound.playCountdownStep(4-s);if(s>=3)setTimeout(()=>{o.classList.add("hidden");startNow();},650);else{s++;setTimeout(f,750);}};f();}
+      document.querySelectorAll(".dpad-btn").forEach((b)=>b.addEventListener("click",()=>press(b.dataset.dir)));
+      document.addEventListener("keydown",(e)=>{if(!running)return; if(e.key==="ArrowUp")press("up"); else if(e.key==="ArrowDown")press("down"); else if(e.key==="ArrowLeft")press("left"); else if(e.key==="ArrowRight")press("right");});
+      document.querySelectorAll("#diff-group .seg-btn").forEach((b)=>b.addEventListener("click",()=>{diff=b.dataset.diff;document.querySelectorAll("#diff-group .seg-btn").forEach((x)=>x.classList.toggle("active",x===b));}));
+      document.getElementById("start-btn").addEventListener("click",()=>showTutorial("ruletiles",TUT,lang,runCD,false));
+      document.getElementById("help-tut-btn").addEventListener("click",()=>showTutorial("ruletiles",TUT,lang,()=>{},true));
+      document.getElementById("quit-btn").addEventListener("click",endGame);
+      document.getElementById("retry-btn").addEventListener("click",()=>{document.getElementById("result-dialog-overlay").classList.add("hidden");runCD();});
+      document.querySelectorAll("#lang-switcher .lang-btn").forEach((b)=>b.addEventListener("click",()=>applyLang(b.dataset.lang)));
+      const sb=document.getElementById("sound-toggle-btn"); sb.textContent=sound.isMuted()?"🔇":"🔊"; sb.addEventListener("click",()=>{sb.textContent=sound.toggleMute()?"🔇":"🔊";});
+      document.documentElement.setAttribute("data-theme", localStorage.getItem("mul_quiz_theme_v1") || "midnight");
+      applyLang(lang); bindFullscreenButton("fullscreen-toggle-btn"); registerPWA();
+    })();
+  </script>
+</body>
+</html>
