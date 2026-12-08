@@ -1,4 +1,4 @@
-const CACHE_NAME = "iq-champions-v1";
+const CACHE_NAME = "iq-champions-v2";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
@@ -10,7 +10,8 @@ const STATIC_ASSETS = [
   "/app.js",
   "/addition.js",
   "/manifest.json",
-  "/icons/app-icon.svg"
+  "/icons/app-icon.png",
+  "/icons/favicon.ico"
 ];
 
 self.addEventListener("install", (event) => {

@@ -1,5 +1,14 @@
 window.QuizPlatform = (() => {
   const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
+
+  function escapeHtml(val) {
+    return String(val ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
   const AUTH_TOKEN_KEY = "quiz_auth_token_v1";
   const AUTH_USER_KEY = "quiz_auth_user_v1";
   const SOUND_MUTED_KEY = "quiz_sound_muted_v1";
@@ -30,6 +39,7 @@ window.QuizPlatform = (() => {
   const SHOP_ITEMS = [
     { id: "freeze_time", type: "powerup", icon: "❄️", cost: 5, ar: "تجميد الوقت (+٥ ثواني)", en: "Freeze Time (+5s)", descAr: "أضف ٥ ثوانٍ إضافية للسؤال الحالي", descEn: "Add +5s to current question" },
     { id: "second_chance", type: "powerup", icon: "🛡️", cost: 6, ar: "فرصة ثانية", en: "Second Chance", descAr: "تحميك من خطأ واحد وتعيد المحاولة", descEn: "Protects from 1 wrong answer" },
+    { id: "streak_freeze", type: "powerup", icon: "🔰", cost: 25, ar: "حماية السلسلة اليومية", en: "Streak Freeze Shield", descAr: "يحفظ سلسلتك اليومية تلقائياً إذا غبت يوماً واحداً", descEn: "Auto-saves your daily streak if you miss 1 day" },
     { id: "avatar_unicorn", type: "avatar", icon: "🦄", avatar: "🦄", cost: 15, ar: "اليونيكورن السحري", en: "Magic Unicorn", descAr: "أفاتار نادر للمتفوقين", descEn: "Rare avatar" },
     { id: "avatar_lion", type: "avatar", icon: "🦁", avatar: "🦁", cost: 20, ar: "الأسد الذهبي", en: "Golden Lion", descAr: "أفاتار نادر للشجعان", descEn: "Rare avatar" },
     { id: "avatar_robot", type: "avatar", icon: "🤖", avatar: "🤖", cost: 25, ar: "الروبوت العبقري", en: "Genius Robot", descAr: "أفاتار نادر لعباقرة الحساب", descEn: "Rare avatar" },
@@ -210,7 +220,12 @@ window.QuizPlatform = (() => {
 
   function isCapacitorApp() {
     return Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ||
-      location.protocol === "capacitor:";
+      location.protocol === "capacitor:" ||
+      location.protocol === "ionic:";
+  }
+
+  function isDesktopElectron() {
+    return Boolean(window.ElectronApp && window.ElectronApp.isElectron);
   }
 
   function getServerUrl() {
@@ -226,8 +241,8 @@ window.QuizPlatform = (() => {
   function getApiBase() {
     const custom = getServerUrl();
     if (custom) return custom;
-    // Mobile APK (Capacitor) connects directly to the live production server database
-    if (isCapacitorApp()) return PRODUCTION_API_URL;
+    // Unified production SQLite backend shared across Android, iOS, Windows Desktop EXE, and Web
+    if (isCapacitorApp() || isDesktopElectron()) return PRODUCTION_API_URL;
     if (location.protocol === "file:") return "http://localhost:3000";
     if ((location.hostname === "localhost" || location.hostname === "127.0.0.1") && location.port !== "3000") {
       return "http://localhost:3000";
@@ -268,6 +283,7 @@ window.QuizPlatform = (() => {
       id: u.id,
       username: u.username,
       displayName: u.displayName,
+      ageGroup: u.ageGroup || "9-11",
       points: u.points,
       gems: u.gems,
       selectedAvatar: u.selectedAvatar || "🧭",
@@ -328,6 +344,7 @@ window.QuizPlatform = (() => {
         id: Date.now(),
         username: username.toLowerCase(),
         displayName: displayName || username,
+        ageGroup: ["6-8", "9-11", "12+"].includes(body.ageGroup) ? body.ageGroup : "9-11",
         password,
         points: 0,
         gems: 0,
@@ -416,6 +433,15 @@ window.QuizPlatform = (() => {
       if (item.type === "avatar") currentUser.selectedAvatar = item.avatar;
       saveOfflineDb(db);
       return { user: buildOfflineUser(currentUser) };
+    }
+
+    if (method === "DELETE" && pathname === "/api/me") {
+      db.users = db.users.filter((u) => u.id !== currentUser.id);
+      db.attempts = db.attempts.filter((a) => a.userId !== currentUser.id);
+      db.badges = db.badges.filter((b) => b.userId !== currentUser.id);
+      delete db.sessions[token];
+      saveOfflineDb(db);
+      return { ok: true };
     }
 
     if (method === "POST" && pathname === "/api/shop/use") {
@@ -540,9 +566,361 @@ window.QuizPlatform = (() => {
     throwApiErr(404, { error: "NOT_FOUND" });
   }
 
+  const GAMES_CATALOG = [
+    { id: "multiplication", domain: "math", url: "multiplication.html", icon: "×÷", ar: "جدول الضرب والقسمة", en: "Multiplication & Division" },
+    { id: "addition", domain: "math", url: "addition.html", icon: "+−", ar: "الجمع والطرح السريع", en: "Fast Addition & Subtraction" },
+    { id: "raindrops", domain: "math", url: "raindrops.html", icon: "🌧️", ar: "مطر المعادلات", en: "Math Raindrops" },
+    { id: "chalkboard", domain: "math", url: "chalkboard.html", icon: "⚖️", ar: "مقارنة اللوح", en: "Equation Battle" },
+    { id: "squares", domain: "math", url: "squares.html", icon: "🟦", ar: "مربعات المجموع", en: "Sum Squares" },
+    { id: "estimation", domain: "math", url: "estimation.html", icon: "🎯", ar: "التقدير الذكي", en: "Smart Estimation" },
+    { id: "speedmatch", domain: "speed", url: "speedmatch.html", icon: "💠", ar: "تطابق الأشكال السريع", en: "Speed Match" },
+    { id: "lowpop", domain: "speed", url: "lowpop.html", icon: "🫧", ar: "الأصغر للأكبر", en: "Low Pop" },
+    { id: "crazyfeet", domain: "speed", url: "crazyfeet.html", icon: "👟", ar: "الخطوات السريعة", en: "Crazy Feet" },
+    { id: "mustsort", domain: "speed", url: "mustsort.html", icon: "⚡", ar: "الفرز السريع", en: "Must Sort" },
+    { id: "speedpack", domain: "speed", url: "speedpack.html", icon: "🧳", ar: "الحقيبة السريعة", en: "Speed Pack" },
+    { id: "memorymatrix", domain: "memory", url: "memorymatrix.html", icon: "🟦", ar: "مصفوفة الذاكرة", en: "Memory Matrix" },
+    { id: "nback", domain: "memory", url: "nback.html", icon: "🎭", ar: "تحدي N-Back", en: "N-Back Recall" },
+    { id: "pathreverse", domain: "memory", url: "pathreverse.html", icon: "🔁", ar: "عكس المسار", en: "Path Reverse" },
+    { id: "missing", domain: "memory", url: "missing.html", icon: "🔍", ar: "الشكل المفقود", en: "Missing Shape" },
+    { id: "baggage", domain: "memory", url: "baggage.html", icon: "🌟", ar: "تذكر الكنوز", en: "Treasure Recall" },
+    { id: "unique", domain: "attention", url: "unique.html", icon: "🔎", ar: "الشكل الفريد", en: "Unique Odd-One-Out" },
+    { id: "migration", domain: "attention", url: "migration.html", icon: "✈️", ar: "اتجاه السرب", en: "Flock Direction" },
+    { id: "flow", domain: "attention", url: "flow.html", icon: "🐟", ar: "تدفق الأسماك", en: "Fish Flow" },
+    { id: "safepath", domain: "attention", url: "safepath.html", icon: "🚩", ar: "المسار الآمن", en: "Safe Path" },
+    { id: "colormatch", domain: "flexibility", url: "colormatch.html", icon: "🎨", ar: "تطابق اللون والمعنى", en: "Color Match" },
+    { id: "brainshift", domain: "flexibility", url: "brainshift.html", icon: "🎭", ar: "تحول القواعد", en: "Brain Shift" },
+    { id: "ruletiles", domain: "flexibility", url: "ruletiles.html", icon: "🧊", ar: "القاعدة الذكية", en: "Action Rules" },
+    { id: "sudoku", domain: "problem_solving", url: "sudoku.html", icon: "🧩", ar: "شبكة المنطق", en: "Symbol Sudoku" },
+    { id: "pinball", domain: "problem_solving", url: "pinball.html", icon: "🪩", ar: "مسار المرايا", en: "Mirror Pinball" },
+    { id: "trail", domain: "problem_solving", url: "trail.html", icon: "🧭", ar: "ملاحقة الخطوات", en: "Mental Trail" },
+  ];
+
+  const OFFLINE_QUEUE_KEY = "quiz_offline_queue_v1";
+  const ADAPTIVE_STATS_KEY = "quiz_adaptive_stats_v1";
+  const SR_BANK_KEY = "quiz_sr_bank_v1";
+  const DAILY_PLAN_KEY = "quiz_daily_plan_v1";
+  const STREAK_NOTIF_KEY = "quiz_streak_notif_enabled_v1";
+  const SR_INTERVALS_DAYS = [1, 3, 7, 14];
+
+  function readJsonStore(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function writeJsonStore(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {}
+  }
+
+  function ageGroupBaselineLevel(ageGroup) {
+    if (ageGroup === "6-8") return 1;
+    if (ageGroup === "12+") return 3;
+    return 2;
+  }
+
+  const adaptive = {
+    getStats(quizType) {
+      const all = readJsonStore(ADAPTIVE_STATS_KEY, {});
+      return all[quizType] || { sessions: 0, avgAccuracy: 75, avgSec: 3.5, level: null };
+    },
+    getRecommendedLevel(quizType, ageGroup = null) {
+      const cached = getCachedUser();
+      const base = ageGroupBaselineLevel(ageGroup || (cached && cached.ageGroup) || "9-11");
+      const st = adaptive.getStats(quizType);
+      if (!st || !st.sessions) return base;
+      if (st.level) return Math.min(3, Math.max(1, Number(st.level)));
+      return base;
+    },
+    recordPerformance(quizType, percent, avgSec) {
+      if (!quizType) return;
+      const all = readJsonStore(ADAPTIVE_STATS_KEY, {});
+      const prev = all[quizType] || {
+        sessions: 0,
+        avgAccuracy: 75,
+        avgSec: 3.5,
+        level: ageGroupBaselineLevel((getCachedUser() || {}).ageGroup || "9-11"),
+      };
+      const pct = Number(percent || 0);
+      const sec = Number(avgSec || 3.5);
+      const nextAcc = prev.sessions === 0 ? pct : Math.round(prev.avgAccuracy * 0.65 + pct * 0.35);
+      const nextSec = prev.sessions === 0 ? sec : Number((prev.avgSec * 0.65 + sec * 0.35).toFixed(2));
+      let nextLvl = Number(prev.level || 2);
+      if (pct >= 88 && sec <= 3.5 && nextLvl < 3) nextLvl += 1;
+      else if (pct < 55 && nextLvl > 1) nextLvl -= 1;
+      all[quizType] = {
+        sessions: prev.sessions + 1,
+        avgAccuracy: nextAcc,
+        avgSec: nextSec,
+        level: nextLvl,
+        updatedAt: Date.now(),
+      };
+      writeJsonStore(ADAPTIVE_STATS_KEY, all);
+      return all[quizType];
+    },
+  };
+
+  function parseMathDetailsItem(quizType, item) {
+    const eqRaw = String(item && item.eq ? item.eq : "")
+      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+      .trim();
+    const m = eqRaw.match(/^(\d+)\s*([×÷x*+-])\s*(\d+)\s*=\s*(\d+)/);
+    if (!m) return null;
+    const left = Number(m[1]);
+    const rawOp = m[2];
+    const op = rawOp === "x" || rawOp === "*" ? "×" : rawOp;
+    const right = Number(m[3]);
+    const answer = Number(m[4]);
+    return { key: `${quizType}:${left}${op}${right}`, quizType, left, op, right, answer, eq: `${left} ${op} ${right} = ${answer}` };
+  }
+
+  const spacedRepetition = {
+    recordDetails(quizType, details) {
+      if (!Array.isArray(details) || !details.length) return;
+      const bank = readJsonStore(SR_BANK_KEY, {});
+      const now = Date.now();
+      for (const d of details) {
+        const parsed = parseMathDetailsItem(quizType, d);
+        if (!parsed) continue;
+        const cur = bank[parsed.key] || { ...parsed, reps: 0, intervalDays: 0, dueAt: now };
+        if (d.status === "correct") {
+          if (bank[parsed.key]) {
+            cur.reps = Number(cur.reps || 0) + 1;
+            const days = SR_INTERVALS_DAYS[Math.min(SR_INTERVALS_DAYS.length - 1, cur.reps - 1)];
+            cur.intervalDays = days;
+            cur.dueAt = now + days * 86400000;
+            bank[parsed.key] = cur;
+          }
+        } else {
+          cur.reps = 0;
+          cur.intervalDays = 0;
+          cur.dueAt = now; // Due immediately on next training session
+          cur.missedCount = Number(cur.missedCount || 0) + 1;
+          bank[parsed.key] = cur;
+        }
+      }
+      // Cap bank size to latest 160 items
+      const entries = Object.values(bank);
+      if (entries.length > 160) {
+        entries.sort((a, b) => a.dueAt - b.dueAt);
+        const trimmed = {};
+        for (const item of entries.slice(0, 160)) trimmed[item.key] = item;
+        writeJsonStore(SR_BANK_KEY, trimmed);
+      } else {
+        writeJsonStore(SR_BANK_KEY, bank);
+      }
+    },
+    getDueQuestions(quizType = null, limit = 4) {
+      const bank = readJsonStore(SR_BANK_KEY, {});
+      const now = Date.now();
+      return Object.values(bank)
+        .filter((x) => x.dueAt <= now && (!quizType || x.quizType === quizType))
+        .sort((a, b) => (b.missedCount || 1) - (a.missedCount || 1) || a.dueAt - b.dueAt)
+        .slice(0, limit);
+    },
+    getDueCount(quizType = null) {
+      const bank = readJsonStore(SR_BANK_KEY, {});
+      const now = Date.now();
+      return Object.values(bank).filter((x) => x.dueAt <= now && (!quizType || x.quizType === quizType)).length;
+    },
+  };
+
+  function getPendingOfflineAttempts() {
+    return readJsonStore(OFFLINE_QUEUE_KEY, []);
+  }
+
+  let flushingQueue = false;
+  async function flushOfflineQueue() {
+    if (flushingQueue || !navigator.onLine) return { synced: 0, remaining: getPendingOfflineAttempts().length };
+    const queue = getPendingOfflineAttempts();
+    if (!queue.length || !getAuthToken()) return { synced: 0, remaining: queue.length };
+
+    flushingQueue = true;
+    const base = getApiBase();
+    const token = getAuthToken();
+    const remaining = [];
+    let synced = 0;
+    try {
+      for (let i = 0; i < queue.length; i++) {
+        const entry = queue[i];
+        try {
+          const res = await fetch(`${base}/api/attempts`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify(entry.payload),
+          });
+          if (res.ok) {
+            const data = await res.json().catch(() => ({}));
+            if (data && data.user) setSession(token, data.user);
+            synced += 1;
+          } else if (res.status >= 400 && res.status < 500) {
+            // Permanent client error: drop malformed entry
+          } else {
+            remaining.push(...queue.slice(i));
+            break;
+          }
+        } catch {
+          remaining.push(...queue.slice(i));
+          break;
+        }
+      }
+      writeJsonStore(OFFLINE_QUEUE_KEY, remaining);
+      updateOfflineSyncBadge();
+    } finally {
+      flushingQueue = false;
+    }
+    return { synced, remaining: remaining.length };
+  }
+
+  function enqueueOfflineAttempt(payload) {
+    const queue = getPendingOfflineAttempts();
+    queue.push({ id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, payload, queuedAt: new Date().toISOString() });
+    writeJsonStore(OFFLINE_QUEUE_KEY, queue);
+    const cached = getCachedUser();
+    const pts = Math.max(0, Math.round(Number(payload.pointsEarned || 0)));
+    const gms = Math.max(0, Math.round(Number(payload.gemsEarned || 0)));
+    if (cached) {
+      cached.points = Number(cached.points || 0) + pts;
+      cached.gems = Number(cached.gems || 0) + gms;
+      if (cached.dailyQuest) {
+        cached.dailyQuest.progress = Number(cached.dailyQuest.progress || 0) + Number(payload.correct || 0);
+      }
+      setSession(getAuthToken(), cached);
+    }
+    updateOfflineSyncBadge();
+    return { queuedOffline: true, pointsEarned: pts, gemsEarned: gms, user: cached };
+  }
+
+  function updateOfflineSyncBadge() {
+    const pending = getPendingOfflineAttempts().length;
+    const isAr = (localStorage.getItem("mul_quiz_lang_v1") || "ar") === "ar";
+    let badge = document.getElementById("offline-sync-pill");
+    if (pending <= 0) {
+      if (badge) badge.remove();
+      return;
+    }
+    if (!badge) {
+      badge = document.createElement("div");
+      badge.id = "offline-sync-pill";
+      badge.className = "offline-sync-pill num-font";
+      document.body.appendChild(badge);
+    }
+    badge.textContent = isAr
+      ? `⏳ ${formatDigits(pending, "ar")} جولات محفوظة بدون إنترنت (تُرفع تلقائياً عند الاتصال)`
+      : `⏳ ${pending} offline session(s) queued for auto-sync`;
+  }
+
+  const dailyWorkout = {
+    getPlan(insightsData = null, ageGroup = null) {
+      const today = new Date().toISOString().slice(0, 10);
+      const saved = readJsonStore(DAILY_PLAN_KEY, null);
+      if (saved && saved.date === today && Array.isArray(saved.games) && saved.games.length === 4 && saved.completedIds && saved.completedIds.length > 0) {
+        return saved;
+      }
+      const stats = (insightsData && insightsData.domainStats) || {};
+      const domains = ["math", "speed", "memory", "attention", "flexibility", "problem_solving"];
+      // Sort weakest/least-trained domains first
+      domains.sort((a, b) => {
+        const sa = stats[a] || { sessions: 0, avgAccuracy: null };
+        const sb = stats[b] || { sessions: 0, avgAccuracy: null };
+        if (sa.sessions === 0 && sb.sessions > 0) return -1;
+        if (sb.sessions === 0 && sa.sessions > 0) return 1;
+        const accA = sa.avgAccuracy === null ? 65 : sa.avgAccuracy;
+        const accB = sb.avgAccuracy === null ? 65 : sb.avgAccuracy;
+        if (accA !== accB) return accA - accB;
+        return sa.sessions - sb.sessions;
+      });
+      const daySeed = today.split("").reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+      const picked = [];
+      for (let i = 0; i < 4; i++) {
+        const dom = domains[i % domains.length];
+        const pool = GAMES_CATALOG.filter((g) => g.domain === dom);
+        const choice = pool[(daySeed + i) % pool.length];
+        if (choice) {
+          picked.push({
+            ...choice,
+            recommendedLevel: adaptive.getRecommendedLevel(choice.id, ageGroup),
+          });
+        }
+      }
+      const nextPlan = { date: today, games: picked, completedIds: (saved && saved.date === today && saved.completedIds) || [] };
+      writeJsonStore(DAILY_PLAN_KEY, nextPlan);
+      return nextPlan;
+    },
+    markCompleted(gameId) {
+      const today = new Date().toISOString().slice(0, 10);
+      const plan = readJsonStore(DAILY_PLAN_KEY, null);
+      if (!plan || plan.date !== today) return null;
+      if (!plan.completedIds.includes(gameId)) plan.completedIds.push(gameId);
+      writeJsonStore(DAILY_PLAN_KEY, plan);
+      return plan;
+    },
+    getNextUrl(currentGameId) {
+      const plan = dailyWorkout.getPlan();
+      const remaining = plan.games.filter((g) => !plan.completedIds.includes(g.id) && g.id !== currentGameId);
+      if (!remaining.length) return null;
+      return `${remaining[0].url}?daily=1&level=${remaining[0].recommendedLevel || 2}`;
+    },
+  };
+
+  const streakNotifications = {
+    isEnabled() {
+      return localStorage.getItem(STREAK_NOTIF_KEY) === "1";
+    },
+    async enable(lang = "ar") {
+      const isAr = lang === "ar";
+      if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) {
+        try {
+          const LN = window.Capacitor.Plugins.LocalNotifications;
+          const perm = await LN.requestPermissions();
+          if (perm && perm.display === "granted") {
+            localStorage.setItem(STREAK_NOTIF_KEY, "1");
+            await LN.schedule({
+              notifications: [{
+                id: 2026,
+                title: isAr ? "🔥 لا تضيّع سلسلتك اليومية!" : "🔥 Keep your Mathgame streak alive!",
+                body: isAr ? "تحدٍّ سريع مدته ٣ دقائق يكفي لحفظ سلسلتك اليوم." : "A quick 3-minute brain workout keeps your streak safe!",
+                schedule: { on: { hour: 18, minute: 30 }, repeats: true },
+              }],
+            }).catch(() => {});
+            return true;
+          }
+        } catch {}
+      }
+      if ("Notification" in window) {
+        const perm = await Notification.requestPermission().catch(() => "denied");
+        if (perm === "granted") {
+          localStorage.setItem(STREAK_NOTIF_KEY, "1");
+          new Notification(isAr ? "🔔 تم تفعيل تذكير السلسلة اليومية!" : "🔔 Daily Streak Reminder Enabled!", {
+            body: isAr ? "سنذكرك يومياً للحفاظ على سلسلتك في Mathgame." : "We'll remind you daily to protect your streak!",
+            icon: "/icons/app-icon.svg",
+          });
+          return true;
+        }
+      }
+      localStorage.setItem(STREAK_NOTIF_KEY, "1");
+      return true;
+    },
+    disable() {
+      localStorage.setItem(STREAK_NOTIF_KEY, "0");
+    },
+    checkEveningReminder(user, lang = "ar") {
+      if (!user || !user.streakDays || (user.dailyQuest && user.dailyQuest.progress > 0)) return false;
+      return new Date().getHours() >= 17;
+    },
+  };
+
   async function api(pathname, options = {}) {
     const base = getApiBase();
     const token = getAuthToken();
+    const method = String(options.method || "GET").toUpperCase();
     const headers = {
       "Content-Type": "application/json",
       ...(options.headers || {}),
@@ -551,15 +929,38 @@ window.QuizPlatform = (() => {
       headers.Authorization = `Bearer ${token}`;
     }
 
-    const res = await fetch(`${base}${pathname}`, { ...options, headers });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const err = new Error(data.error || "API_ERROR");
-      err.status = res.status;
-      err.data = data;
+    let parsedBody = null;
+    if (method === "POST" && pathname === "/api/attempts" && options.body) {
+      try {
+        parsedBody = JSON.parse(options.body);
+        adaptive.recordPerformance(parsedBody.quizType, parsedBody.percent, parsedBody.avgSec);
+        spacedRepetition.recordDetails(parsedBody.quizType, parsedBody.details);
+      } catch {}
+    }
+
+    if (navigator.onLine && pathname !== "/api/attempts" && token) {
+      flushOfflineQueue().catch(() => {});
+    }
+
+    try {
+      const res = await fetch(`${base}${pathname}`, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (method === "POST" && pathname === "/api/attempts" && res.status >= 500 && token && parsedBody) {
+          return enqueueOfflineAttempt(parsedBody);
+        }
+        const err = new Error(data.error || "API_ERROR");
+        err.status = res.status;
+        err.data = data;
+        throw err;
+      }
+      return data;
+    } catch (err) {
+      if (method === "POST" && pathname === "/api/attempts" && token && parsedBody && (!err.status || err.status >= 500)) {
+        return enqueueOfflineAttempt(parsedBody);
+      }
       throw err;
     }
-    return data;
   }
 
   function registerPWA() {
@@ -776,9 +1177,9 @@ window.QuizPlatform = (() => {
     container.innerHTML = `
       <div class="village-map-header">
         <div class="village-status-pill num-font">
-          <span class="village-status-avatar">${avatar}</span>
+          <span class="village-status-avatar">${escapeHtml(avatar)}</span>
           <span>
-            <b>${playerName}</b> •
+            <b>${escapeHtml(playerName)}</b> •
             <span style="color:${currRank.color}">${isAr ? currRank.ar : currRank.en}</span>
             (${formatDigits(points, lang)} ${isAr ? "نقطة" : "pts"})
           </span>
@@ -1048,12 +1449,87 @@ window.QuizPlatform = (() => {
     });
   }
 
-  return {
+  // Auto-init Offline Queue flush, Daily Workout progress bar, and Adaptive Recommendation pill on every page
+  window.addEventListener("online", () => {
+    flushOfflineQueue().catch(() => {});
+  });
+
+  document.addEventListener("DOMContentLoaded", () => {
+    updateOfflineSyncBadge();
+    if (navigator.onLine && getAuthToken()) {
+      flushOfflineQueue().catch(() => {});
+    }
+
+    const pageName = location.pathname.split("/").pop().replace(".html", "").toLowerCase();
+    const isGamePage = GAMES_CATALOG.some((g) => g.id === pageName);
+    if (!isGamePage) return;
+
+    const isAr = (localStorage.getItem("mul_quiz_lang_v1") || "ar") === "ar";
+    const params = new URLSearchParams(location.search);
+    const recLvl = adaptive.getRecommendedLevel(pageName);
+
+    // Subtle Adaptive Level Hint badge next to difficulty selector if present
+    const hintText = isAr
+      ? `🧠 المستوى الذكي الموصى به لك: ${recLvl === 1 ? "سهل (١)" : recLvl === 2 ? "متوسط (٢)" : "متقدم (٣)"}`
+      : `🧠 Smart Recommended Level: ${recLvl === 1 ? "Easy (1)" : recLvl === 2 ? "Medium (2)" : "Pro (3)"}`;
+    const setupTarget = document.querySelector(".setup-card, .card .group-header, main .home-intro");
+    if (setupTarget) {
+      const tip = document.createElement("div");
+      tip.className = "smart-adaptive-pill";
+      tip.textContent = hintText;
+      setupTarget.appendChild(tip);
+    }
+
+    // Daily Workout guided progression bar (?daily=1)
+    if (params.get("daily") === "1") {
+      const plan = dailyWorkout.getPlan();
+      const idx = Math.max(0, plan.games.findIndex((g) => g.id === pageName));
+      const bar = document.createElement("div");
+      bar.id = "daily-workout-float";
+      bar.className = "daily-workout-float num-font";
+      bar.innerHTML = `
+        <span>🎯 ${isAr ? "تدريب اليوم الذكي" : "Daily Smart Workout"} (${formatDigits(idx + 1, isAr ? "ar" : "en")}/${formatDigits(plan.games.length, isAr ? "ar" : "en")})</span>
+        <a href="dashboard.html" class="chip-btn">${isAr ? "لوحتي" : "Dashboard"}</a>
+      `;
+      document.body.appendChild(bar);
+
+      // Watch for result modal becoming visible to mark completed & inject Next Challenge button
+      const observer = new MutationObserver(() => {
+        const resOverlay = document.querySelector("#result-dialog-overlay:not(.hidden), #result-overlay:not(.hidden)");
+        if (!resOverlay || resOverlay.dataset.dailyWired === "1") return;
+        resOverlay.dataset.dailyWired = "1";
+        const updatedPlan = dailyWorkout.markCompleted(pageName);
+        const nextUrl = dailyWorkout.getNextUrl(pageName);
+        const actions = resOverlay.querySelector(".result-actions, .dialog-card");
+        if (actions) {
+          const btn = document.createElement("a");
+          btn.className = "primary-btn daily-next-btn";
+          if (nextUrl) {
+            btn.href = nextUrl;
+            btn.textContent = isAr ? "⏭️ التحدي التالي في تدريب اليوم ←" : "⏭️ Next Daily Workout Game →";
+          } else {
+            btn.href = "dashboard.html";
+            const doneCnt = updatedPlan ? updatedPlan.completedIds.length : 4;
+            btn.textContent = isAr
+              ? `🏆 أنجزت تدريب اليوم (${formatDigits(doneCnt, "ar")}/٤) — العودة للوحتي`
+              : `🏆 Daily Workout Complete (${doneCnt}/4) — Back to Dashboard`;
+            launchConfetti();
+          }
+          actions.appendChild(btn);
+        }
+      });
+      observer.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["class"] });
+    }
+  });
+
+    return {
     APP_VERSION,
     PRODUCTION_API_URL,
     RANKS,
     BADGES,
     SHOP_ITEMS,
+    GAMES_CATALOG,
+    escapeHtml,
     sound,
     formatDigits,
     getAuthToken,
@@ -1068,6 +1544,15 @@ window.QuizPlatform = (() => {
     launchConfetti,
     showTutorial,
     api,
+    offlineQueue: {
+      getPending: getPendingOfflineAttempts,
+      flush: flushOfflineQueue,
+      updateBadge: updateOfflineSyncBadge,
+    },
+    adaptive,
+    spacedRepetition,
+    dailyWorkout,
+    streakNotifications,
     registerPWA,
     isFullscreen,
     toggleFullscreen,

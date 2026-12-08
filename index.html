@@ -7,8 +7,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>Mathgame — لوحة الشرف والتسجيل</title>
   <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg" />
-  <link rel="apple-touch-icon" href="/icons/app-icon.svg" />
+  <link rel="icon" type="image/png" href="/icons/app-icon.png" />
+  <link rel="shortcut icon" href="/icons/favicon.ico" />
+  <link rel="apple-touch-icon" href="/icons/app-icon-1024.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@600;700&display=swap" rel="stylesheet" />
@@ -125,6 +126,15 @@
           </div>
         </div>
 
+        <div class="form-field hidden" id="age-group-field">
+          <label data-i18n="ageLabel">الفئة العمرية / الصف (لتحديد مستوى البداية الذكي)</label>
+          <div class="pill-group" id="age-group-pills">
+            <button type="button" class="pill-btn" data-age="6-8" data-i18n="age6_8">🌱 ٦–٨ سنوات</button>
+            <button type="button" class="pill-btn active" data-age="9-11" data-i18n="age9_11">🚀 ٩–١١ سنة</button>
+            <button type="button" class="pill-btn" data-age="12+" data-i18n="age12p">👑 ١٢+ سنة</button>
+          </div>
+        </div>
+
         <div class="form-field">
           <label for="auth-password" data-i18n="passwordLabel">كلمة المرور</label>
           <input
@@ -170,12 +180,20 @@
       </div>
       <div id="village-map-root"></div>
     </section>
+
+    <footer class="legal-footer">
+      <a href="privacy.html" data-i18n="privacyLink">🔒 سياسة الخصوصية</a>
+      <span>•</span>
+      <a href="terms.html" data-i18n="termsLink">📜 شروط الاستخدام</a>
+      <span>•</span>
+      <a href="delete-account.html" data-i18n="delAccountLink">🗑️ حذف الحساب</a>
+    </footer>
   </div>
 
   <script src="shared.js"></script>
   <script>
     (() => {
-      const { RANKS, formatDigits, getAuthToken, setSession, clearSession, api, registerPWA, renderVillageMap } = window.QuizPlatform;
+      const { RANKS, escapeHtml, formatDigits, getAuthToken, setSession, clearSession, api, registerPWA, renderVillageMap } = window.QuizPlatform;
       let currentUser = null;
       const THEME_KEY = "mul_quiz_theme_v1";
       const LANG_KEY = "mul_quiz_lang_v1";
@@ -200,6 +218,13 @@
           roleLabel: "نوع الحساب",
           roleStudent: "🎓 طالب / متسابق",
           roleSupervisor: "👨‍🏫 ولي أمر / معلم",
+          ageLabel: "الفئة العمرية / الصف (لتحديد مستوى البداية الذكي)",
+          age6_8: "🌱 ٦–٨ سنوات",
+          age9_11: "🚀 ٩–١١ سنة",
+          age12p: "👑 ١٢+ سنة",
+          privacyLink: "🔒 سياسة الخصوصية",
+          termsLink: "📜 شروط الاستخدام",
+          delAccountLink: "🗑️ حذف الحساب",
           passwordLabel: "كلمة المرور",
           loginSubmit: "دخول إلى لوحتي",
           registerSubmit: "إنشاء الحساب والبدء",
@@ -228,6 +253,13 @@
           roleLabel: "Account Role",
           roleStudent: "🎓 Student / Competitor",
           roleSupervisor: "👨‍🏫 Parent / Teacher",
+          ageLabel: "Age Group / Grade (Adaptive Starting Level)",
+          age6_8: "🌱 6–8 yrs",
+          age9_11: "🚀 9–11 yrs",
+          age12p: "👑 12+ yrs",
+          privacyLink: "🔒 Privacy Policy",
+          termsLink: "📜 Terms of Use",
+          delAccountLink: "🗑️ Delete Account",
           passwordLabel: "Password",
           loginSubmit: "Enter My Dashboard",
           registerSubmit: "Create Account & Start",
@@ -242,6 +274,7 @@
       let currentLang = localStorage.getItem(LANG_KEY) || "ar";
       let authMode = "login";
       let selectedRole = "student";
+      let selectedAgeGroup = "9-11";
 
       const authCard = document.getElementById("auth-card");
       const loggedBanner = document.getElementById("logged-in-banner");
@@ -249,6 +282,7 @@
       const usernameInput = document.getElementById("auth-username");
       const displayNameField = document.getElementById("display-name-field");
       const roleField = document.getElementById("role-field");
+      const ageGroupField = document.getElementById("age-group-field");
       const displayNameInput = document.getElementById("auth-displayname");
       const passwordInput = document.getElementById("auth-password");
       const authError = document.getElementById("auth-error");
@@ -308,13 +342,13 @@
             const medal = item.position === 1 ? "🥇" : item.position === 2 ? "🥈" : item.position === 3 ? "🥉" : `#${formatDigits(item.position, currentLang)}`;
             const rankName = isAr ? item.rank.ar : item.rank.en;
             return `
-              <button type="button" class="lb-row" data-username="${item.username}">
+              <button type="button" class="lb-row" data-username="${escapeHtml(item.username)}">
                 <div class="lb-left">
                   <span class="lb-pos num-font">${medal}</span>
-                  <span class="lb-avatar">${item.selectedAvatar}</span>
+                  <span class="lb-avatar">${escapeHtml(item.selectedAvatar)}</span>
                   <div class="lb-names">
-                    <span class="lb-display">${item.displayName}</span>
-                    <span class="lb-meta">@${item.username} • <span style="color:${item.rank.color || 'var(--primary)'}">${rankName}</span></span>
+                    <span class="lb-display">${escapeHtml(item.displayName)}</span>
+                    <span class="lb-meta">@${escapeHtml(item.username)} • <span style="color:${item.rank.color || 'var(--primary)'}">${escapeHtml(rankName)}</span></span>
                   </div>
                 </div>
                 <div class="lb-right num-font">
@@ -371,6 +405,14 @@
         });
       });
 
+      document.querySelectorAll("#age-group-pills .pill-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#age-group-pills .pill-btn").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          selectedAgeGroup = btn.dataset.age || "9-11";
+        });
+      });
+
       document.querySelectorAll(".auth-tab").forEach((tab) => {
         tab.addEventListener("click", () => {
           authMode = tab.dataset.tab;
@@ -378,6 +420,7 @@
           tab.classList.add("active");
           displayNameField.classList.toggle("hidden", authMode === "login");
           roleField.classList.toggle("hidden", authMode === "login");
+          ageGroupField.classList.toggle("hidden", authMode === "login");
           authError.classList.add("hidden");
           const dict = I18N[currentLang];
           authSubmitBtn.textContent = authMode === "login" ? dict.loginSubmit : dict.registerSubmit;
@@ -405,7 +448,7 @@
           const payload =
             authMode === "login"
               ? { username, password }
-              : { username, displayName, password, role: selectedRole };
+              : { username, displayName, password, role: selectedRole, ageGroup: selectedAgeGroup };
           const data = await api(endpoint, {
             method: "POST",
             body: JSON.stringify(payload),

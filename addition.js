@@ -694,16 +694,42 @@
     config.playerName = nameVal;
 
     clearTimers();
-    const totalQ = customQuestions ? customQuestions.length : config.questionCount;
+    let reviewQuestions = customQuestions;
+    if (!reviewQuestions && window.QuizPlatform && window.QuizPlatform.spacedRepetition) {
+      const due = window.QuizPlatform.spacedRepetition.getDueQuestions("addition", 3);
+      const mappedDue = due
+        .filter((d) => (d.op === "+" || d.op === "-") && (config.operation === "mix" || (config.operation === "add" ? d.op === "+" : d.op === "-")))
+        .map((d) => ({
+          parts: [d.left, d.op, d.right, "=", null],
+          opType: d.op,
+          style: "standard",
+          level: config.level,
+          answer: d.answer,
+          isReview: true,
+          solvedText: () => `${formatDigits(d.left)} ${d.op} ${formatDigits(d.right)} = ${formatDigits(d.answer)}`,
+        }));
+      if (mappedDue.length) {
+        reviewQuestions = [...mappedDue];
+        while (reviewQuestions.length < config.questionCount) {
+          reviewQuestions.push(generateSingleQuestion());
+        }
+        reviewQuestions = reviewQuestions.slice(0, config.questionCount);
+      }
+    }
+    const adaptiveStartLvl =
+      window.QuizPlatform && window.QuizPlatform.adaptive
+        ? window.QuizPlatform.adaptive.getRecommendedLevel("addition")
+        : 1;
+    const totalQ = reviewQuestions ? reviewQuestions.length : config.questionCount;
 
     quizPlayerBadge.textContent = config.playerName;
 
     quizState = {
       totalQuestions: totalQ,
-      customQuestions,
+      customQuestions: reviewQuestions,
       currentIndex: 0,
       currentQuestion: null,
-      autoLevel: 1,
+      autoLevel: adaptiveStartLvl,
       streakCorrect: 0,
       streakMiss: 0,
       results: [],

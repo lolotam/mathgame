@@ -35,6 +35,7 @@ if (!fs.existsSync(DATA_DIR)) {
 const db = new DatabaseSync(DB_PATH);
 db.exec(`
   PRAGMA journal_mode = WAL;
+  PRAGMA busy_timeout = 5000;
   PRAGMA foreign_keys = ON;
 
   CREATE TABLE IF NOT EXISTS users (
@@ -148,6 +149,7 @@ const migrations = [
   ["daily_date", "TEXT NOT NULL DEFAULT ''"],
   ["daily_quest_claimed", "INTEGER NOT NULL DEFAULT 0"],
   ["role", "TEXT NOT NULL DEFAULT 'student'"],
+  ["age_group", "TEXT NOT NULL DEFAULT '9-11'"],
 ];
 for (const [col, def] of migrations) {
   if (!userCols.includes(col)) {
@@ -175,6 +177,7 @@ const SHOP_CATALOG = {
   avatar_ninja: { id: "avatar_ninja", type: "avatar", avatar: "🥷", cost: 30 },
   freeze_time: { id: "freeze_time", type: "powerup", cost: 5 },
   second_chance: { id: "second_chance", type: "powerup", cost: 6 },
+  streak_freeze: { id: "streak_freeze", type: "powerup", cost: 25 },
 };
 
 const DAILY_QUEST_TARGET = 20;
@@ -205,11 +208,43 @@ function hashPassword(password, salt) {
   return crypto.scryptSync(password, salt, 64).toString("hex");
 }
 
+function verifyPassword(password, salt, storedHash) {
+  try {
+    const computed = hashPassword(password, salt);
+    const a = Buffer.from(computed, "hex");
+    const b = Buffer.from(String(storedHash || ""), "hex");
+    return a.length === b.length && a.length > 0 && crypto.timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
+}
+
+const authRateBuckets = new Map();
+function checkAuthRateLimit(req) {
+  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "local").split(",")[0].trim();
+  const now = Date.now();
+  const entry = authRateBuckets.get(ip) || { count: 0, resetAt: now + 60000 };
+  if (now > entry.resetAt) {
+    entry.count = 0;
+    entry.resetAt = now + 60000;
+  }
+  entry.count += 1;
+  authRateBuckets.set(ip, entry);
+  if (authRateBuckets.size > 2000) {
+    for (const [k, v] of authRateBuckets) {
+      if (now > v.resetAt) authRateBuckets.delete(k);
+    }
+  }
+  return entry.count <= 30;
+}
+
 function sendJson(res, status, data) {
   const body = JSON.stringify(data);
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
@@ -284,6 +319,7 @@ function buildPublicUser(u) {
     username: u.username,
     displayName: u.display_name,
     role: u.role || "student",
+    ageGroup: u.age_group || "9-11",
     points: u.points,
     gems: u.gems,
     selectedAvatar: u.selected_avatar,
@@ -636,10 +672,40 @@ const MIME_TYPES = {
   ".ico": "image/x-icon",
 };
 
+const PUBLIC_ROOT_FILES = new Set([
+  "style.css",
+  "shared.js",
+  "app.js",
+  "addition.js",
+  "manifest.json",
+  "sw.js",
+]);
+
 function serveStatic(req, res, pathname) {
-  const cleanPath = pathname === "/" ? "/index.html" : pathname;
-  const resolved = path.normalize(path.join(ROOT_DIR, cleanPath));
-  if (!resolved.startsWith(ROOT_DIR) || resolved.includes(`${path.sep}data${path.sep}`)) {
+  let cleanPath = "/";
+  try {
+    cleanPath = pathname === "/" ? "/index.html" : decodeURIComponent(pathname);
+  } catch {
+    res.writeHead(400);
+    res.end("Bad Request");
+    return;
+  }
+  if (cleanPath.includes("..") || cleanPath.includes("\0")) {
+    res.writeHead(403);
+    res.end("Forbidden");
+    return;
+  }
+  const rel = cleanPath.replace(/^\/+/, "");
+  const isPublicRootHtml = !rel.includes("/") && rel.endsWith(".html");
+  const isPublicRootAsset = !rel.includes("/") && PUBLIC_ROOT_FILES.has(rel);
+  const isPublicIcon = rel.startsWith("icons/") && /\.(png|jpe?g|svg|ico)$/i.test(rel);
+  if (!isPublicRootHtml && !isPublicRootAsset && !isPublicIcon) {
+    res.writeHead(403);
+    res.end("Forbidden");
+    return;
+  }
+  const resolved = path.resolve(ROOT_DIR, rel);
+  if (!resolved.startsWith(ROOT_DIR + path.sep)) {
     res.writeHead(403);
     res.end("Forbidden");
     return;
@@ -652,7 +718,11 @@ function serveStatic(req, res, pathname) {
       return;
     }
     const ext = path.extname(resolved).toLowerCase();
-    res.writeHead(200, { "Content-Type": MIME_TYPES[ext] || "application/octet-stream" });
+    res.writeHead(200, {
+      "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
+    });
     res.end(content);
   });
 }
@@ -709,6 +779,7 @@ const server = http.createServer(async (req, res) => {
 
     // POST /api/register
     if (req.method === "POST" && pathname === "/api/register") {
+      if (!checkAuthRateLimit(req)) return sendJson(res, 429, { error: "RATE_LIMITED" });
       const body = await parseJsonBody(req);
       const username = String(body.username || "").trim();
       const displayName = String(body.displayName || username).trim().slice(0, 32);
@@ -744,12 +815,13 @@ const server = http.createServer(async (req, res) => {
       const now = new Date().toISOString();
 
       const role = body.role === "supervisor" ? "supervisor" : "student";
+      const ageGroup = ["6-8", "9-11", "12+"].includes(body.ageGroup) ? body.ageGroup : "9-11";
       const info = db
         .prepare(
-          `INSERT INTO users (username, display_name, password_hash, salt, points, gems, selected_avatar, role, created_at)
-           VALUES (?, ?, ?, ?, 0, 0, '🧭', ?, ?)`
+          `INSERT INTO users (username, display_name, password_hash, salt, points, gems, selected_avatar, role, age_group, created_at)
+           VALUES (?, ?, ?, ?, 0, 0, '🧭', ?, ?, ?)`
         )
-        .run(username.toLowerCase(), displayName || username, passwordHash, salt, role, now);
+        .run(username.toLowerCase(), displayName || username, passwordHash, salt, role, ageGroup, now);
 
       const userId = Number(info.lastInsertRowid);
       const token = crypto.randomBytes(32).toString("hex");
@@ -765,12 +837,13 @@ const server = http.createServer(async (req, res) => {
 
     // POST /api/login
     if (req.method === "POST" && pathname === "/api/login") {
+      if (!checkAuthRateLimit(req)) return sendJson(res, 429, { error: "RATE_LIMITED" });
       const body = await parseJsonBody(req);
       const username = String(body.username || "").trim().toLowerCase();
       const password = String(body.password || "");
 
       const userRow = db.prepare("SELECT * FROM users WHERE LOWER(username) = ?").get(username);
-      if (!userRow || hashPassword(password, userRow.salt) !== userRow.password_hash) {
+      if (!userRow || !verifyPassword(password, userRow.salt, userRow.password_hash)) {
         return sendJson(res, 401, {
           error: "INVALID_CREDENTIALS",
           messageAr: "اسم المستخدم أو كلمة المرور غير صحيحة.",
@@ -860,6 +933,43 @@ const server = http.createServer(async (req, res) => {
       db.prepare("UPDATE users SET selected_avatar = ? WHERE id = ?").run(avatar, user.id);
       const updated = db.prepare("SELECT * FROM users WHERE id = ?").get(user.id);
       return sendJson(res, 200, { user: buildPublicUser(updated) });
+    }
+
+    // DELETE /api/me (In-App Account Deletion — Apple 5.1.1(v) & Google Play Compliance)
+    if (req.method === "DELETE" && pathname === "/api/me") {
+      const user = getAuthUser(req);
+      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
+
+      db.prepare("DELETE FROM competitions WHERE creator_id = ? OR player1_id = ? OR player2_id = ?").run(
+        user.id,
+        user.id,
+        user.id
+      );
+      db.prepare("DELETE FROM users WHERE id = ?").run(user.id);
+      return sendJson(res, 200, { ok: true, deletedUserId: user.id });
+    }
+
+    // POST /api/account/delete (Public Web Account Deletion via credentials)
+    if (req.method === "POST" && pathname === "/api/account/delete") {
+      if (!checkAuthRateLimit(req)) return sendJson(res, 429, { error: "RATE_LIMITED" });
+      const body = await parseJsonBody(req);
+      const username = String(body.username || "").trim().toLowerCase();
+      const password = String(body.password || "");
+      const userRow = db.prepare("SELECT * FROM users WHERE LOWER(username) = ?").get(username);
+      if (!userRow || !verifyPassword(password, userRow.salt, userRow.password_hash)) {
+        return sendJson(res, 401, {
+          error: "INVALID_CREDENTIALS",
+          messageAr: "اسم المستخدم أو كلمة المرور غير صحيحة.",
+          messageEn: "Invalid username or password.",
+        });
+      }
+      db.prepare("DELETE FROM competitions WHERE creator_id = ? OR player1_id = ? OR player2_id = ?").run(
+        userRow.id,
+        userRow.id,
+        userRow.id
+      );
+      db.prepare("DELETE FROM users WHERE id = ?").run(userRow.id);
+      return sendJson(res, 200, { ok: true, deletedUsername: userRow.username });
     }
 
     // POST /api/shop/buy
@@ -962,7 +1072,7 @@ const server = http.createServer(async (req, res) => {
 
       const rows = db
         .prepare(
-          `SELECT quiz_type, total, correct, wrong, timeout, percent, avg_sec, details_json, created_at
+          `SELECT quiz_type, total, correct, wrong, timeout, percent, avg_sec, points_earned, details_json, created_at
            FROM quiz_attempts
            WHERE user_id = ?
            ORDER BY id ASC`
@@ -972,6 +1082,62 @@ const server = http.createServer(async (req, res) => {
       let totalQuestions = 0;
       let totalCorrect = 0;
       const missCounts = new Map();
+      const domainBuckets = {
+        math: { sessions: 0, sumPct: 0, sumSec: 0 },
+        speed: { sessions: 0, sumPct: 0, sumSec: 0 },
+        memory: { sessions: 0, sumPct: 0, sumSec: 0 },
+        attention: { sessions: 0, sumPct: 0, sumSec: 0 },
+        flexibility: { sessions: 0, sumPct: 0, sumSec: 0 },
+        problem_solving: { sessions: 0, sumPct: 0, sumSec: 0 },
+      };
+
+      const DOMAIN_LOOKUP = {
+        multiplication: "math",
+        addition: "math",
+        raindrops: "math",
+        chalkboard: "math",
+        squares: "math",
+        estimation: "math",
+        speedmatch: "speed",
+        lowpop: "speed",
+        crazyfeet: "speed",
+        mustsort: "speed",
+        speedpack: "speed",
+        memorymatrix: "memory",
+        nback: "memory",
+        pathreverse: "memory",
+        missing: "memory",
+        baggage: "memory",
+        unique: "attention",
+        migration: "attention",
+        flow: "attention",
+        safepath: "attention",
+        colormatch: "flexibility",
+        brainshift: "flexibility",
+        ruletiles: "flexibility",
+        sudoku: "problem_solving",
+        pinball: "problem_solving",
+        trail: "problem_solving",
+      };
+
+      function resolveDomain(qt) {
+        const s = String(qt || "").toLowerCase();
+        if (DOMAIN_LOOKUP[s]) return DOMAIN_LOOKUP[s];
+        const prefix = s.split("_")[0];
+        if (["attention", "att"].includes(prefix)) return "attention";
+        if (["flexibility", "flex"].includes(prefix)) return "flexibility";
+        if (["problem", "prob", "logic"].includes(prefix)) return "problem_solving";
+        if (["memory", "mem"].includes(prefix)) return "memory";
+        if (["speed"].includes(prefix)) return "speed";
+        return "math";
+      }
+
+      const nowMs = Date.now();
+      const cutoff30 = nowMs - 30 * 86400000;
+      const cutoff15 = nowMs - 15 * 86400000;
+      const dayMap30 = new Map();
+      let f15 = { cnt: 0, sumPct: 0, sumSec: 0 };
+      let l15 = { cnt: 0, sumPct: 0, sumSec: 0 };
 
       const recentTrend = rows.slice(-10).map((r, idx) => ({
         index: idx + 1,
@@ -983,6 +1149,31 @@ const server = http.createServer(async (req, res) => {
       for (const r of rows) {
         totalQuestions += r.total;
         totalCorrect += r.correct;
+        const dom = resolveDomain(r.quiz_type);
+        const secVal = Number(r.avg_sec || 0);
+        if (domainBuckets[dom]) {
+          domainBuckets[dom].sessions += 1;
+          domainBuckets[dom].sumPct += Number(r.percent || 0);
+          domainBuckets[dom].sumSec += secVal;
+        }
+        const ts = Date.parse(r.created_at);
+        if (Number.isFinite(ts) && ts >= cutoff30) {
+          const dayKey = new Date(ts).toISOString().slice(0, 10);
+          const curDay = dayMap30.get(dayKey) || { date: dayKey, sessions: 0, sumPct: 0, pointsEarned: 0 };
+          curDay.sessions += 1;
+          curDay.sumPct += Number(r.percent || 0);
+          curDay.pointsEarned += Number(r.points_earned || 0);
+          dayMap30.set(dayKey, curDay);
+          if (ts < cutoff15) {
+            f15.cnt += 1;
+            f15.sumPct += Number(r.percent || 0);
+            f15.sumSec += secVal;
+          } else {
+            l15.cnt += 1;
+            l15.sumPct += Number(r.percent || 0);
+            l15.sumSec += secVal;
+          }
+        }
         try {
           const details = JSON.parse(r.details_json || "[]");
           for (const d of details) {
@@ -993,6 +1184,22 @@ const server = http.createServer(async (req, res) => {
           }
         } catch {}
       }
+
+      const domainStats = {};
+      for (const [k, v] of Object.entries(domainBuckets)) {
+        domainStats[k] = {
+          sessions: v.sessions,
+          avgAccuracy: v.sessions > 0 ? Math.round(v.sumPct / v.sessions) : null,
+          avgSec: v.sessions > 0 ? Number((v.sumSec / v.sessions).toFixed(2)) : null,
+        };
+      }
+
+      const days30 = Array.from(dayMap30.values()).map((d) => ({
+        date: d.date,
+        sessions: d.sessions,
+        avgAccuracy: d.sessions > 0 ? Math.round(d.sumPct / d.sessions) : 0,
+        pointsEarned: d.pointsEarned,
+      }));
 
       const topMissed = Array.from(missCounts.entries())
         .sort((a, b) => b[1] - a[1])
@@ -1009,6 +1216,18 @@ const server = http.createServer(async (req, res) => {
         overallAccuracy,
         recentTrend,
         topMissed,
+        domainStats,
+        report30d: {
+          ageGroup: user.age_group || "9-11",
+          streakDays: user.streak_days || 0,
+          activeDaysLast30: days30.length,
+          sessionsLast30: f15.cnt + l15.cnt,
+          first15Accuracy: f15.cnt > 0 ? Math.round(f15.sumPct / f15.cnt) : null,
+          last15Accuracy: l15.cnt > 0 ? Math.round(l15.sumPct / l15.cnt) : null,
+          first15AvgSec: f15.cnt > 0 ? Number((f15.sumSec / f15.cnt).toFixed(2)) : null,
+          last15AvgSec: l15.cnt > 0 ? Number((l15.sumSec / l15.cnt).toFixed(2)) : null,
+          dailyActivity: days30.slice(-14),
+        },
       });
     }
 
@@ -1018,25 +1237,51 @@ const server = http.createServer(async (req, res) => {
       if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
 
       const body = await parseJsonBody(req);
-      const quizType = String(body.quizType || "multiplication");
-      const modeLabel = String(body.modeLabel || "");
-      const total = Number(body.total || 0);
-      const correct = Number(body.correct || 0);
-      const wrong = Number(body.wrong || 0);
-      const timeout = Number(body.timeout || 0);
-      const percent = Number(body.percent || 0);
-      const avgSec = String(body.avgSec || "0.0");
-      let pointsEarned = Math.max(0, Math.round(Number(body.pointsEarned || 0)));
-      let gemsEarned = Math.max(0, Math.round(Number(body.gemsEarned || 0)));
+      const quizType = String(body.quizType || "multiplication").slice(0, 40);
+      const modeLabel = String(body.modeLabel || "").slice(0, 80);
+      const total = Math.min(150, Math.max(0, Math.round(Number(body.total || 0))));
+      const correct = Math.min(total, Math.max(0, Math.round(Number(body.correct || 0))));
+      const wrong = Math.min(total, Math.max(0, Math.round(Number(body.wrong || 0))));
+      const timeout = Math.min(total, Math.max(0, Math.round(Number(body.timeout || 0))));
+      const percent = Math.min(100, Math.max(0, Math.round(Number(body.percent || 0))));
+      const avgSec = String(Math.min(120, Math.max(0, Number(body.avgSec || 0))).toFixed(1));
+      const maxValidPts = Math.max(40, correct * 35 + 25);
+      const maxValidGems = Math.max(8, Math.ceil(total / 2) + 6);
+      let pointsEarned = Math.min(maxValidPts, Math.max(0, Math.round(Number(body.pointsEarned || 0))));
+      let gemsEarned = Math.min(maxValidGems, Math.max(0, Math.round(Number(body.gemsEarned || 0))));
       const details = Array.isArray(body.details) ? body.details.slice(0, 150) : [];
       const now = new Date().toISOString();
       const today = getTodayStr();
       const yesterday = getYesterdayStr();
 
-      // Daily Streak & Quest
+      // Daily Streak & Quest (with automatic 1-day Streak Freeze protection)
       let nextStreak = user.streak_days || 0;
+      let streakFrozenSaved = false;
       if (user.last_active_date !== today) {
-        nextStreak = user.last_active_date === yesterday ? nextStreak + 1 : 1;
+        if (user.last_active_date === yesterday) {
+          nextStreak = nextStreak + 1;
+        } else if (user.last_active_date && nextStreak > 0) {
+          const prevMs = Date.parse(`${user.last_active_date}T00:00:00Z`);
+          const currMs = Date.parse(`${today}T00:00:00Z`);
+          const diffDays =
+            Number.isFinite(prevMs) && Number.isFinite(currMs)
+              ? Math.round((currMs - prevMs) / 86400000)
+              : 99;
+          const freezeRow = db
+            .prepare("SELECT quantity FROM user_inventory WHERE user_id = ? AND item_id = 'streak_freeze'")
+            .get(user.id);
+          if (diffDays === 2 && freezeRow && freezeRow.quantity > 0) {
+            db.prepare("UPDATE user_inventory SET quantity = quantity - 1 WHERE user_id = ? AND item_id = 'streak_freeze'").run(
+              user.id
+            );
+            nextStreak = nextStreak + 1;
+            streakFrozenSaved = true;
+          } else {
+            nextStreak = 1;
+          }
+        } else {
+          nextStreak = 1;
+        }
       }
 
       let dailyCount = user.daily_date === today ? user.daily_questions_today : 0;
@@ -1133,6 +1378,7 @@ const server = http.createServer(async (req, res) => {
         rankedUp,
         newRank: rankedUp ? nextRankObj : null,
         dailyQuestCompleted,
+        streakFrozenSaved,
         newBadges,
         user: buildPublicUser(updatedUser),
       });
@@ -1507,287 +1753,6 @@ const server = http.createServer(async (req, res) => {
         }
       }
       return sendJson(res, 200, { room });
-    }
-
-    // Supervised Parent / Teacher Competitions API
-    if (req.method === "GET" && pathname === "/api/students") {
-      const user = getAuthUser(req);
-      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
-
-      const rows = db
-        .prepare("SELECT id, username, display_name, selected_avatar, points, role FROM users ORDER BY display_name ASC")
-        .all();
-      return sendJson(res, 200, {
-        students: rows.map((r) => ({
-          id: r.id,
-          username: r.username,
-          displayName: r.display_name,
-          avatar: r.selected_avatar,
-          points: r.points,
-          role: r.role || "student",
-        })),
-      });
-    }
-
-    if (req.method === "POST" && pathname === "/api/competitions") {
-      const user = getAuthUser(req);
-      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
-
-      const body = await parseJsonBody(req);
-      const p1Username = String(body.player1Username || "").trim();
-      const p2Username = String(body.player2Username || "").trim();
-      const p1 = db.prepare("SELECT id, username FROM users WHERE username = ?").get(p1Username);
-      const p2 = db.prepare("SELECT id, username FROM users WHERE username = ?").get(p2Username);
-
-      if (!p1 || !p2) {
-        return sendJson(res, 404, {
-          error: "PLAYER_NOT_FOUND",
-          messageAr: "تأكد من اختيار حسابين مسجلين صحيحين.",
-          messageEn: "Both competitors must be valid registered accounts.",
-        });
-      }
-      if (p1.id === p2.id) {
-        return sendJson(res, 400, {
-          error: "SAME_PLAYER",
-          messageAr: "لا يمكن اختيار نفس المتسابق مرتين!",
-          messageEn: "Cannot select the same competitor twice!",
-        });
-      }
-
-      const quizType = body.quizType === "addition" ? "addition" : "multiplication";
-      const settings = {
-        rounds: Math.min(25, Math.max(5, Number(body.rounds || 10))),
-        secondsPerQuestion: Math.min(15, Math.max(2, Number(body.secondsPerQuestion || 4))),
-        operation: String(body.operation || (quizType === "addition" ? "mix" : "mul")),
-        tables: Array.isArray(body.tables) ? body.tables : [2, 3, 4, 5, 6, 7, 8, 9],
-        level: Number(body.level || 1),
-      };
-      const questions = generateCompetitionQuestions(quizType, settings);
-
-      let code = String(Math.floor(1000 + Math.random() * 9000));
-      while (db.prepare("SELECT id FROM competitions WHERE code = ?").get(code)) {
-        code = String(Math.floor(1000 + Math.random() * 9000));
-      }
-
-      const now = new Date().toISOString();
-      const info = db
-        .prepare(
-          `INSERT INTO competitions (code, creator_id, player1_id, player2_id, quiz_type, settings_json, questions_json, status, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 'waiting', ?)`
-        )
-        .run(code, user.id, p1.id, p2.id, quizType, JSON.stringify(settings), JSON.stringify(questions), now);
-
-      const created = db.prepare("SELECT * FROM competitions WHERE id = ?").get(Number(info.lastInsertRowid));
-      return sendJson(res, 201, { competition: formatCompetitionRow(created, false) });
-    }
-
-    if (req.method === "GET" && pathname === "/api/competitions/my") {
-      const user = getAuthUser(req);
-      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
-
-      const pendingRows = db
-        .prepare(
-          `SELECT * FROM competitions
-           WHERE status IN ('waiting', 'playing') AND (player1_id = ? OR player2_id = ?)
-           ORDER BY id DESC`
-        )
-        .all(user.id, user.id);
-
-      const supervisedRows = db
-        .prepare("SELECT * FROM competitions WHERE creator_id = ? ORDER BY id DESC LIMIT 30")
-        .all(user.id);
-
-      const myFinishedRows = db
-        .prepare(
-          `SELECT * FROM competitions
-           WHERE status = 'finished' AND (player1_id = ? OR player2_id = ?)
-           ORDER BY id DESC LIMIT 30`
-        )
-        .all(user.id, user.id);
-
-      return sendJson(res, 200, {
-        pendingInvites: pendingRows.map((r) => formatCompetitionRow(r, false)),
-        supervisedMatches: supervisedRows.map((r) => formatCompetitionRow(r, false)),
-        myMatches: myFinishedRows.map((r) => formatCompetitionRow(r, false)),
-      });
-    }
-
-    if (req.method === "POST" && pathname.endsWith("/voice") && pathname.startsWith("/api/competitions/")) {
-      const user = getAuthUser(req);
-      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
-      const code = pathname.split("/")[3];
-      const row = db.prepare("SELECT * FROM competitions WHERE code = ?").get(code);
-      if (!row) return sendJson(res, 404, { error: "COMPETITION_NOT_FOUND" });
-      if (![row.creator_id, row.player1_id, row.player2_id].includes(user.id)) {
-        return sendJson(res, 403, { error: "FORBIDDEN" });
-      }
-      const body = await parseJsonBody(req);
-      const vr = getCompVoiceRoom(code);
-      vr.voiceEnabled = Boolean(body.voiceEnabled);
-      return sendJson(res, 200, { voiceEnabled: vr.voiceEnabled });
-    }
-
-    if (req.method === "POST" && pathname.endsWith("/signal") && pathname.startsWith("/api/competitions/")) {
-      const user = getAuthUser(req);
-      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
-      const code = pathname.split("/")[3];
-      const row = db.prepare("SELECT * FROM competitions WHERE code = ?").get(code);
-      if (!row) return sendJson(res, 404, { error: "COMPETITION_NOT_FOUND" });
-      if (![row.creator_id, row.player1_id, row.player2_id].includes(user.id)) {
-        return sendJson(res, 403, { error: "FORBIDDEN" });
-      }
-      const role = user.id === row.player1_id ? "p1" : user.id === row.player2_id ? "p2" : "sup";
-      const body = await parseJsonBody(req);
-      const vr = getCompVoiceRoom(code);
-      if (typeof body.micMuted === "boolean") vr.micMuted[role] = body.micMuted;
-      if (body.type && body.payload) {
-        vr.seq += 1;
-        vr.signals.push({
-          seq: vr.seq,
-          from: role,
-          to: String(body.to || "all").slice(0, 16),
-          type: String(body.type).slice(0, 24),
-          payload: body.payload,
-        });
-        if (vr.signals.length > 90) vr.signals = vr.signals.slice(-90);
-      }
-      return sendJson(res, 200, { ok: true, seq: vr.seq, voiceEnabled: vr.voiceEnabled });
-    }
-
-    if (req.method === "GET" && pathname.endsWith("/signal") && pathname.startsWith("/api/competitions/")) {
-      const user = getAuthUser(req);
-      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
-      const code = pathname.split("/")[3];
-      const row = db.prepare("SELECT * FROM competitions WHERE code = ?").get(code);
-      if (!row) return sendJson(res, 404, { error: "COMPETITION_NOT_FOUND" });
-      if (![row.creator_id, row.player1_id, row.player2_id].includes(user.id)) {
-        return sendJson(res, 403, { error: "FORBIDDEN" });
-      }
-      const role = user.id === row.player1_id ? "p1" : user.id === row.player2_id ? "p2" : "sup";
-      const after = Number(url.searchParams.get("after") || 0);
-      const vr = getCompVoiceRoom(code);
-      const items = vr.signals.filter((s) => s.seq > after && s.from !== role && (s.to === role || s.to === "all"));
-      return sendJson(res, 200, { voiceEnabled: vr.voiceEnabled, micMuted: vr.micMuted, signals: items, latestSeq: vr.seq });
-    }
-
-    if (req.method === "GET" && pathname.startsWith("/api/competitions/")) {
-      const user = getAuthUser(req);
-      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
-
-      const code = pathname.split("/")[3];
-      const row = db.prepare("SELECT * FROM competitions WHERE code = ?").get(code);
-      if (!row) return sendJson(res, 404, { error: "COMPETITION_NOT_FOUND" });
-      if (![row.creator_id, row.player1_id, row.player2_id].includes(user.id)) {
-        return sendJson(res, 403, { error: "FORBIDDEN" });
-      }
-      const isPlayer = row.player1_id === user.id || row.player2_id === user.id;
-      const comp = formatCompetitionRow(row, isPlayer);
-      comp.voiceEnabled = getCompVoiceRoom(code).voiceEnabled;
-      return sendJson(res, 200, { competition: comp });
-    }
-
-    if (req.method === "POST" && pathname.endsWith("/ready") && pathname.startsWith("/api/competitions/")) {
-      const user = getAuthUser(req);
-      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
-
-      const code = pathname.split("/")[3];
-      const row = db.prepare("SELECT * FROM competitions WHERE code = ?").get(code);
-      if (!row) return sendJson(res, 404, { error: "COMPETITION_NOT_FOUND" });
-
-      if (row.player1_id === user.id) {
-        db.prepare("UPDATE competitions SET p1_ready = 1 WHERE id = ?").run(row.id);
-      } else if (row.player2_id === user.id) {
-        db.prepare("UPDATE competitions SET p2_ready = 1 WHERE id = ?").run(row.id);
-      } else {
-        return sendJson(res, 403, { error: "FORBIDDEN" });
-      }
-
-      const updated = db.prepare("SELECT * FROM competitions WHERE id = ?").get(row.id);
-      if (updated.p1_ready === 1 && updated.p2_ready === 1 && updated.status === "waiting") {
-        db.prepare("UPDATE competitions SET status = 'playing' WHERE id = ?").run(row.id);
-      }
-      const finalRow = db.prepare("SELECT * FROM competitions WHERE id = ?").get(row.id);
-      return sendJson(res, 200, { competition: formatCompetitionRow(finalRow, true) });
-    }
-
-    if (req.method === "POST" && pathname.endsWith("/answer") && pathname.startsWith("/api/competitions/")) {
-      const user = getAuthUser(req);
-      if (!user) return sendJson(res, 401, { error: "UNAUTHORIZED" });
-
-      const code = pathname.split("/")[3];
-      const row = db.prepare("SELECT * FROM competitions WHERE code = ?").get(code);
-      if (!row) return sendJson(res, 404, { error: "COMPETITION_NOT_FOUND" });
-      if (row.status !== "playing") {
-        return sendJson(res, 400, { error: "NOT_PLAYING" });
-      }
-
-      const isP1 = row.player1_id === user.id;
-      const isP2 = row.player2_id === user.id;
-      if (!isP1 && !isP2) return sendJson(res, 403, { error: "FORBIDDEN" });
-
-      const body = await parseJsonBody(req);
-      const roundIndex = Number(body.roundIndex);
-      const currentIdx = isP1 ? row.p1_index : row.p2_index;
-      const questions = JSON.parse(row.questions_json || "[]");
-      const settings = JSON.parse(row.settings_json || "{}");
-
-      if (roundIndex !== currentIdx || roundIndex >= questions.length) {
-        return sendJson(res, 200, { competition: formatCompetitionRow(row, true) });
-      }
-
-      const q = questions[roundIndex];
-      const userAnswer = body.userAnswer === null || body.userAnswer === undefined ? null : Number(body.userAnswer);
-      const isCorrect = userAnswer !== null && userAnswer === q.answer ? 1 : 0;
-      const maxMs = Number(settings.secondsPerQuestion || 4) * 1000;
-      const elapsedMs = Math.min(maxMs, Math.max(50, Math.round(Number(body.elapsedMs || maxMs))));
-
-      db.prepare(
-        `INSERT OR IGNORE INTO competition_rounds (competition_id, round_index, user_id, user_answer, is_correct, elapsed_ms)
-         VALUES (?, ?, ?, ?, ?, ?)`
-      ).run(row.id, roundIndex, user.id, userAnswer, isCorrect, elapsedMs);
-
-      if (isP1) {
-        db.prepare(
-          "UPDATE competitions SET p1_score = p1_score + ?, p1_index = p1_index + 1, p1_total_ms = p1_total_ms + ? WHERE id = ?"
-        ).run(isCorrect, elapsedMs, row.id);
-      } else {
-        db.prepare(
-          "UPDATE competitions SET p2_score = p2_score + ?, p2_index = p2_index + 1, p2_total_ms = p2_total_ms + ? WHERE id = ?"
-        ).run(isCorrect, elapsedMs, row.id);
-      }
-
-      let updated = db.prepare("SELECT * FROM competitions WHERE id = ?").get(row.id);
-      if (updated.p1_index >= questions.length && updated.p2_index >= questions.length && updated.status !== "finished") {
-        let winnerId = null;
-        if (updated.p1_score > updated.p2_score) {
-          winnerId = updated.player1_id;
-        } else if (updated.p2_score > updated.p1_score) {
-          winnerId = updated.player2_id;
-        } else if (updated.p1_total_ms < updated.p2_total_ms) {
-          winnerId = updated.player1_id;
-        } else if (updated.p2_total_ms < updated.p1_total_ms) {
-          winnerId = updated.player2_id;
-        }
-
-        const finishedAt = new Date().toISOString();
-        db.prepare("UPDATE competitions SET status = 'finished', winner_id = ?, finished_at = ? WHERE id = ?").run(
-          winnerId,
-          finishedAt,
-          row.id
-        );
-
-        // Award points & gems to both competitors
-        const p1Pts = winnerId === updated.player1_id ? 40 : 15;
-        const p1Gems = winnerId === updated.player1_id ? 3 : 1;
-        const p2Pts = winnerId === updated.player2_id ? 40 : 15;
-        const p2Gems = winnerId === updated.player2_id ? 3 : 1;
-        db.prepare("UPDATE users SET points = points + ?, gems = gems + ? WHERE id = ?").run(p1Pts, p1Gems, updated.player1_id);
-        db.prepare("UPDATE users SET points = points + ?, gems = gems + ? WHERE id = ?").run(p2Pts, p2Gems, updated.player2_id);
-
-        updated = db.prepare("SELECT * FROM competitions WHERE id = ?").get(row.id);
-      }
-
-      return sendJson(res, 200, { competition: formatCompetitionRow(updated, true) });
     }
 
     // 1v1 Named Server Lobbies, Invites, Split-Screen Match & WebRTC Signaling API

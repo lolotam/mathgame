@@ -8,7 +8,7 @@
     "start": "node server.js",
     "app": "electron .",
     "build:exe": "electron-builder --win",
-    "cap:sync": "node build-www.js && npx cap sync android"
+    "cap:sync": "node build-www.js && npx cap sync"
   },
   "devDependencies": {
     "electron": "^45.6.1",
@@ -17,6 +17,7 @@
   "build": {
     "appId": "com.walidmohamed.mathgame",
     "productName": "Mathgame",
+    "icon": "icons/app-icon.ico",
     "directories": {
       "output": "dist"
     },
@@ -26,9 +27,11 @@
       "!dist/**",
       "!www/**",
       "!android/**",
+      "!ios/**",
       "!.agents/**"
     ],
     "win": {
+      "icon": "icons/app-icon.ico",
       "target": [
         {
           "target": "portable",
@@ -45,6 +48,7 @@
   "dependencies": {
     "@capacitor/android": "^9.1.1",
     "@capacitor/cli": "^8.6.3",
-    "@capacitor/core": "^9.1.1"
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/ios": "^9.1.1"
   }
 }

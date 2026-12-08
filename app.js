@@ -579,6 +579,24 @@
       pool = shuffleArray(pool);
     }
 
+    // Spaced Repetition: inject due missed questions at the front for mastery
+    if (window.QuizPlatform && window.QuizPlatform.spacedRepetition && config.order === "random") {
+      const due = window.QuizPlatform.spacedRepetition.getDueQuestions("multiplication", 3);
+      const duePool = due
+        .filter((d) => (config.operation === "mul" ? d.op === "×" : config.operation === "div" ? d.op === "÷" : d.op === "×" || d.op === "÷"))
+        .map((d) => ({
+          a: d.op === "÷" ? d.right : d.left,
+          b: d.op === "÷" ? d.answer : d.right,
+          table: d.op === "÷" ? d.right : d.left,
+          op: d.op,
+          left: d.left,
+          right: d.right,
+          answer: d.answer,
+          isReview: true,
+        }));
+      if (duePool.length) pool = [...duePool, ...pool];
+    }
+
     if (config.questionCount !== "all") {
       const targetCount = Number(config.questionCount);
       if (pool.length >= targetCount) {

@@ -7,8 +7,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>Mathgame — لوحة الطالب</title>
   <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg" />
-  <link rel="apple-touch-icon" href="/icons/app-icon.svg" />
+  <link rel="icon" type="image/png" href="/icons/app-icon.png" />
+  <link rel="shortcut icon" href="/icons/favicon.ico" />
+  <link rel="apple-touch-icon" href="/icons/app-icon-1024.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@600;700&display=swap" rel="stylesheet" />
@@ -141,8 +142,29 @@
         </div>
       </div>
 
-      <div style="margin-top: 12px; display: flex; justify-content: flex-end;">
+      <div style="margin-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <div class="streak-tools-row">
+          <button type="button" id="streak-notif-btn" class="chip-btn" data-i18n="streakNotifBtn">🔔 تفعيل تذكير السلسلة</button>
+          <span id="streak-freeze-pill" class="rank-pill num-font hidden">🔰 ٠</span>
+        </div>
         <button type="button" id="toggle-supervisor-btn" class="chip-btn" data-i18n="openSupervisorBtn">👨‍🏫 إنشاء مسابقة بين طالبين (للمعلم/ولي الأمر)</button>
+      </div>
+      <div id="evening-streak-alert" class="evening-streak-alert hidden"></div>
+    </section>
+
+    <!-- تمرين اليوم الذكي (٥ دقائق — ٤ ألعاب مستهدفة) -->
+    <section id="daily-workout-card" class="card daily-workout-card">
+      <div class="group-header">
+        <div>
+          <h2 data-i18n="dailyWorkoutTitle">🧠 تمرين اليوم الذكي (٤ ألعاب سريعة)</h2>
+          <p class="subtitle" data-i18n="dailyWorkoutSub">خطة مخصّصة يومياً لتقوية أضعف مهاراتك في ٥ دقائق + مراجعة أخطائك</p>
+        </div>
+        <span id="sr-due-pill" class="rank-pill num-font hidden">🔁 ٠</span>
+      </div>
+      <div id="daily-workout-list" class="daily-workout-grid"></div>
+      <div style="margin-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <span id="daily-workout-progress-lbl" class="subtitle num-font">—</span>
+        <a id="daily-workout-start-btn" href="math.html" class="primary-btn compact-btn">🚀 ابدأ تدريب اليوم الذكي ←</a>
       </div>
     </section>
 
@@ -410,11 +432,29 @@
     <section class="card">
       <div class="group-header">
         <div>
-          <h2 data-i18n="historyTitle">📜 سجل محاولاتي والمسائل</h2>
+        <h2 data-i18n="historyTitle">📜 سجل محاولاتي والمسائل</h2>
           <p class="subtitle" data-i18n="historySub">اضغط "عرض المسائل" لمراجعة كل مسألة وإجابتك عليها</p>
         </div>
       </div>
       <div id="my-attempts-list" class="history-list"></div>
+    </section>
+
+    <!-- إعدادات الحساب والخصوصية (متطلبات Google Play & Apple App Store) -->
+    <section class="card account-legal-card">
+      <div class="group-header">
+        <div>
+          <h2 data-i18n="accountSettingsTitle">⚙️ إدارة الحساب والخصوصية</h2>
+          <p class="subtitle" data-i18n="accountSettingsSub">الخصوصية، شروط الاستخدام، وخيار حذف الحساب نهائياً</p>
+        </div>
+        <button type="button" id="delete-account-btn" class="chip-btn danger-ghost" data-i18n="deleteAccountBtn">🗑️ حذف حسابي نهائياً</button>
+      </div>
+      <div class="legal-footer" style="margin-top: 10px;">
+        <a href="privacy.html" data-i18n="privacyLink">🔒 سياسة الخصوصية</a>
+        <span>•</span>
+        <a href="terms.html" data-i18n="termsLink">📜 شروط الاستخدام</a>
+        <span>•</span>
+        <a href="delete-account.html" data-i18n="delWebLink">🗑️ حذف الحساب عبر الويب</a>
+      </div>
     </section>
   </div>
 
@@ -433,7 +473,7 @@
   <script src="shared.js"></script>
   <script>
     (() => {
-      const { APP_VERSION, PRODUCTION_API_URL, RANKS, BADGES, SHOP_ITEMS, sound, formatDigits, getAuthToken, setSession, clearSession, getApiBase, isCapacitorApp, compareVersions, api, registerPWA, renderVillageMap } = window.QuizPlatform;
+      const { APP_VERSION, PRODUCTION_API_URL, RANKS, BADGES, SHOP_ITEMS, escapeHtml, sound, formatDigits, getAuthToken, setSession, clearSession, getApiBase, isCapacitorApp, compareVersions, api, registerPWA, renderVillageMap, dailyWorkout, spacedRepetition, streakNotifications } = window.QuizPlatform;
       const THEME_KEY = "mul_quiz_theme_v1";
       const LANG_KEY = "mul_quiz_lang_v1";
 
@@ -513,6 +553,14 @@
           supMatchesTitle: "🏆 نتائج المسابقات المُنشأة",
           myMatchesTitle: "⚔️ سجل مسابقاتي ومواجهاتي",
           myMatchesSub: "نتائجك ضد المنافسين، عدد الجولات، وزمن الفوز",
+          dailyWorkoutTitle: "🧠 تمرين اليوم الذكي (٤ ألعاب سريعة)",
+          dailyWorkoutSub: "خطة مخصّصة يومياً لتقوية أضعف مهاراتك في ٥ دقائق + مراجعة أخطائك",
+          accountSettingsTitle: "⚙️ إدارة الحساب والخصوصية",
+          accountSettingsSub: "الخصوصية، شروط الاستخدام، وخيار حذف الحساب نهائياً",
+          deleteAccountBtn: "🗑️ حذف حسابي نهائياً",
+          privacyLink: "🔒 سياسة الخصوصية",
+          termsLink: "📜 شروط الاستخدام",
+          delWebLink: "🗑️ حذف الحساب عبر الويب",
         },
         en: {
           pageTitle: "Mathgame — Student Dashboard",
@@ -589,6 +637,14 @@
           supMatchesTitle: "🏆 Published Competition Results",
           myMatchesTitle: "⚔️ My Competitions & Head-to-Head",
           myMatchesSub: "Your wins, rounds, and winning times against opponents",
+          dailyWorkoutTitle: "🧠 Today's Smart Workout (4 Quick Games)",
+          dailyWorkoutSub: "Personalized daily 5-minute routine targeting weak domains & past mistakes",
+          accountSettingsTitle: "⚙️ Account & Privacy",
+          accountSettingsSub: "Privacy policy, terms of use, and permanent account deletion",
+          deleteAccountBtn: "🗑️ Delete My Account",
+          privacyLink: "🔒 Privacy Policy",
+          termsLink: "📜 Terms of Use",
+          delWebLink: "🗑️ Web Account Deletion",
         },
       };
 
@@ -663,6 +719,30 @@
               .join("")
           : `<span class="hint-text">${isAr ? "ممتاز! لا توجد مسائل متكررة الخطأ." : "Great! No recurring missed problems."}</span>`;
 
+        const r30 = insightsData.report30d || {};
+        const dStats = insightsData.domainStats || {};
+        const domLabels = isAr
+          ? { math: "الحساب", speed: "السرعة", memory: "الذاكرة", attention: "الانتباه", flexibility: "المرونة", problem_solving: "حل المشكلات" }
+          : { math: "Math", speed: "Speed", memory: "Memory", attention: "Attention", flexibility: "Flexibility", problem_solving: "Problem Solving" };
+        const domainBarsHtml = Object.keys(domLabels).map((k) => {
+          const st = dStats[k] || { sessions: 0, avgAccuracy: null };
+          const pct = st.avgAccuracy === null ? 0 : st.avgAccuracy;
+          return `
+            <div class="domain-stat-row">
+              <div class="domain-stat-head num-font">
+                <span>${domLabels[k]}</span>
+                <span>${st.sessions ? `${formatDigits(pct, currentLang)}${isAr ? "٪" : "%"} (${formatDigits(st.sessions, currentLang)})` : (isAr ? "لم يُلعب بعد" : "Unplayed")}</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+            </div>
+          `;
+        }).join("");
+
+        const acc15Text = r30.first15Accuracy !== null && r30.first15Accuracy !== undefined ? `${formatDigits(r30.first15Accuracy, currentLang)}${isAr ? "٪" : "%"}` : "—";
+        const accLastText = r30.last15Accuracy !== null && r30.last15Accuracy !== undefined ? `${formatDigits(r30.last15Accuracy, currentLang)}${isAr ? "٪" : "%"}` : "—";
+        const sec15Text = r30.first15AvgSec !== null && r30.first15AvgSec !== undefined ? `${formatDigits(r30.first15AvgSec, currentLang)}${isAr ? "ث" : "s"}` : "—";
+        const secLastText = r30.last15AvgSec !== null && r30.last15AvgSec !== undefined ? `${formatDigits(r30.last15AvgSec, currentLang)}${isAr ? "ث" : "s"}` : "—";
+
         el.innerHTML = `
           <div class="insights-stats num-font">
             <div class="summary-card neutral">
@@ -680,8 +760,26 @@
           </div>
 
           <div class="insights-subblock">
+            <h4>${isAr ? "🧩 قوة المهارات المعرفية الستة" : "🧩 6 Cognitive Domains Strength"}</h4>
+            <div class="domain-bars-grid">${domainBarsHtml}</div>
+          </div>
+
+          <div class="insights-subblock">
             <h4>${isAr ? "📈 تطور الأداء والسرعة (آخر الجلسات)" : "📈 Recent Accuracy & Speed Trend"}</h4>
             <div class="trend-chart">${trendHtml}</div>
+          </div>
+
+          <div class="insights-subblock report-30d-box" id="parent-30d-report">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+              <h4 style="margin:0;">${isAr ? "📋 تقرير التطور خلال ٣٠ يوماً لولي الأمر" : "📋 30-Day Parent Progress Report"}</h4>
+              <button type="button" id="print-30d-report-btn" class="chip-btn print-hide">${isAr ? "🖨️ طباعة / حفظ PDF" : "🖨️ Print / Save PDF"}</button>
+            </div>
+            <div class="report-30d-grid num-font">
+              <div class="r30-cell"><span>${isAr ? "أيام النشاط (آخر ٣٠ يوم)" : "Active Days (30d)"}</span><b>${formatDigits(r30.activeDaysLast30 || 0, currentLang)} / ${formatDigits(30, currentLang)}</b></div>
+              <div class="r30-cell"><span>${isAr ? "الفئة العمرية" : "Age Band"}</span><b>${r30.ageGroup || "9-11"}</b></div>
+              <div class="r30-cell"><span>${isAr ? "دقة أول ١٥ يوم ← آخر ١٥ يوم" : "Accuracy Early 15d → Recent 15d"}</span><b>${acc15Text} → ${accLastText}</b></div>
+              <div class="r30-cell"><span>${isAr ? "متوسط الزمن (أول ١٥ ← آخر ١٥)" : "Speed Early 15d → Recent 15d"}</span><b>${sec15Text} → ${secLastText}</b></div>
+            </div>
           </div>
 
           <div class="insights-subblock">
@@ -689,6 +787,9 @@
             <div class="missed-chips">${missedHtml}</div>
           </div>
         `;
+        const pBtn = document.getElementById("print-30d-report-btn");
+        if (pBtn) pBtn.addEventListener("click", () => window.print());
+        renderDailyWorkoutCard();
       }
 
       function renderDashboard() {
@@ -756,6 +857,33 @@
         if (user.role === "supervisor" || supervisorPanelForced) {
           document.getElementById("supervisor-card").classList.remove("hidden");
         }
+
+        // Streak freeze count & reminder button state + evening streak alert
+        const sfQty = Number(inv.streak_freeze || 0);
+        const sfPill = document.getElementById("streak-freeze-pill");
+        if (sfPill) {
+          sfPill.classList.toggle("hidden", sfQty <= 0);
+          sfPill.textContent = isAr ? `🔰 حماية السلسلة: ${formatDigits(sfQty, "ar")}` : `🔰 Streak Shields: ${sfQty}`;
+        }
+        const notifBtn = document.getElementById("streak-notif-btn");
+        if (notifBtn) {
+          const on = streakNotifications.isEnabled();
+          notifBtn.textContent = on
+            ? isAr ? "🔔 تذكير السلسلة: مفعّل ✓" : "🔔 Streak Reminder: ON ✓"
+            : isAr ? "🔕 تفعيل تذكير السلسلة اليومي" : "🔕 Enable Streak Reminder";
+          notifBtn.classList.toggle("active", on);
+        }
+        const eveningEl = document.getElementById("evening-streak-alert");
+        if (eveningEl) {
+          const showEvening = streakNotifications.checkEveningReminder(user, currentLang);
+          eveningEl.classList.toggle("hidden", !showEvening);
+          if (showEvening) {
+            eveningEl.textContent = isAr
+              ? `🔥 تنبيه السلسلة: لديك سلسلة ${formatDigits(user.streakDays, "ar")} أيام! العب جولة سريعة اليوم قبل منتصف الليل لحمايتها.`
+              : `🔥 Streak Alert: You have a ${user.streakDays}-day streak! Play one quick round today to keep it alive.`;
+          }
+        }
+        renderDailyWorkoutCard();
 
         // Next Points-to-Gems milestone indicator
         const nextMilestonePts = (Math.floor(user.points / 100) + 1) * 100;
@@ -868,7 +996,7 @@
             return `
               <div class="history-item">
                 <div class="history-main">
-                  <span class="history-name">${typeName} ${a.modeLabel ? `(${a.modeLabel})` : ""}</span>
+                  <span class="history-name">${escapeHtml(typeName)} ${a.modeLabel ? `(${escapeHtml(a.modeLabel)})` : ""}</span>
                   <span class="history-sub num-font">
                     +${formatDigits(a.pointsEarned, currentLang)} ${isAr ? "نقطة" : "pts"} • +${formatDigits(a.gemsEarned, currentLang)} 💎 • ${dateStr}
                   </span>
@@ -1248,6 +1376,77 @@
         if (e.target === detailsModal) detailsModal.classList.add("hidden");
       });
 
+      function renderDailyWorkoutCard() {
+        const listEl = document.getElementById("daily-workout-list");
+        const startBtn = document.getElementById("daily-workout-start-btn");
+        const progLbl = document.getElementById("daily-workout-progress-lbl");
+        const srPill = document.getElementById("sr-due-pill");
+        if (!listEl || !dashboardData || !dashboardData.user) return;
+        const isAr = currentLang === "ar";
+        const plan = dailyWorkout.getPlan(insightsData, dashboardData.user.ageGroup);
+        const completed = new Set(plan.completedIds || []);
+        const nextGame = plan.games.find((g) => !completed.has(g.id)) || plan.games[0];
+        const dueCount = spacedRepetition.getDueCount();
+        if (srPill) {
+          srPill.classList.toggle("hidden", dueCount <= 0);
+          srPill.textContent = isAr
+            ? `🔁 ${formatDigits(dueCount, "ar")} مسألة للمراجعة المتباعدة`
+            : `🔁 ${dueCount} review problem(s) due`;
+        }
+        listEl.innerHTML = plan.games.map((g, idx) => {
+          const done = completed.has(g.id);
+          return `
+            <a href="${g.url}?daily=1&level=${g.recommendedLevel || 2}" class="dw-step-chip ${done ? "done" : ""}">
+              <span class="dw-num num-font">${done ? "✅" : formatDigits(idx + 1, currentLang)}</span>
+              <span class="dw-ico">${g.icon}</span>
+              <span class="dw-title">${isAr ? g.ar : g.en}</span>
+            </a>
+          `;
+        }).join("");
+        if (progLbl) {
+          progLbl.textContent = isAr
+            ? `المنجز اليوم: ${formatDigits(completed.size, "ar")} / ${formatDigits(plan.games.length, "ar")}`
+            : `Completed today: ${completed.size} / ${plan.games.length}`;
+        }
+        if (startBtn && nextGame) {
+          startBtn.href = `${nextGame.url}?daily=1&level=${nextGame.recommendedLevel || 2}`;
+          startBtn.textContent = completed.size >= plan.games.length
+            ? isAr ? "✅ تدريب اليوم مكتمل — إعادة تدريب" : "✅ Workout Complete — Play Again"
+            : isAr
+              ? `🚀 ابدأ الخطوة ${formatDigits(completed.size + 1, "ar")}: ${nextGame.ar} ←`
+              : `🚀 Start Step ${completed.size + 1}: ${nextGame.en} →`;
+        }
+      }
+
+      const notifToggleBtn = document.getElementById("streak-notif-btn");
+      if (notifToggleBtn) {
+        notifToggleBtn.addEventListener("click", async () => {
+          if (streakNotifications.isEnabled()) streakNotifications.disable();
+          else await streakNotifications.enable(currentLang);
+          if (dashboardData) renderDashboard();
+        });
+      }
+
+      const delAccBtn = document.getElementById("delete-account-btn");
+      if (delAccBtn) {
+        delAccBtn.addEventListener("click", async () => {
+          const isAr = currentLang === "ar";
+          const ok = window.confirm(
+            isAr
+              ? "تحذير: هل أنت متأكد من حذف حسابك نهائياً وكل نقاطك وسجل محاولاتك؟ لا يمكن التراجع!"
+              : "Warning: Permanently delete your account, points, and all quiz history? This cannot be undone."
+          );
+          if (!ok) return;
+          try {
+            await api("/api/me", { method: "DELETE" });
+            clearSession();
+            window.location.href = "index.html";
+          } catch {
+            window.alert(isAr ? "تعذر الحذف الآن، تأكد من الاتصال بالإنترنت." : "Could not delete right now. Please check connection.");
+          }
+        });
+      }
+
       document.getElementById("logout-btn").addEventListener("click", async () => {
         await api("/api/logout", { method: "POST" }).catch(() => {});
         clearSession();
@@ -1346,7 +1545,7 @@
               <div class="invite-banner-item">
                 <div>
                   <strong>⚔️ ${isAr ? "دعوة تحدي ١ ضد ١!" : "1v1 Challenge Invite!"}</strong>
-                  <div class="subtitle">${inv.hostName} — <b>${inv.serverName}</b> (${inv.gameType})</div>
+                  <div class="subtitle">${escapeHtml(inv.hostName)} — <b>${escapeHtml(inv.serverName)}</b> (${escapeHtml(inv.gameType)})</div>
                 </div>
                 <a href="duel.html?joinServer=${encodeURIComponent(inv.code)}&invited=1" class="primary-btn compact-btn">
                   ${isAr ? "دخول الغرفة ▶" : "Join Room ▶"}

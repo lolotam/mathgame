@@ -36,6 +36,7 @@ async function createWindow() {
     height: 820,
     minWidth: 380,
     minHeight: 600,
+    icon: path.join(__dirname, "icons", "app-icon.png"),
     frame: false,
     fullscreen: true,
     autoHideMenuBar: true,

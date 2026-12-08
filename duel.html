@@ -6,7 +6,8 @@
   <meta name="theme-color" content="#0284c7" />
   <title>Mathgame — تحدي السيرفرات ١ ضد ١</title>
   <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="/icons/app-icon.svg" />
+  <link rel="icon" type="image/png" href="/icons/app-icon.png" />
+  <link rel="shortcut icon" href="/icons/favicon.ico" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@600;700&display=swap" rel="stylesheet" />
@@ -371,7 +372,7 @@
   <script src="shared.js"></script>
   <script>
     (() => {
-      const { sound, formatDigits, getCachedUser, getAuthToken, api, registerPWA, getStarCount, renderStarsHtml, launchConfetti } = window.QuizPlatform;
+      const { escapeHtml, sound, formatDigits, getCachedUser, getAuthToken, api, registerPWA, getStarCount, renderStarsHtml, launchConfetti } = window.QuizPlatform;
       const THEME_KEY = "mul_quiz_theme_v1";
       const LANG_KEY = "mul_quiz_lang_v1";
 
@@ -689,17 +690,17 @@
               .map((s) => `
                 <div class="server-row-card">
                   <div class="server-row-meta">
-                    <strong>${s.hasPassword ? "🔒 " : "🌐 "}${s.serverName}</strong>
+                    <strong>${s.hasPassword ? "🔒 " : "🌐 "}${escapeHtml(s.serverName)}</strong>
                     <div class="server-row-badges">
-                      <span>👑 ${s.hostName}</span>
-                      <span>• 🎮 ${GAME_NAMES[currentLang][s.gameType] || s.gameType}</span>
+                      <span>👑 ${escapeHtml(s.hostName)}</span>
+                      <span>• 🎮 ${escapeHtml(GAME_NAMES[currentLang][s.gameType] || s.gameType)}</span>
                       ${s.voiceEnabled ? "<span>• 🎙️</span>" : ""}
                       <span>• ${formatDigits(s.playerCount, currentLang)}/${formatDigits(2, currentLang)}</span>
                     </div>
                   </div>
                   ${
                     s.playerCount < 2 && s.status === "lobby"
-                      ? `<button type="button" class="primary-btn compact-btn srv-join-btn" data-code="${s.code}" data-name="${s.serverName}" data-locked="${s.hasPassword ? "1" : "0"}">${isAr ? "انضمام" : "Join"}</button>`
+                      ? `<button type="button" class="primary-btn compact-btn srv-join-btn" data-code="${escapeHtml(s.code)}" data-name="${escapeHtml(s.serverName)}" data-locked="${s.hasPassword ? "1" : "0"}">${isAr ? "انضمام" : "Join"}</button>`
                       : `<span class="rank-pill">${isAr ? "قيد اللعب" : "Playing"}</span>`
                   }
                 </div>
@@ -735,8 +736,8 @@
                 .map((i) => `
                   <div class="invite-banner-item">
                     <div>
-                      <strong>⚔️ ${isAr ? "دعوة من" : "Invite from"} ${i.hostName}</strong>
-                      <div class="subtitle">${i.serverName} • ${GAME_NAMES[currentLang][i.gameType] || i.gameType}</div>
+                      <strong>⚔️ ${isAr ? "دعوة من" : "Invite from"} ${escapeHtml(i.hostName)}</strong>
+                      <div class="subtitle">${escapeHtml(i.serverName)} • ${escapeHtml(GAME_NAMES[currentLang][i.gameType] || i.gameType)}</div>
                     </div>
                     <button type="button" class="primary-btn compact-btn accept-inv-btn" data-code="${i.code}">${isAr ? "قبول ودخول ▶" : "Accept & Join ▶"}</button>
                   </div>
