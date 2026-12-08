@@ -580,11 +580,90 @@ function addRoomInvite(username, room) {
   serverInvites.set(uname, existing.slice(0, 10));
 }
 
+const PLAYER_HEARTBEAT_TIMEOUT_MS = 14000;
+
+function purgeRoomInvites(code) {
+  for (const [uname, list] of serverInvites.entries()) {
+    const filtered = list.filter((it) => it.code !== code);
+    if (filtered.length) serverInvites.set(uname, filtered);
+    else serverInvites.delete(uname);
+  }
+}
+
+function updateRoomInvitesHost(room) {
+  for (const [uname, list] of serverInvites.entries()) {
+    let changed = false;
+    for (const it of list) {
+      if (it.code === room.code) {
+        it.hostName = room.hostName;
+        it.hostUsername = room.hostUsername || "";
+        changed = true;
+      }
+    }
+    if (changed) serverInvites.set(uname, list);
+  }
+}
+
+function removePlayerFromServerRoom(code, idx) {
+  const room = serverRooms.get(code);
+  if (!room || idx < 0 || idx >= room.players.length) return;
+
+  const wasHost = idx === 0;
+  room.players.splice(idx, 1);
+
+  if (room.players.length === 0) {
+    serverRooms.delete(code);
+    purgeRoomInvites(code);
+    return;
+  }
+
+  // At least 1 player remains inside -> ensure players[0] is the active Owner / Host ("p1")
+  const newHost = room.players[0];
+  newHost.id = "p1";
+  if (wasHost) {
+    room.hostPlayerId = "p1";
+    room.hostUserId = newHost.userId || null;
+    room.hostUsername = newHost.username || "";
+    room.hostName = newHost.name;
+    room.ownerTransferredSeq = (room.ownerTransferredSeq || 0) + 1;
+    updateRoomInvitesHost(room);
+  }
+
+  // Return remaining player cleanly to lobby as Owner so they can wait or invite others
+  room.status = "lobby";
+  room.questions = [];
+  room.winnerId = null;
+  room.rewarded = false;
+  room.rematchRequest = null;
+  room.rematchDeclined = false;
+  room.signals = [];
+  room.players.forEach((p) => {
+    p.score = 0;
+    p.combo = 0;
+    p.index = 0;
+    p.totalMs = 0;
+    p.lastResult = null;
+    p.finished = false;
+  });
+}
+
 function pruneOldServerRooms() {
-  const cutoff = Date.now() - 45 * 60 * 1000;
-  for (const [code, room] of serverRooms.entries()) {
-    if (room.createdAt < cutoff && room.status !== "playing") {
+  const now = Date.now();
+  const maxAgeCutoff = now - 45 * 60 * 1000;
+  for (const [code, room] of Array.from(serverRooms.entries())) {
+    if (room.pendingRequest && now - room.pendingRequest.requestedAt > 25000) {
+      room.pendingRequest = null;
+    }
+    for (let i = room.players.length - 1; i >= 0; i--) {
+      const lastSeen = room.players[i].lastSeenAt || room.createdAt;
+      if (now - lastSeen > PLAYER_HEARTBEAT_TIMEOUT_MS) {
+        removePlayerFromServerRoom(code, i);
+      }
+    }
+    if (!serverRooms.has(code)) continue;
+    if (room.players.length === 0 || (room.createdAt < maxAgeCutoff && room.status !== "playing")) {
       serverRooms.delete(code);
+      purgeRoomInvites(code);
     }
   }
 }
@@ -626,6 +705,7 @@ function sanitizeServerRoom(room, viewerToken = "") {
     status: room.status,
     hostName: room.hostName,
     hostUsername: room.hostUsername,
+    ownerTransferredSeq: room.ownerTransferredSeq || 0,
     winnerId: room.winnerId,
     rematchRequest: room.rematchRequest
       ? { fromId: room.rematchRequest.fromId, fromName: room.rematchRequest.fromName }
@@ -1780,6 +1860,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === "GET" && pathname === "/api/servers/invites") {
+      pruneOldServerRooms();
       const user = getAuthUser(req);
       if (!user) return sendJson(res, 200, { invites: [] });
       const uname = user.username.toLowerCase();
@@ -1795,6 +1876,12 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && pathname === "/api/servers/create") {
       pruneOldServerRooms();
       const user = getAuthUser(req);
+      if (user) {
+        for (const [c, existingRoom] of Array.from(serverRooms.entries())) {
+          const staleIdx = existingRoom.players.findIndex((p) => p.userId === user.id);
+          if (staleIdx !== -1) removePlayerFromServerRoom(c, staleIdx);
+        }
+      }
       const body = await parseJsonBody(req);
       const serverName = String(body.serverName || "").trim().slice(0, 36);
       if (!serverName) return sendJson(res, 400, { error: "SERVER_NAME_REQUIRED" });
@@ -1841,11 +1928,13 @@ const server = http.createServer(async (req, res) => {
             lastResult: null,
             finished: false,
             micMuted: false,
+            lastSeenAt: Date.now(),
           },
         ],
         questions: [],
         winnerId: null,
         rewarded: false,
+        ownerTransferredSeq: 0,
         signals: [],
         signalSeq: 0,
         createdAt: Date.now(),
@@ -1865,11 +1954,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === "POST" && pathname.startsWith("/api/servers/") && pathname.endsWith("/request-join")) {
+      pruneOldServerRooms();
       const code = pathname.split("/")[3];
       const room = serverRooms.get(code);
       if (!room) return sendJson(res, 404, { error: "ROOM_NOT_FOUND" });
-      if (room.players.length >= 2) return sendJson(res, 409, { error: "ROOM_FULL" });
-      if (room.status !== "lobby") return sendJson(res, 409, { error: "MATCH_ALREADY_STARTED" });
 
       const user = getAuthUser(req);
       const body = await parseJsonBody(req);
@@ -1877,6 +1965,26 @@ const server = http.createServer(async (req, res) => {
       const name = user ? user.display_name : String(body.name || "Player 2").trim().slice(0, 24) || "Player 2";
       const uname = user ? user.username.toLowerCase() : "";
       const avatar = user ? user.selected_avatar : "⭐";
+
+      // If this authenticated user is already seated in the room (e.g. re-entering after tab refresh), reclaim seat immediately
+      if (user) {
+        const existingPlayer = room.players.find((p) => p.userId === user.id);
+        if (existingPlayer) {
+          existingPlayer.token = token;
+          existingPlayer.name = name;
+          existingPlayer.avatar = avatar;
+          existingPlayer.lastSeenAt = Date.now();
+          return sendJson(res, 200, {
+            status: "joined",
+            playerToken: token,
+            playerId: existingPlayer.id,
+            room: sanitizeServerRoom(room, token),
+          });
+        }
+      }
+
+      if (room.players.length >= 2) return sendJson(res, 409, { error: "ROOM_FULL" });
+      if (room.status !== "lobby") return sendJson(res, 409, { error: "MATCH_ALREADY_STARTED" });
 
       const isInvited = Boolean(uname && room.invitedUsernames.has(uname)) && Boolean(body.fromInvite);
       if (!isInvited && room.hasPassword) {
@@ -1902,6 +2010,7 @@ const server = http.createServer(async (req, res) => {
           lastResult: null,
           finished: false,
           micMuted: false,
+          lastSeenAt: Date.now(),
         });
         room.pendingRequest = null;
         return sendJson(res, 200, { status: "joined", playerToken: token, playerId: "p2", room: sanitizeServerRoom(room, token) });
@@ -1931,6 +2040,7 @@ const server = http.createServer(async (req, res) => {
       if (!room.players[0] || room.players[0].token !== body.token) {
         return sendJson(res, 403, { error: "HOST_ONLY" });
       }
+      room.players[0].lastSeenAt = Date.now();
       if (!room.pendingRequest) {
         return sendJson(res, 404, { error: "NO_PENDING_REQUEST" });
       }
@@ -1953,6 +2063,7 @@ const server = http.createServer(async (req, res) => {
           lastResult: null,
           finished: false,
           micMuted: false,
+          lastSeenAt: Date.now(),
         });
       } else {
         room.rejectedTokens.add(pending.token);
@@ -1968,6 +2079,7 @@ const server = http.createServer(async (req, res) => {
       if (!room.players[0] || room.players[0].token !== body.token) {
         return sendJson(res, 403, { error: "HOST_ONLY" });
       }
+      room.players[0].lastSeenAt = Date.now();
       const targetUsername = String(body.username || "").trim().toLowerCase();
       if (!targetUsername) return sendJson(res, 400, { error: "USERNAME_REQUIRED" });
       const targetUser = db.prepare("SELECT id, username, display_name FROM users WHERE LOWER(username) = ?").get(targetUsername);
@@ -1984,6 +2096,7 @@ const server = http.createServer(async (req, res) => {
       if (!room.players[0] || room.players[0].token !== body.token) {
         return sendJson(res, 403, { error: "HOST_ONLY" });
       }
+      room.players[0].lastSeenAt = Date.now();
       if (typeof body.gameType === "string" && VALID_LOBBY_GAMES.has(body.gameType) && room.status === "lobby") {
         room.gameType = body.gameType;
       }
@@ -2001,6 +2114,7 @@ const server = http.createServer(async (req, res) => {
       if (!room.players[0] || room.players[0].token !== body.token) {
         return sendJson(res, 403, { error: "HOST_ONLY" });
       }
+      room.players[0].lastSeenAt = Date.now();
       if (room.players.length < 2) {
         return sendJson(res, 409, { error: "NEED_TWO_PLAYERS" });
       }
@@ -2031,6 +2145,7 @@ const server = http.createServer(async (req, res) => {
       const body = await parseJsonBody(req);
       const player = room.players.find((p) => p.token === body.token);
       if (!player) return sendJson(res, 403, { error: "INVALID_PLAYER" });
+      player.lastSeenAt = Date.now();
       if (room.status !== "playing") return sendJson(res, 409, { error: "NOT_PLAYING" });
 
       const qIndex = Number(body.qIndex);
@@ -2107,6 +2222,7 @@ const server = http.createServer(async (req, res) => {
       const body = await parseJsonBody(req);
       const sender = room.players.find((p) => p.token === body.token);
       if (!sender) return sendJson(res, 403, { error: "INVALID_PLAYER" });
+      sender.lastSeenAt = Date.now();
       if (typeof body.micMuted === "boolean") {
         sender.micMuted = body.micMuted;
       }
@@ -2131,6 +2247,7 @@ const server = http.createServer(async (req, res) => {
       const after = Number(url.searchParams.get("after") || 0);
       const me = room.players.find((p) => p.token === token);
       if (!me) return sendJson(res, 403, { error: "INVALID_PLAYER" });
+      me.lastSeenAt = Date.now();
       const items = room.signals.filter((s) => s.seq > after && s.from !== me.id);
       return sendJson(res, 200, { signals: items, latestSeq: room.signalSeq });
     }
@@ -2142,6 +2259,7 @@ const server = http.createServer(async (req, res) => {
       const body = await parseJsonBody(req);
       const player = room.players.find((p) => p.token === body.token);
       if (!player) return sendJson(res, 403, { error: "INVALID_PLAYER" });
+      player.lastSeenAt = Date.now();
       if (room.players.length < 2) return sendJson(res, 409, { error: "NEED_TWO_PLAYERS" });
       if (body.cancel) {
         if (room.rematchRequest && room.rematchRequest.fromId === player.id) {
@@ -2165,6 +2283,7 @@ const server = http.createServer(async (req, res) => {
       const body = await parseJsonBody(req);
       const player = room.players.find((p) => p.token === body.token);
       if (!player) return sendJson(res, 403, { error: "INVALID_PLAYER" });
+      player.lastSeenAt = Date.now();
 
       if (body.accept) {
         room.rematchRequest = null;
@@ -2200,26 +2319,31 @@ const server = http.createServer(async (req, res) => {
       const code = pathname.split("/")[3];
       const room = serverRooms.get(code);
       if (!room) return sendJson(res, 200, { ok: true });
-      const body = await parseJsonBody(req);
-      const idx = room.players.findIndex((p) => p.token === body.token);
-      if (idx === 0) {
-        serverRooms.delete(code);
-      } else if (idx === 1) {
-        room.players.splice(1, 1);
-        room.status = "lobby";
-        room.questions = [];
-        room.signals = [];
-      } else if (room.pendingRequest && room.pendingRequest.token === body.token) {
+      const body = await parseJsonBody(req).catch(() => ({}));
+      const token = String(body.token || url.searchParams.get("token") || "").trim();
+      const idx = room.players.findIndex((p) => p.token === token);
+      if (idx !== -1) {
+        removePlayerFromServerRoom(code, idx);
+      } else if (room.pendingRequest && room.pendingRequest.token === token) {
         room.pendingRequest = null;
       }
-      return sendJson(res, 200, { ok: true });
+      return sendJson(res, 200, { ok: true, deleted: !serverRooms.has(code) });
     }
 
     if (req.method === "GET" && pathname.startsWith("/api/servers/")) {
       const code = pathname.split("/")[3];
+      const token = url.searchParams.get("token") || "";
+      const roomBefore = serverRooms.get(code);
+      if (roomBefore && token) {
+        const viewer = roomBefore.players.find((p) => p.token === token);
+        if (viewer) viewer.lastSeenAt = Date.now();
+        else if (roomBefore.pendingRequest && roomBefore.pendingRequest.token === token) {
+          roomBefore.pendingRequest.requestedAt = Date.now();
+        }
+      }
+      pruneOldServerRooms();
       const room = serverRooms.get(code);
       if (!room) return sendJson(res, 404, { error: "ROOM_NOT_FOUND" });
-      const token = url.searchParams.get("token") || "";
       return sendJson(res, 200, { room: sanitizeServerRoom(room, token) });
     }
 

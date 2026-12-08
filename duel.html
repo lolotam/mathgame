@@ -165,6 +165,7 @@
       </div>
 
       <!-- تحكم الأدمن: دعوة مستخدم + اختيار اللعبة + بدء -->
+      <p id="host-handover-notice" class="hint-text hidden" style="margin-top:10px;font-weight:800;color:var(--good);"></p>
       <div id="host-admin-controls" class="hidden" style="border-top:1px solid var(--border);padding-top:14px;margin-top:10px;">
         <div class="duel-split" style="margin-bottom:14px;">
           <div class="form-field">
@@ -372,7 +373,7 @@
   <script src="shared.js"></script>
   <script>
     (() => {
-      const { escapeHtml, sound, formatDigits, getCachedUser, getAuthToken, api, registerPWA, getStarCount, renderStarsHtml, launchConfetti } = window.QuizPlatform;
+      const { escapeHtml, sound, formatDigits, getCachedUser, getAuthToken, getApiBase, api, registerPWA, getStarCount, renderStarsHtml, launchConfetti } = window.QuizPlatform;
       const THEME_KEY = "mul_quiz_theme_v1";
       const LANG_KEY = "mul_quiz_lang_v1";
 
@@ -538,6 +539,7 @@
       let srvCode = "";
       let srvToken = "";
       let srvRole = "viewer"; // host | guest
+      let promotedOwnerNotice = false;
       let srvData = null;
       let srvTimer = null;
       let listTimer = null;
@@ -765,7 +767,8 @@
           srvCode = code;
           srvToken = res.playerToken;
           srvData = res.room;
-          srvRole = "guest";
+          srvRole = srvData && srvData.viewerRole === "host" ? "host" : "guest";
+          promotedOwnerNotice = false;
           clearInterval(listTimer);
           if (res.status === "joined") {
             sound.playPowerUp();
@@ -794,13 +797,31 @@
         document.getElementById("l-p2-name").textContent = p2 ? `${p2.avatar} ${p2.name}` : (isAr ? "⏳ في انتظار انضمام لاعب..." : "⏳ Waiting for player 2...");
         document.getElementById("l-p2-status").textContent = p2 ? (isAr ? "داخل الغرفة ✓" : "Joined ✓") : (isAr ? "٢ لاعبين كحد أقصى" : "2 Players Max");
 
+        const nextRole = srvData.viewerRole === "host" ? "host" : "guest";
+        if (srvRole === "guest" && nextRole === "host") {
+          promotedOwnerNotice = true;
+          sound.playPowerUp();
+        }
+        srvRole = nextRole;
+
+        const handoverEl = document.getElementById("host-handover-notice");
+        if (handoverEl) {
+          handoverEl.classList.toggle("hidden", !promotedOwnerNotice || srvRole !== "host");
+          if (promotedOwnerNotice && srvRole === "host") {
+            handoverEl.textContent = isAr
+              ? "👑 غادر منشئ السيرفر — أصبحتَ أنت الآن صاحب السيرفر (الأدمن)! يمكنك دعوة أي لاعب وقبول الطلبات."
+              : "👑 Previous creator left — You are now the Server Owner (Admin)! You can invite players & start matches.";
+          }
+        }
+
         const isHost = srvRole === "host";
         document.getElementById("host-admin-controls").classList.toggle("hidden", !isHost);
         document.getElementById("host-voice-toggle-wrap").classList.toggle("hidden", !isHost);
         document.getElementById("guest-wait-controls").classList.toggle("hidden", isHost);
         if (isHost) {
           document.getElementById("lobby-host-voice-check").checked = Boolean(srvData.voiceEnabled);
-          document.getElementById("lobby-game-select").value = srvData.gameType;
+          const gameSel = document.getElementById("lobby-game-select");
+          if (document.activeElement !== gameSel) gameSel.value = srvData.gameType;
           document.getElementById("host-start-btn").disabled = srvData.players.length < 2;
 
           const reqCard = document.getElementById("host-approval-card");
@@ -821,7 +842,7 @@
         updateVoiceButtons();
         if (srvData.voiceEnabled && srvData.players.length === 2) {
           bootVoiceIfReady();
-        } else if (!srvData.voiceEnabled && voiceBooted) {
+        } else if ((!srvData.voiceEnabled || srvData.players.length < 2) && voiceBooted) {
           stopVoice();
         }
       }
@@ -833,6 +854,14 @@
           const data = await api(`/api/servers/${srvCode}?token=${encodeURIComponent(srvToken)}`);
           const prevStatus = srvData ? srvData.status : "lobby";
           srvData = data.room;
+          if (srvData && srvData.viewerRole) {
+            const nextRole = srvData.viewerRole === "host" ? "host" : "guest";
+            if (srvRole === "guest" && nextRole === "host") {
+              promotedOwnerNotice = true;
+              sound.playPowerUp();
+            }
+            srvRole = nextRole;
+          }
 
           if (srvData.pendingState === "rejected") {
             clearInterval(srvTimer);
@@ -1207,6 +1236,7 @@
           srvCode = res.code;
           srvToken = res.playerToken;
           srvRole = "host";
+          promotedOwnerNotice = false;
           srvData = res.room;
           clearInterval(listTimer);
           sound.playPowerUp();
@@ -1244,6 +1274,7 @@
         }
         srvCode = "";
         srvToken = "";
+        promotedOwnerNotice = false;
         matchStartedFlag = false;
         showScreen(lobbyScreen);
         refreshServerListAndInvites();
@@ -1251,6 +1282,32 @@
       };
       document.getElementById("leave-srv-btn").addEventListener("click", leaveRoomFn);
       document.getElementById("arena-leave-btn").addEventListener("click", leaveRoomFn);
+
+      function sendInstantLeaveBeacon() {
+        if (!srvCode || !srvToken) return;
+        const code = srvCode;
+        const tok = srvToken;
+        srvCode = "";
+        srvToken = "";
+        const leaveUrl = `${getApiBase()}/api/servers/${code}/leave?token=${encodeURIComponent(tok)}`;
+        const payload = JSON.stringify({ token: tok });
+        try {
+          if (navigator.sendBeacon) {
+            const blob = new Blob([payload], { type: "application/json" });
+            if (navigator.sendBeacon(leaveUrl, blob)) return;
+          }
+        } catch {}
+        try {
+          fetch(leaveUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: payload,
+            keepalive: true,
+          }).catch(() => {});
+        } catch {}
+      }
+      window.addEventListener("pagehide", sendInstantLeaveBeacon);
+      window.addEventListener("beforeunload", sendInstantLeaveBeacon);
 
       document.getElementById("approve-req-btn").addEventListener("click", async () => {
         const data = await api(`/api/servers/${srvCode}/approve`, { method: "POST", body: JSON.stringify({ token: srvToken, approve: true }) }).catch(() => null);
